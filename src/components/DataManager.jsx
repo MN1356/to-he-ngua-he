@@ -1,0 +1,607 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { supabase } from '../supabaseClient';
+import { TABLE_CONFIGS } from '../tableConfig';
+import EditModal from './EditModal';
+import DeleteConfirmModal from './DeleteConfirmModal';
+import ToggleCouponModal from './ToggleCouponModal';
+import {
+  Tag,
+  CreditCard,
+  Layers,
+  UserCheck,
+  Plus,
+  RefreshCw,
+  Search,
+  Edit2,
+  Trash2,
+  Ban,
+  CheckCircle,
+  AlertCircle,
+  CheckCircle2,
+  Calendar,
+  LogOut
+} from 'lucide-react';
+
+const TAB_ICONS = {
+  coupon: Tag,
+  payment: CreditCard,
+  plan: Layers,
+  registration: UserCheck
+};
+
+export default function DataManager({ user, onSignOut }) {
+  const [activeTab, setActiveTab] = useState('coupon');
+  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Relation options for select fields
+  const [relationOptions, setRelationOptions] = useState({
+    coupon: [],
+    plan: [],
+    registration: [],
+    payment: []
+  });
+
+  // Modal states
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deleteItem, setDeleteItem] = useState(null);
+
+  // Toggle coupon modal state
+  const [isToggleCouponOpen, setIsToggleCouponOpen] = useState(false);
+  const [toggleCouponItem, setToggleCouponItem] = useState(null);
+
+  const currentConfig = TABLE_CONFIGS[activeTab];
+
+  // Fetch relations for dropdowns
+  const fetchRelationOptions = async () => {
+    try {
+      const [couponRes, planRes, regRes] = await Promise.all([
+        supabase.from('coupon').select('id, code, discount, remaining'),
+        supabase.from('plan').select('id, name, price'),
+        supabase.from('registration').select('id, name, phone')
+      ]);
+
+      setRelationOptions({
+        coupon: couponRes.data || [],
+        plan: planRes.data || [],
+        registration: regRes.data || []
+      });
+    } catch (e) {
+      console.warn('Lỗi tải relation options:', e);
+    }
+  };
+
+  // Fetch data for current active table
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      setErrorMsg('');
+      const { column, ascending } = currentConfig.defaultSort || { column: 'id', ascending: false };
+
+      let query = supabase.from(activeTab).select('*');
+      if (column) {
+        query = query.order(column, { ascending });
+      }
+
+      const { data: records, error } = await query;
+      if (error) throw error;
+      setData(records || []);
+    } catch (error) {
+      console.error('Fetch error:', error);
+      setErrorMsg(error.message || 'Không thể tải dữ liệu bảng!');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setSearchTerm('');
+    fetchData();
+    fetchRelationOptions();
+  }, [activeTab]);
+
+  const showNotification = (msg, isSuccess = true) => {
+    if (isSuccess) {
+      setSuccessMsg(msg);
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } else {
+      setErrorMsg(msg);
+      setTimeout(() => setErrorMsg(''), 5000);
+    }
+  };
+
+  // Save (Create or Update)
+  const handleSave = async (payload, id) => {
+    try {
+      setActionLoading(true);
+      setErrorMsg('');
+
+      if (id) {
+        // Update
+        const { error } = await supabase
+          .from(activeTab)
+          .update(payload)
+          .eq(currentConfig.primaryKey, id);
+
+        if (error) throw error;
+        showNotification(`Cập nhật ${currentConfig.singular} thành công!`);
+      } else {
+        // Insert
+        const { error } = await supabase
+          .from(activeTab)
+          .insert([payload]);
+
+        if (error) throw error;
+        showNotification(`Tạo ${currentConfig.singular} mới thành công!`);
+      }
+
+      setIsEditOpen(false);
+      setEditItem(null);
+      await fetchData();
+      fetchRelationOptions();
+      return { success: true };
+    } catch (error) {
+      console.error('Save error:', error);
+      // Ném lỗi ra để EditModal hiển thị ngay trong form
+      throw error;
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Toggle coupon status (Vô hiệu hóa hoặc Kích hoạt lại bằng cách cập nhật expiry_date)
+  const handleToggleCoupon = async (couponId, newExpiryDate) => {
+    try {
+      setActionLoading(true);
+      setErrorMsg('');
+
+      const { error } = await supabase
+        .from('coupon')
+        .update({ expiry_date: newExpiryDate })
+        .eq('id', couponId);
+
+      if (error) throw error;
+
+      const isDeactivated = newExpiryDate && new Date(newExpiryDate) < new Date();
+      showNotification(
+        isDeactivated
+          ? 'Đã vô hiệu hóa mã coupon thành công!'
+          : 'Đã kích hoạt lại mã coupon thành công!'
+      );
+
+      setIsToggleCouponOpen(false);
+      setToggleCouponItem(null);
+      await fetchData();
+      fetchRelationOptions();
+    } catch (error) {
+      console.error('Toggle coupon error:', error);
+      showNotification(error.message || 'Lỗi cập nhật trạng thái coupon!', false);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Delete
+  const handleDelete = async () => {
+    if (!deleteItem) return;
+    try {
+      setActionLoading(true);
+      setErrorMsg('');
+
+      const id = deleteItem[currentConfig.primaryKey];
+      const { error } = await supabase
+        .from(activeTab)
+        .delete()
+        .eq(currentConfig.primaryKey, id);
+
+      if (error) throw error;
+
+      showNotification(`Đã xóa ${currentConfig.singular} thành công!`);
+      setIsDeleteOpen(false);
+      setDeleteItem(null);
+      await fetchData();
+      fetchRelationOptions();
+    } catch (error) {
+      console.error('Delete error:', error);
+      showNotification(error.message || 'Không thể xóa bản ghi (có thể do ràng buộc dữ liệu)!', false);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Filtered rows
+  const filteredData = useMemo(() => {
+    if (!searchTerm.trim()) return data;
+    const term = searchTerm.toLowerCase();
+    return data.filter((row) =>
+      Object.entries(row).some(([_, val]) =>
+        val !== null && val !== undefined && String(val).toLowerCase().includes(term)
+      )
+    );
+  }, [data, searchTerm]);
+
+  // Lookup helper for relations
+  const renderCellValue = (row, col) => {
+    const val = row[col.key];
+
+    // Đặc biệt cho bảng coupon: hiển thị trạng thái của expiry_date
+    if (activeTab === 'coupon' && col.key === 'expiry_date') {
+      if (!val) {
+        return (
+          <span className="cell-badge cell-active" title="Mã không có hạn sử dụng, luôn có hiệu lực">
+            Vô thời hạn
+          </span>
+        );
+      }
+      try {
+        const d = new Date(val);
+        const isExpired = d < new Date();
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <span className="cell-date">
+              <Calendar size={13} style={{ marginRight: 4, verticalAlign: 'middle', opacity: 0.7 }} />
+              {d.toLocaleString('vi-VN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+              })}
+            </span>
+            <span className={`cell-badge ${isExpired ? 'cell-disabled' : 'cell-active'}`}>
+              {isExpired ? 'Đã vô hiệu hóa' : 'Đang hoạt động'}
+            </span>
+          </div>
+        );
+      } catch (e) {
+        return String(val);
+      }
+    }
+
+    if (val === null || val === undefined || val === '') {
+      return <span className="cell-empty">—</span>;
+    }
+
+    if (col.type === 'datetime' || col.type === 'datetime-local') {
+      try {
+        const d = new Date(val);
+        return (
+          <span className="cell-date">
+            <Calendar size={13} style={{ marginRight: 4, verticalAlign: 'middle', opacity: 0.7 }} />
+            {d.toLocaleString('vi-VN', {
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit'
+            })}
+          </span>
+        );
+      } catch (e) {
+        return String(val);
+      }
+    }
+
+    if (col.type === 'number' && (col.key.includes('price') || col.key.includes('amount') || col.key.includes('discount'))) {
+      return (
+        <span className="cell-badge cell-price">
+          {Number(val).toLocaleString('vi-VN')} đ
+        </span>
+      );
+    }
+
+    if (col.key === 'remaining') {
+      const num = Number(val);
+      return (
+        <span className={`cell-badge ${num > 0 ? 'cell-relation' : 'cell-disabled'}`}>
+          {num > 0 ? `${num} lượt` : 'Đã hết lượt'}
+        </span>
+      );
+    }
+
+    if (col.type === 'relation') {
+      const opts = relationOptions[col.relationTable] || [];
+      const matched = opts.find((o) => o.id === val);
+      if (matched) {
+        let displayVal = matched[col.relationDisplay] || matched.name || matched.code || val;
+        if (col.relationTable === 'registration' && matched.phone) {
+          displayVal = `${matched.name || 'Không tên'} | ${matched.phone}`;
+        }
+        if (col.relationTable === 'coupon') {
+          const disc = matched.discount ?? matched.amount;
+          if (disc !== undefined && disc !== null) {
+            displayVal = `${matched.code || val} | Giảm ${Number(disc).toLocaleString('vi-VN')} đ`;
+          }
+        }
+        return (
+          <span className="cell-badge cell-relation">
+            {displayVal}
+          </span>
+        );
+      }
+      return <span className="cell-code" title={val}>{val.slice(0, 8)}...</span>;
+    }
+
+    if (col.key === 'code') {
+      return <span className="cell-badge cell-code-tag">{val}</span>;
+    }
+
+    return String(val);
+  };
+
+  return (
+    <div className="admin-container">
+      {/* Top Navbar */}
+      <header className="admin-header">
+        <div className="admin-brand">
+          <div className="brand-logo">
+            <Layers size={22} color="#ffffff" />
+          </div>
+          <div>
+            <h1 className="brand-title">Tò He Ngựa Hè - Quản Trị</h1>
+            <p className="brand-subtitle">Hệ thống cơ sở dữ liệu Supabase Realtime</p>
+          </div>
+        </div>
+
+        <div className="admin-user-info">
+          <div className="user-pill">
+            <div className="user-dot" />
+            <span className="user-email-text">{user?.email || 'Quản trị viên'}</span>
+          </div>
+          <button className="btn btn-logout" onClick={onSignOut} title="Đăng xuất">
+            <LogOut size={16} />
+            <span className="hide-mobile">Đăng xuất</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Global Alerts */}
+      {errorMsg && (
+        <div className="alert alert-error" style={{ margin: '1rem 0' }}>
+          <AlertCircle size={18} />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="alert alert-success" style={{ margin: '1rem 0' }}>
+          <CheckCircle2 size={18} />
+          <span>{successMsg}</span>
+        </div>
+      )}
+
+      {/* Table Navigation Tabs */}
+      <nav className="table-nav-tabs">
+        {Object.values(TABLE_CONFIGS).map((cfg) => {
+          const IconComp = TAB_ICONS[cfg.id] || Layers;
+          const isActive = activeTab === cfg.id;
+          return (
+            <button
+              key={cfg.id}
+              className={`nav-tab-btn ${isActive ? 'active' : ''}`}
+              onClick={() => setActiveTab(cfg.id)}
+            >
+              <IconComp size={18} />
+              <span className="tab-label">{cfg.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Main Content Area */}
+      <div className="admin-card">
+        {/* Table Action Toolbar */}
+        <div className="table-toolbar">
+          <div className="toolbar-left">
+            <h2 className="table-title">{currentConfig.label}</h2>
+            <span className="row-counter">
+              {loading ? 'Đang tải...' : `${filteredData.length} bản ghi`}
+            </span>
+          </div>
+
+          <div className="toolbar-actions">
+            <div className="search-bar">
+              <Search size={16} className="search-icon" />
+              <input
+                type="text"
+                placeholder="Tìm kiếm nhanh..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <button
+              className="btn btn-secondary-action"
+              onClick={fetchData}
+              disabled={loading}
+              title="Làm mới"
+            >
+              <RefreshCw size={16} className={loading ? 'spin-icon' : ''} />
+              <span className="hide-mobile">Làm mới</span>
+            </button>
+
+            <button
+              className="btn btn-primary-action"
+              onClick={() => {
+                setEditItem(null);
+                setIsEditOpen(true);
+              }}
+            >
+              <Plus size={18} />
+              <span>Thêm {currentConfig.singular}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Data Table Container with Responsive Horizontal Scroll */}
+        <div className="data-table-wrapper">
+          <table className="custom-table">
+            <thead>
+              <tr>
+                <th style={{ width: '60px', textAlign: 'center' }}>STT</th>
+                {currentConfig.columns
+                  .filter((c) => !c.hideInTable)
+                  .map((col) => (
+                    <th key={col.key}>{col.label}</th>
+                  ))}
+                <th
+                  style={{
+                    width: activeTab === 'coupon' ? '220px' : '165px',
+                    minWidth: activeTab === 'coupon' ? '220px' : '165px',
+                    textAlign: 'center',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  Thao tác
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={currentConfig.columns.filter((c) => !c.hideInTable).length + 2}
+                    className="table-state-cell"
+                  >
+                    <div className="loading-state">
+                      <RefreshCw size={24} className="spin-icon" />
+                      <span>Đang tải dữ liệu từ Supabase...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredData.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={currentConfig.columns.filter((c) => !c.hideInTable).length + 2}
+                    className="table-state-cell"
+                  >
+                    <div className="empty-state">
+                      <div className="empty-icon-circle">
+                        {React.createElement(TAB_ICONS[activeTab] || Layers, { size: 28 })}
+                      </div>
+                      <h4>Chưa có dữ liệu nào trong bảng {currentConfig.id}</h4>
+                      <p>Nhấn vào nút "Thêm {currentConfig.singular}" bên trên để tạo bản ghi đầu tiên.</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                filteredData.map((row, index) => {
+                  const isCouponExpired = Boolean(row.expiry_date && new Date(row.expiry_date) < new Date());
+
+                  return (
+                    <tr key={row[currentConfig.primaryKey] || index}>
+                      <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                        {index + 1}
+                      </td>
+                      {currentConfig.columns
+                        .filter((c) => !c.hideInTable)
+                        .map((col) => (
+                          <td key={col.key}>{renderCellValue(row, col)}</td>
+                        ))}
+                      <td style={{ textAlign: 'center' }}>
+                        <div className="action-buttons-group">
+                          <button
+                            className="action-btn edit-btn"
+                            title="Chỉnh sửa bản ghi"
+                            onClick={() => {
+                              setEditItem(row);
+                              setIsEditOpen(true);
+                            }}
+                          >
+                            <Edit2 size={15} />
+                            <span className="btn-text">Sửa</span>
+                          </button>
+
+                          {activeTab === 'coupon' ? (
+                            /* Riêng bảng coupon: Nút Vô hiệu hóa / Kích hoạt lại tránh lỗi khóa ngoại */
+                            <button
+                              className={`action-btn ${isCouponExpired ? 'activate-btn' : 'deactivate-btn'}`}
+                              title={isCouponExpired ? 'Kích hoạt lại mã coupon' : 'Vô hiệu hóa mã coupon'}
+                              onClick={() => {
+                                setToggleCouponItem(row);
+                                setIsToggleCouponOpen(true);
+                              }}
+                            >
+                              {isCouponExpired ? <CheckCircle size={15} /> : <Ban size={15} />}
+                              <span className="btn-text">
+                                {isCouponExpired ? 'Kích hoạt' : 'Vô hiệu'}
+                              </span>
+                            </button>
+                          ) : (
+                            /* Các bảng khác: Nút Xóa thông thường */
+                            <button
+                              className="action-btn delete-btn"
+                              title="Xóa bản ghi"
+                              onClick={() => {
+                                setDeleteItem(row);
+                                setIsDeleteOpen(true);
+                              }}
+                            >
+                              <Trash2 size={15} />
+                              <span className="btn-text">Xóa</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Popout Edit / Add Modal */}
+      <EditModal
+        isOpen={isEditOpen}
+        onClose={() => {
+          setIsEditOpen(false);
+          setEditItem(null);
+        }}
+        onSave={handleSave}
+        config={currentConfig}
+        initialData={editItem}
+        relationOptions={relationOptions}
+        loading={actionLoading}
+      />
+
+      {/* Toggle Coupon Modal (Vô hiệu hóa / Kích hoạt lại) */}
+      <ToggleCouponModal
+        isOpen={isToggleCouponOpen}
+        onClose={() => {
+          setIsToggleCouponOpen(false);
+          setToggleCouponItem(null);
+        }}
+        onConfirm={handleToggleCoupon}
+        coupon={toggleCouponItem}
+        loading={actionLoading}
+      />
+
+      {/* Confirm Delete Dialog (Cho các bảng payment, plan, registration) */}
+      <DeleteConfirmModal
+        isOpen={isDeleteOpen}
+        onClose={() => {
+          setIsDeleteOpen(false);
+          setDeleteItem(null);
+        }}
+        onConfirm={handleDelete}
+        itemTitle={
+          deleteItem
+            ? deleteItem.name ||
+              deleteItem.code ||
+              (deleteItem.amount ? `${deleteItem.amount.toLocaleString()} đ` : deleteItem.id)
+            : ''
+        }
+        loading={actionLoading}
+      />
+    </div>
+  );
+}

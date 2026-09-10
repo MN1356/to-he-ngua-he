@@ -1,0 +1,63 @@
+export const TABLE_CONFIGS = {
+  coupon: {
+    id: 'coupon',
+    label: 'Mã Giảm Giá',
+    singular: 'Mã giảm giá',
+    primaryKey: 'id',
+    defaultSort: { column: 'created_at', ascending: false },
+    columns: [
+      { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
+      { key: 'code', label: 'Mã Coupon', type: 'text', required: true, placeholder: 'VD: TET2026, SUMMER50' },
+      { key: 'discount', label: 'Mức giảm VNĐ', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 50000 (số nguyên)' },
+      { key: 'remaining', label: 'Lượt dùng còn lại', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 100 (số nguyên)' },
+      { key: 'expiry_date', label: 'Hạn sử dụng', type: 'datetime-local', required: false },
+      { key: 'created_at', label: 'Ngày tạo', type: 'datetime', readOnly: true, autoGen: true }
+    ]
+  },
+  plan: {
+    id: 'plan',
+    label: 'Gói Dịch Vụ',
+    singular: 'Gói dịch vụ',
+    primaryKey: 'id',
+    defaultSort: { column: 'price', ascending: true },
+    columns: [
+      { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
+      { key: 'name', label: 'Tên gói', type: 'text', required: true, placeholder: 'VD: Gói Cơ Bản, Gói Trải Nghiệm VIP' },
+      { key: 'price', label: 'Giá VNĐ', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 150000 (số nguyên)' },
+      { key: 'people', label: 'Số người', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
+      { key: 'drink', label: 'Số nước uống', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
+      { key: 'tohe', label: 'Số tò he', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
+      { key: 'description', label: 'Mô tả chi tiết', type: 'textarea', required: false, placeholder: 'Mô tả quyền lợi gói...' }
+    ]
+  },
+  registration: {
+    id: 'registration',
+    label: 'Đăng Ký Khách Hàng',
+    singular: 'Đơn đăng ký',
+    primaryKey: 'id',
+    defaultSort: { column: 'created_at', ascending: false },
+    columns: [
+      { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
+      { key: 'name', label: 'Họ tên', type: 'text', required: true, placeholder: 'VD: Nguyễn Văn A' },
+      { key: 'phone', label: 'Số điện thoại', type: 'tel', required: true, placeholder: 'VD: 0912345678' },
+      { key: 'email', label: 'Email', type: 'email', required: true, placeholder: 'VD: a@gmail.com' },
+      { key: 'plan_id', label: 'Gói đăng ký', type: 'relation', relationTable: 'plan', relationDisplay: 'name', placeholder: 'Chọn gói...' },
+      { key: 'payment_id', label: 'Mã giao dịch', type: 'text', placeholder: 'ID thanh toán tùy chọn' },
+      { key: 'created_at', label: 'Thời gian đăng ký', type: 'datetime', readOnly: true, autoGen: true }
+    ]
+  },
+  payment: {
+    id: 'payment',
+    label: 'Giao Dịch Thanh Toán',
+    singular: 'Giao dịch thanh toán',
+    primaryKey: 'id',
+    defaultSort: { column: 'created_at', ascending: false },
+    columns: [
+      { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
+      { key: 'amount', label: 'Số tiền thanh toán VNĐ', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 250000 (số nguyên)' },
+      { key: 'buyer_id', label: 'Người mua', type: 'relation', relationTable: 'registration', relationDisplay: 'name', placeholder: 'Chọn người mua...' },
+      { key: 'coupon_id', label: 'Mã giảm giá đã áp dụng', type: 'relation', relationTable: 'coupon', relationDisplay: 'code', placeholder: 'Chọn mã coupon tùy chọn...' },
+      { key: 'created_at', label: 'Thời gian thanh toán', type: 'datetime', readOnly: true, autoGen: true }
+    ]
+  }
+};
