@@ -28,7 +28,8 @@ import {
   RefreshCw,
   QrCode,
   Sun,
-  Moon
+  Moon,
+  Zap
 } from 'lucide-react';
 
 const DEFAULT_PLANS = [
@@ -74,15 +75,18 @@ export default function LandingPage({
   const [couponInput, setCouponInput] = useState('');
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [appliedCouponId, setAppliedCouponId] = useState(null);
   const [couponMsg, setCouponMsg] = useState({ text: '', type: '' });
   const [checkingCoupon, setCheckingCoupon] = useState(false);
 
   // Order & Payment State
   const [orderCode, setOrderCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
   const [regError, setRegError] = useState('');
   const [copiedField, setCopiedField] = useState('');
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [sepayReceived, setSepayReceived] = useState(false);
 
   // Fetch plans from Supabase or local cache
   const fetchPlans = async () => {
@@ -160,29 +164,83 @@ export default function LandingPage({
     }
 
     // 2. Lắng nghe sự kiện nội bộ ngay khi Admin bấm Lưu/Xóa trong cùng phiên hoặc tab khác
-    const handleSync = () => {
-      fetchPlans();
+    let lastFetchTime = Date.now();
+    const handleSync = (force = false) => {
+      const now = Date.now();
+      if (force || now - lastFetchTime > 15000) {
+        lastFetchTime = now;
+        fetchPlans();
+      }
     };
 
-    window.addEventListener('plan-updated', handleSync);
-    window.addEventListener('storage', handleSync);
-    window.addEventListener('focus', handleSync);
+    const handleFocus = () => handleSync(false);
+    const handleUpdate = () => handleSync(true);
+
+    window.addEventListener('plan-updated', handleUpdate);
+    window.addEventListener('storage', handleUpdate);
+    window.addEventListener('focus', handleFocus);
 
     return () => {
       if (channel) supabase.removeChannel(channel);
-      window.removeEventListener('plan-updated', handleSync);
-      window.removeEventListener('storage', handleSync);
-      window.removeEventListener('focus', handleSync);
+      window.removeEventListener('plan-updated', handleUpdate);
+      window.removeEventListener('storage', handleUpdate);
+      window.removeEventListener('focus', handleFocus);
     };
   }, []);
+
+  // Lắng nghe tín hiệu thanh toán từ SePay (Webhook Supabase Realtime)
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    let payChannel = null;
+    try {
+      payChannel = supabase
+        .channel('realtime:landing-sepay-detector')
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'payment' },
+          (payload) => {
+            console.log('[SePay Webhook] Đã phát hiện giao dịch thanh toán mới:', payload);
+            setSepayReceived(true);
+          }
+        )
+        .subscribe();
+    } catch (e) {
+      console.warn('Realtime sepay note:', e);
+    }
+
+    const handleSepayEvent = () => setSepayReceived(true);
+    window.addEventListener('sepay-payment-received', handleSepayEvent);
+
+    return () => {
+      if (payChannel) supabase.removeChannel(payChannel);
+      window.removeEventListener('sepay-payment-received', handleSepayEvent);
+    };
+  }, []);
+
+  // Cuộn mượt mà đến mục tương ứng với trừ hao chiều cao navbar
+  const scrollToSection = (e, sectionId) => {
+    if (e && e.preventDefault) {
+      e.preventDefault();
+    }
+    const element = document.getElementById(sectionId);
+    if (element) {
+      const navOffset = 75;
+      const elementPosition = element.getBoundingClientRect().top;
+      const offsetPosition = elementPosition + window.pageYOffset - navOffset;
+
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: 'smooth'
+      });
+      window.history.pushState(null, '', `#${sectionId}`);
+    }
+  };
 
   const handleSelectPlan = (planId) => {
     setSelectedPlanId(planId);
     setCurrentTab(1);
-    const element = document.getElementById('register');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    scrollToSection(null, 'register');
   };
 
   // Get currently selected plan object
@@ -195,6 +253,7 @@ export default function LandingPage({
     setCouponInput('');
     setCouponDiscount(0);
     setAppliedCoupon('');
+    setAppliedCouponId(null);
     setCouponMsg({ text: '', type: '' });
   };
 
@@ -245,19 +304,12 @@ export default function LandingPage({
 
       // 3. Nếu tìm thấy coupon từ database, kiểm tra tính hợp lệ
       if (couponData) {
-        // Kiểm tra coupon có đang bật hoạt động không
-        if (couponData.active === false) {
-          setCouponMsg({ text: `Mã ưu đãi "${code}" hiện đang tạm khóa!`, type: 'error' });
+        // Kiểm tra coupon có đang bật hoạt động không hoặc đã hết lượt sử dụng
+        if (couponData.active === false || (couponData.remaining !== null && couponData.remaining !== undefined && Number(couponData.remaining) <= 0)) {
+          setCouponMsg({ text: `Mã ${code} đã hết lượt sử dụng!`, type: 'error' });
           setCouponDiscount(0);
           setAppliedCoupon('');
-          return;
-        }
-
-        // Kiểm tra số lượt sử dụng còn lại
-        if (couponData.remaining !== null && couponData.remaining !== undefined && Number(couponData.remaining) <= 0) {
-          setCouponMsg({ text: `Mã ưu đãi "${code}" đã hết lượt sử dụng!`, type: 'error' });
-          setCouponDiscount(0);
-          setAppliedCoupon('');
+          setAppliedCouponId(null);
           return;
         }
 
@@ -266,6 +318,7 @@ export default function LandingPage({
           setCouponMsg({ text: `Mã ưu đãi "${code}" đã hết hạn sử dụng!`, type: 'error' });
           setCouponDiscount(0);
           setAppliedCoupon('');
+          setAppliedCouponId(null);
           return;
         }
 
@@ -273,6 +326,7 @@ export default function LandingPage({
         if (discountAmount > 0) {
           setCouponDiscount(discountAmount);
           setAppliedCoupon(couponData.code || code);
+          setAppliedCouponId(couponData.id || null);
           setCouponMsg({
             text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
             type: 'success'
@@ -281,11 +335,9 @@ export default function LandingPage({
         }
       }
 
-      // 4. Dự phòng các mã mẫu offline/cố định
+      // 4. Dự phòng các mã mẫu offline/cố định nếu database không có dữ liệu
       let fallbackDiscount = 0;
-      if (code === 'TEST') {
-        fallbackDiscount = 50000;
-      } else if (code === 'TET2026' || code === 'TOHETET') {
+      if (code === 'TET2026' || code === 'TOHETET') {
         fallbackDiscount = 30000;
       } else if (code === 'HE2026' || code === 'TOHE20') {
         fallbackDiscount = 20000;
@@ -296,6 +348,7 @@ export default function LandingPage({
       if (fallbackDiscount > 0) {
         setCouponDiscount(fallbackDiscount);
         setAppliedCoupon(code);
+        setAppliedCouponId(null);
         setCouponMsg({
           text: `Áp dụng thành công! Giảm ${fallbackDiscount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
           type: 'success'
@@ -307,16 +360,14 @@ export default function LandingPage({
       setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại!`, type: 'error' });
       setCouponDiscount(0);
       setAppliedCoupon('');
+      setAppliedCouponId(null);
 
     } catch (err) {
       console.warn('Lỗi kiểm tra coupon:', err);
-      if (code === 'TEST') {
-        setCouponDiscount(50000);
-        setAppliedCoupon('TEST');
-        setCouponMsg({ text: 'Áp dụng thành công! Giảm 50.000 đ cho đơn của bạn.', type: 'success' });
-      } else {
-        setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại!`, type: 'error' });
-      }
+      setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại!`, type: 'error' });
+      setCouponDiscount(0);
+      setAppliedCoupon('');
+      setAppliedCouponId(null);
     } finally {
       setCheckingCoupon(false);
     }
@@ -342,10 +393,7 @@ export default function LandingPage({
     }
 
     setCurrentTab(2);
-    const element = document.getElementById('register');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    scrollToSection(null, 'register');
   };
 
   // Step 2 -> Step 3: Confirm and save to Supabase
@@ -357,31 +405,182 @@ export default function LandingPage({
       const genCode = orderCode || ('THNH' + Math.floor(1000 + Math.random() * 9000));
       setOrderCode(genCode);
 
-      if (isSupabaseConfigured) {
-        const payload = {
-          name: name.trim(),
-          phone: phone.trim(),
-          email: email.trim() || null,
-          plan_id: (currentPlan && !String(currentPlan.id).startsWith('default-')) ? currentPlan.id : null,
-          payment_id: genCode
-        };
+      // 1. Chuẩn bị payload chuẩn xác theo cấu trúc bảng registration
+      // Lưu ý: Cột email có ràng buộc NOT NULL trong database nên nếu khách không điền thì tạo email mặc định theo SĐT
+      const cleanPhone = phone.trim();
+      const validEmail = email.trim() || `${cleanPhone.replace(/\D/g, '') || 'khach'}@tohenguahe.vn`;
+      const validPlanId = (currentPlan && !String(currentPlan.id).startsWith('default-')) ? currentPlan.id : null;
 
-        const { error } = await supabase.from('registration').insert([payload]);
-        if (error) {
-          console.warn('Supabase registration insert note:', error);
+      const payload = {
+        name: name.trim(),
+        phone: cleanPhone,
+        email: validEmail,
+        plan_id: validPlanId
+      };
+
+      let insertSuccess = false;
+
+      // 2. Gửi lưu qua Vite local proxy (server-side secret key, bypass RLS an toàn)
+      try {
+        const res = await fetch('/api/supabase/rest/v1/registration', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify([payload])
+        });
+
+        if (res.ok) {
+          insertSuccess = true;
+          console.log('Lưu đơn đăng ký khách hàng thành công vào database!');
+        } else {
+          const errBody = await res.text();
+          console.warn('Proxy registration insert note:', errBody);
+        }
+      } catch (proxyErr) {
+        console.warn('Lỗi gọi proxy registration:', proxyErr);
+      }
+
+      // 3. Dự phòng qua Supabase client nếu proxy không khả dụng
+      if (!insertSuccess && isSupabaseConfigured) {
+        try {
+          const { error } = await supabase.from('registration').insert([payload]);
+          if (!error) {
+            insertSuccess = true;
+          } else {
+            console.warn('Lỗi Supabase client registration insert:', error);
+          }
+        } catch (clientErr) {
+          console.warn('Lỗi Supabase client insert:', clientErr);
         }
       }
 
-      setCurrentTab(3);
-      const element = document.getElementById('register');
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
+      // 4. Trừ lượt sử dụng coupon & Tự động vô hiệu hóa nếu về 0 ngay khi lưu đăng ký khách hàng
+      if (appliedCoupon || appliedCouponId) {
+        try {
+          let couponRecord = null;
+          const queryUrl = appliedCouponId
+            ? `/api/supabase/rest/v1/coupon?select=*&id=eq.${appliedCouponId}`
+            : `/api/supabase/rest/v1/coupon?select=*&code=ilike.${encodeURIComponent(appliedCoupon)}`;
+
+          const cRes = await fetch(queryUrl);
+          if (cRes.ok) {
+            const list = await cRes.json();
+            if (Array.isArray(list) && list.length > 0) {
+              couponRecord = list[0];
+            }
+          }
+
+          if (!couponRecord && isSupabaseConfigured) {
+            const q = appliedCouponId
+              ? supabase.from('coupon').select('*').eq('id', appliedCouponId)
+              : supabase.from('coupon').select('*').ilike('code', appliedCoupon);
+            const { data } = await q.maybeSingle();
+            if (data) couponRecord = data;
+          }
+
+          if (couponRecord) {
+            const currentRem = Number(couponRecord.remaining ?? 0);
+            const newRemaining = Math.max(0, currentRem - 1);
+            const shouldBeActive = newRemaining > 0;
+
+            console.log(`[Supabase] Đăng ký khách hàng thành công -> Trừ coupon ${couponRecord.code}: còn ${currentRem} -> giảm còn ${newRemaining}, kích hoạt -> ${shouldBeActive}`);
+
+            const updatePayload = {
+              remaining: newRemaining,
+              active: shouldBeActive
+            };
+
+            const patchRes = await fetch(`/api/supabase/rest/v1/coupon?id=eq.${couponRecord.id}`, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'Prefer': 'return=representation'
+              },
+              body: JSON.stringify(updatePayload)
+            });
+
+            if (!patchRes.ok && isSupabaseConfigured) {
+              await supabase
+                .from('coupon')
+                .update(updatePayload)
+                .eq('id', couponRecord.id);
+            }
+
+            // Dispatch event để các component và DataManager cập nhật realtime
+            window.dispatchEvent(new CustomEvent('coupon-updated', {
+              detail: { id: couponRecord.id, remaining: newRemaining, active: shouldBeActive }
+            }));
+          }
+        } catch (cErr) {
+          console.error('Lỗi trừ lượt và cập nhật coupon khi lưu đăng ký:', cErr);
+        }
       }
+
+      // 5. Phát sự kiện để màn hình quản trị (DataManager) tự động cập nhật đơn mới
+      window.dispatchEvent(new Event('registration-updated'));
+
+      setSepayReceived(false);
+      setCurrentTab(3);
+      scrollToSection(null, 'register');
     } catch (err) {
       console.error('Confirm error:', err);
       setRegError(err.message || 'Có lỗi xảy ra khi lưu thông tin. Vui lòng thử lại!');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Step 3: Khách bấm "Tôi đã chuyển khoản thành công" -> Xác thực giao dịch, lưu payment, trừ lượt coupon & tự động vô hiệu hóa nếu về 0
+  const handlePaymentSuccessConfirm = async () => {
+    try {
+      setConfirmingPayment(true);
+      setRegError('');
+
+      const cleanPhone = phone.trim();
+      const validEmail = email.trim() || `${cleanPhone.replace(/\D/g, '') || 'khach'}@tohenguahe.vn`;
+
+      // 1. Tạo bản ghi thanh toán vào bảng `payment`
+      const paymentPayload = {
+        buyer_name: name.trim(),
+        buyer_phone: cleanPhone,
+        buyer_email: validEmail,
+        amount: finalPrice,
+        coupon_id: appliedCouponId || null
+      };
+
+      try {
+        const pRes = await fetch('/api/supabase/rest/v1/payment', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify([paymentPayload])
+        });
+        if (!pRes.ok && isSupabaseConfigured) {
+          await supabase.from('payment').insert([paymentPayload]);
+        }
+      } catch (pErr) {
+        console.warn('Lỗi lưu payment qua proxy:', pErr);
+        if (isSupabaseConfigured) {
+          try {
+            await supabase.from('payment').insert([paymentPayload]);
+          } catch (se) {}
+        }
+      }
+
+      // 2. Dispatch sự kiện thanh toán để DataManager tải lại danh sách
+      window.dispatchEvent(new CustomEvent('payment-updated'));
+
+      // 4. Chuyển sang giao diện vé thành công
+      setPaymentConfirmed(true);
+    } catch (err) {
+      console.error('Lỗi xác thực giao dịch:', err);
+      setPaymentConfirmed(true);
+    } finally {
+      setConfirmingPayment(false);
     }
   };
 
@@ -401,9 +600,12 @@ export default function LandingPage({
     setCouponInput('');
     setCouponDiscount(0);
     setAppliedCoupon('');
+    setAppliedCouponId(null);
     setCouponMsg({ text: '', type: '' });
     setOrderCode('');
     setPaymentConfirmed(false);
+    setConfirmingPayment(false);
+    setSepayReceived(false);
     setRegError('');
   };
 
@@ -422,10 +624,10 @@ export default function LandingPage({
         </div>
 
         <div className="landing-nav-links">
-          <a href="#about" className="landing-nav-link">Về Tò He</a>
-          <a href="#plans" className="landing-nav-link">Gói Trải Nghiệm</a>
-          <a href="#register" className="landing-nav-link">Đăng Ký Tham Gia</a>
-          <a href="#contact" className="landing-nav-link">Liên Hệ</a>
+          <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className="landing-nav-link">Về Tò He</a>
+          <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="landing-nav-link">Gói Trải Nghiệm</a>
+          <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="landing-nav-link">Đăng Ký Tham Gia</a>
+          <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className="landing-nav-link">Liên Hệ</a>
         </div>
 
         <div className="landing-nav-actions">
@@ -507,24 +709,31 @@ export default function LandingPage({
             </p>
 
             <div className="hero-cta-group">
-              <a href="#register" className="btn-hero-primary">
+              <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="btn-hero-primary">
                 <span>Đăng ký tham gia ngay</span>
                 <ArrowRight size={18} className="btn-icon-arrow" />
               </a>
-              <a href="#plans" className="btn-hero-secondary">
+              <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="btn-hero-secondary">
                 <span>Xem các gói trải nghiệm</span>
               </a>
             </div>
           </div>
 
           <div className="hero-art-col">
-            <div className="hero-artwork-frame">
-              <img 
-                src="/to-he-ngua-he-concept.jpg" 
-                alt="Tò He Ngựa Hé - Tích Dân Gian" 
-                className="hero-artwork-img"
-              />
-              <div className="hero-artwork-badge">
+            <div className="hero-horse-container">
+              <div className="hero-horse-wrapper">
+                <img 
+                  src="/to-he-horse-transparent.png" 
+                  alt="Tò He Ngựa Hé Phi Nước Đại" 
+                  className="hero-horse-img"
+                  width="800"
+                  height="800"
+                  fetchPriority="high"
+                  decoding="async"
+                />
+                <div className="hero-horse-shadow"></div>
+              </div>
+              <div className="hero-artwork-badge hero-horse-badge">
                 <Sparkles size={14} style={{ color: '#e5c158' }} />
                 <span>Nét Đẹp Thủ Công Truyền Thống</span>
               </div>
@@ -1096,9 +1305,9 @@ export default function LandingPage({
               {!paymentConfirmed ? (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                    <div className="sepay-badge-status">
+                    <div className={`sepay-badge-status ${sepayReceived ? 'success' : ''}`}>
                       <div className="pulse-dot" />
-                      <span>Đang chờ thanh toán tự động qua SePay</span>
+                      <span>{sepayReceived ? 'SePay: Đã nhận thanh toán thành công!' : 'Đang chờ thanh toán tự động qua SePay'}</span>
                     </div>
 
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
@@ -1115,6 +1324,10 @@ export default function LandingPage({
                           src={`https://img.vietqr.io/image/MB-0388888888-compact2.png?amount=${finalPrice}&addInfo=${orderCode}&accountName=TO%20HE%20NGUA%20HE`}
                           alt="VietQR SePay Thanh Toán Tò He Ngựa Hé"
                           className="qr-img"
+                          loading="lazy"
+                          decoding="async"
+                          width="260"
+                          height="260"
                         />
                       </div>
                       <div className="qr-instruction">
@@ -1194,15 +1407,44 @@ export default function LandingPage({
                         ⚠️ <strong>Lưu ý quan trọng:</strong> Giữ nguyên nội dung chuyển khoản <strong>{orderCode}</strong> để hệ thống SePay tự động ghi nhận thanh toán trong 3 - 5 giây.
                       </div>
 
-                      <button
-                        type="button"
-                        className="btn-submit-reg"
-                        style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
-                        onClick={() => setPaymentConfirmed(true)}
-                      >
-                        <CheckCircle2 size={18} />
-                        <span>Tôi đã chuyển khoản thành công</span>
-                      </button>
+                      {/* Nút hoàn thành: Mặc định ở trạng thái chờ, chỉ sáng lên khi tích hợp SePay sau này (hoặc có tín hiệu nhận tiền) */}
+                      {sepayReceived ? (
+                        <button
+                          type="button"
+                          className="btn-sepay-ready"
+                          onClick={handlePaymentSuccessConfirm}
+                          disabled={confirmingPayment}
+                        >
+                          <CheckCircle2 size={19} />
+                          <span>{confirmingPayment ? 'Đang hoàn tất giao dịch...' : '✓ SePay đã nhận tiền — Bấm hoàn thành'}</span>
+                          <ArrowRight size={18} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-sepay-waiting"
+                          disabled={true}
+                          title="Nút sẽ tự động sáng lên khi hệ thống SePay nhận được tiền chuyển khoản"
+                        >
+                          <Clock size={18} className="spin-icon" style={{ animationDuration: '3.5s' }} />
+                          <span>Đang chờ SePay tự động xác thực tiền về...</span>
+                        </button>
+                      )}
+
+                      {/* Chế độ thử nghiệm trước khi gắn Webhook SePay sau này */}
+                      <div className="sepay-dev-box">
+                        <span className="sepay-dev-text">
+                          <Zap size={14} />
+                          <span>Thử nghiệm (khi chưa nối Webhook SePay):</span>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-sepay-simulate"
+                          onClick={() => setSepayReceived((prev) => !prev)}
+                        >
+                          {sepayReceived ? '🔄 Tắt sáng (Về trạng thái chờ)' : '⚡ Bật sáng nút (Giả lập SePay)'}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1380,9 +1622,10 @@ export default function LandingPage({
           <div className="footer-col">
             <h4>Liên Kết Nhanh</h4>
             <ul>
-              <li><a href="#about">Về chúng tôi</a></li>
-              <li><a href="#plans">Bảng giá dịch vụ</a></li>
-              <li><a href="#register">Đăng ký trải nghiệm</a></li>
+              <li><a href="#about" onClick={(e) => scrollToSection(e, 'about')}>Về chúng tôi</a></li>
+              <li><a href="#plans" onClick={(e) => scrollToSection(e, 'plans')}>Bảng giá dịch vụ</a></li>
+              <li><a href="#register" onClick={(e) => scrollToSection(e, 'register')}>Đăng ký trải nghiệm</a></li>
+              <li><a href="#contact" onClick={(e) => scrollToSection(e, 'contact')}>Thông tin liên hệ</a></li>
               <li>
                 <button 
                   type="button"

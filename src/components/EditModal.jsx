@@ -35,7 +35,7 @@ export default function EditModal({
         const def = {};
         config.columns.forEach((col) => {
           if (!col.readOnly) {
-            def[col.key] = col.type === 'number' ? '' : '';
+            def[col.key] = col.type === 'number' ? '' : col.type === 'boolean' ? true : '';
           }
         });
         setFormData(def);
@@ -91,6 +91,8 @@ export default function EditModal({
       let val = formData[col.key];
       if (col.type === 'number') {
         val = val === '' || val === null || val === undefined ? 0 : Math.round(Number(val));
+      } else if (col.type === 'boolean') {
+        val = val !== false;
       } else if (val === '') {
         val = null;
       }
@@ -185,6 +187,22 @@ export default function EditModal({
                       onChange={(e) => handleChange(col.key, e.target.value)}
                       disabled={isPkReadOnly}
                     />
+                  ) : col.type === 'boolean' ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', padding: '0.4rem 0' }}>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer' }}>
+                        <input
+                          id={col.key}
+                          type="checkbox"
+                          checked={formData[col.key] !== false}
+                          onChange={(e) => handleChange(col.key, e.target.checked)}
+                          style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#10b981' }}
+                          disabled={isPkReadOnly}
+                        />
+                        <span style={{ fontSize: '0.92rem', fontWeight: '600', color: formData[col.key] !== false ? '#10b981' : '#ef4444' }}>
+                          {formData[col.key] !== false ? 'Kích hoạt (Đang bật)' : 'Vô hiệu hóa (Đang khóa)'}
+                        </span>
+                      </label>
+                    </div>
                   ) : (
                     <input
                       id={col.key}

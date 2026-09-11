@@ -10,6 +10,7 @@ export const TABLE_CONFIGS = {
       { key: 'code', label: 'Mã Coupon', type: 'text', required: true, placeholder: 'VD: TET2026, SUMMER50' },
       { key: 'discount', label: 'Mức giảm VNĐ', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 50000 (số nguyên)' },
       { key: 'remaining', label: 'Lượt dùng còn lại', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 100 (số nguyên)' },
+      { key: 'active', label: 'Kích hoạt', type: 'boolean', required: false },
       { key: 'expiry_date', label: 'Hạn sử dụng', type: 'datetime-local', required: false },
       { key: 'created_at', label: 'Ngày tạo', type: 'datetime', readOnly: true, autoGen: true }
     ]
@@ -54,8 +55,10 @@ export const TABLE_CONFIGS = {
     defaultSort: { column: 'created_at', ascending: false },
     columns: [
       { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
+      { key: 'buyer_name', label: 'Tên người mua', type: 'text', required: true, placeholder: 'VD: Nguyễn Văn A' },
+      { key: 'buyer_phone', label: 'Số điện thoại', type: 'tel', required: true, placeholder: 'VD: 0912345678' },
+      { key: 'buyer_email', label: 'Email', type: 'email', required: false, placeholder: 'VD: a@gmail.com' },
       { key: 'amount', label: 'Số tiền thanh toán VNĐ', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 250000 (số nguyên)' },
-      { key: 'buyer_id', label: 'Người mua', type: 'relation', relationTable: 'registration', relationDisplay: 'name', placeholder: 'Chọn người mua...' },
       { key: 'coupon_id', label: 'Mã giảm giá đã áp dụng', type: 'relation', relationTable: 'coupon', relationDisplay: 'code', placeholder: 'Chọn mã coupon tùy chọn...' },
       { key: 'created_at', label: 'Thời gian thanh toán', type: 'datetime', readOnly: true, autoGen: true }
     ]

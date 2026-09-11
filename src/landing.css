@@ -13,13 +13,35 @@
   --craft-wood: #181310; /* Trầm gỗ mộc */
 }
 
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
 .landing-wrapper {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   color: var(--text-main);
-  background: var(--bg-gradient);
+  background-image: 
+    linear-gradient(180deg, rgba(22, 28, 24, 0.74) 0%, rgba(26, 20, 17, 0.80) 35%, rgba(18, 14, 12, 0.90) 75%, rgba(12, 9, 8, 0.97) 100%),
+    url('/mountain-bg.jpg');
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   overflow-x: hidden;
+  transition: background 0.3s ease;
+}
+
+[data-theme="light"] .landing-wrapper {
+  background-image: 
+    linear-gradient(180deg, rgba(254, 252, 247, 0.38) 0%, rgba(250, 246, 238, 0.55) 40%, rgba(244, 238, 226, 0.78) 75%, rgba(236, 227, 212, 0.94) 100%),
+    url('/mountain-bg-light.jpg');
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 /* ================= Navbar ================= */
@@ -391,56 +413,165 @@
   transform: translateY(-2px);
 }
 
-/* Hero Art Frame */
+/* Hero Isolated Galloping Horse - 60fps Butter Smooth */
 .hero-art-col {
   display: flex;
   justify-content: center;
-}
-
-.hero-artwork-frame {
+  align-items: center;
   position: relative;
-  border-radius: 20px;
-  padding: 8px;
-  background: linear-gradient(145deg, rgba(240, 203, 91, 0.4) 0%, rgba(45, 122, 140, 0.3) 50%, rgba(184, 58, 40, 0.4) 100%);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(240, 203, 91, 0.15);
-  max-width: 420px;
-  width: 100%;
-  animation: floatSoft 5.5s ease-in-out infinite;
+  perspective: 1200px;
 }
 
-@keyframes floatSoft {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(0.6deg);
-  }
+.hero-horse-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 480px;
+  width: 100%;
 }
 
-.hero-artwork-img {
+.hero-horse-wrapper {
+  position: relative;
   width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  animation: gallopWave 3.5s infinite;
+  transform-origin: 45% 75%;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.hero-horse-img {
+  width: 100%;
+  max-width: 440px;
+  height: auto;
   display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 20px rgba(240, 203, 91, 0.3));
+  user-select: none;
+  pointer-events: auto;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transition: filter 0.3s ease;
+}
+
+.hero-horse-img:hover {
+  filter: drop-shadow(0 20px 32px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 30px rgba(240, 203, 91, 0.55));
+}
+
+.hero-horse-shadow {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  width: 65%;
+  height: 22px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, rgba(240, 203, 91, 0.18) 35%, transparent 70%);
+  border-radius: 50%;
+  filter: blur(10px);
+  animation: horseShadowPulse 3.5s infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate3d(-50%, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Galloping Wave Animation - Silky Continuous Velocity Spline */
+@keyframes gallopWave {
+  0% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1);
+    animation-timing-function: cubic-bezier(0.38, 0.05, 0.25, 1);
+  }
+  18% {
+    /* Nhún nhẹ lấy đà phi, co chân đệm */
+    transform: translate3d(-8px, 8px, 0) rotate(2deg) scale(0.985);
+    animation-timing-function: cubic-bezier(0.2, 0.85, 0.35, 1);
+  }
+  44% {
+    /* Bật vó vút lên đỉnh ngọn sóng cao vút, ngẩng cao đầu kiêu hãnh */
+    transform: translate3d(18px, -30px, 0) rotate(-4.5deg) scale(1.035);
+    animation-timing-function: cubic-bezier(0.35, 0.05, 0.5, 0.95);
+  }
+  68% {
+    /* Lướt trôi êm ái trên đỉnh sóng về phía trước */
+    transform: translate3d(24px, -14px, 0) rotate(-1.2deg) scale(1.02);
+    animation-timing-function: cubic-bezier(0.3, 0.1, 0.45, 1);
+  }
+  84% {
+    /* Đáp vó trước lướt trên mặt sóng, ngả nhẹ theo quán tính */
+    transform: translate3d(8px, 3px, 0) rotate(2.5deg) scale(0.992);
+    animation-timing-function: cubic-bezier(0.4, 0.05, 0.25, 1);
+  }
+  100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1);
+  }
+}
+
+/* Shadow moves synchronously on hardware compositor thread (Zero Repaints) */
+@keyframes horseShadowPulse {
+  0% {
+    transform: translate3d(-50%, 0, 0) scale(1);
+    opacity: 0.7;
+    animation-timing-function: cubic-bezier(0.38, 0.05, 0.25, 1);
+  }
+  18% {
+    transform: translate3d(calc(-50% - 8px), 0, 0) scale(1.1, 1.05);
+    opacity: 0.88;
+    animation-timing-function: cubic-bezier(0.2, 0.85, 0.35, 1);
+  }
+  44% {
+    transform: translate3d(calc(-50% + 16px), 0, 0) scale(0.68, 0.62);
+    opacity: 0.28;
+    animation-timing-function: cubic-bezier(0.35, 0.05, 0.5, 0.95);
+  }
+  68% {
+    transform: translate3d(calc(-50% + 22px), 0, 0) scale(0.82, 0.76);
+    opacity: 0.48;
+    animation-timing-function: cubic-bezier(0.3, 0.1, 0.45, 1);
+  }
+  84% {
+    transform: translate3d(calc(-50% + 8px), 0, 0) scale(1.05, 1.02);
+    opacity: 0.8;
+    animation-timing-function: cubic-bezier(0.4, 0.05, 0.25, 1);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0) scale(1);
+    opacity: 0.7;
+  }
 }
 
 .hero-artwork-badge {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
   background: var(--box-secondary-bg);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--tag-border);
   color: var(--accent-gold);
-  padding: 0.45rem 1.1rem;
+  padding: 0.5rem 1.25rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  margin-top: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  animation: badgeBreathe 3.5s ease-in-out infinite alternate;
+}
+
+@keyframes badgeBreathe {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-4px);
+  }
 }
 
 @media (max-width: 850px) {
@@ -539,6 +670,8 @@
   max-width: 1150px;
   margin: 0 auto;
   width: 100%;
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 650px;
 }
 
 .section-header {
@@ -1266,6 +1399,111 @@
   line-height: 1.6;
 }
 
+/* Nút hoàn thành SePay Bước 3: Trạng thái chờ vs Trạng thái sáng lên */
+.btn-sepay-waiting {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  background: var(--box-secondary-bg);
+  color: var(--text-muted);
+  border: 1px dashed var(--card-border);
+  cursor: not-allowed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  opacity: 0.75;
+  transition: all 0.3s ease;
+}
+
+.btn-sepay-ready {
+  width: 100%;
+  padding: 1rem;
+  border-radius: 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.5), 0 8px 24px rgba(16, 185, 129, 0.3);
+  animation: glow-pulse-green 2s infinite;
+  transition: all 0.3s ease;
+}
+
+.btn-sepay-ready:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 32px rgba(16, 185, 129, 0.7), 0 12px 28px rgba(16, 185, 129, 0.45);
+}
+
+@keyframes glow-pulse-green {
+  0% {
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(16, 185, 129, 0.75), 0 0 10px #34d399;
+  }
+  100% {
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+  }
+}
+
+.sepay-badge-status.success {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #10b981;
+}
+
+.sepay-badge-status.success .pulse-dot {
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.sepay-dev-box {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px dashed rgba(245, 158, 11, 0.3);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.sepay-dev-text {
+  font-size: 0.78rem;
+  color: var(--accent-gold);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.btn-sepay-simulate {
+  background: transparent;
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold);
+  padding: 0.3rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-sepay-simulate:hover {
+  background: var(--accent-gold);
+  color: #1a1510;
+}
+
 @media (max-width: 680px) {
   .sepay-wrapper {
     grid-template-columns: 1fr;
@@ -1498,9 +1736,16 @@
   box-shadow: 0 4px 16px rgba(70, 50, 30, 0.12);
 }
 
-[data-theme="light"] .hero-artwork-frame {
-  background: linear-gradient(145deg, rgba(184, 58, 40, 0.3) 0%, rgba(31, 104, 119, 0.25) 50%, rgba(179, 131, 32, 0.35) 100%);
-  box-shadow: 0 20px 45px rgba(70, 50, 30, 0.15), 0 0 20px rgba(184, 58, 40, 0.08);
+[data-theme="light"] .hero-horse-img {
+  filter: drop-shadow(0 18px 28px rgba(70, 40, 25, 0.22)) drop-shadow(0 0 20px rgba(229, 193, 88, 0.35));
+}
+
+[data-theme="light"] .hero-horse-img:hover {
+  filter: drop-shadow(0 22px 34px rgba(70, 40, 25, 0.3)) drop-shadow(0 0 28px rgba(184, 58, 40, 0.35));
+}
+
+[data-theme="light"] .hero-horse-shadow {
+  background: radial-gradient(ellipse at center, rgba(80, 40, 20, 0.32) 0%, rgba(229, 193, 88, 0.18) 35%, transparent 70%);
 }
 
 [data-theme="light"] .btn-hero-secondary {

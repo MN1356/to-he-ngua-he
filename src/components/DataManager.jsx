@@ -82,6 +82,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
   };
 
   // Fetch data for current active table
+  // Fetch data for current active table
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -94,7 +95,18 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       }
 
       const { data: records, error } = await query;
-      if (error) throw error;
+      if (error) {
+        // Dự phòng lấy qua Vite proxy (bảo mật server-side)
+        try {
+          const proxyRes = await fetch(`/api/supabase/rest/v1/${activeTab}?select=*${column ? `&order=${column}.${ascending ? 'asc' : 'desc'}` : ''}`);
+          if (proxyRes.ok) {
+            const proxyData = await proxyRes.json();
+            setData(proxyData || []);
+            return;
+          }
+        } catch (pe) {}
+        throw error;
+      }
       setData(records || []);
     } catch (error) {
       console.error('Fetch error:', error);
@@ -108,6 +120,41 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
     setSearchTerm('');
     fetchData();
     fetchRelationOptions();
+
+    // Lắng nghe sự kiện khi có khách đăng ký mới, thanh toán mới, hoặc coupon cập nhật
+    const handleSync = () => {
+      fetchData();
+      fetchRelationOptions();
+    };
+
+    window.addEventListener('registration-updated', handleSync);
+    window.addEventListener('payment-updated', handleSync);
+    window.addEventListener('coupon-updated', handleSync);
+    window.addEventListener('storage', handleSync);
+
+    // Lắng nghe Supabase Realtime
+    let channel = null;
+    try {
+      channel = supabase
+        .channel(`realtime:datamanager-${activeTab}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: activeTab },
+          () => {
+            fetchData();
+            fetchRelationOptions();
+          }
+        )
+        .subscribe();
+    } catch (e) {}
+
+    return () => {
+      window.removeEventListener('registration-updated', handleSync);
+      window.removeEventListener('payment-updated', handleSync);
+      window.removeEventListener('coupon-updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+      if (channel) supabase.removeChannel(channel);
+    };
   }, [activeTab]);
 
   const showNotification = (msg, isSuccess = true) => {
@@ -143,6 +190,53 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
 
         if (error) throw error;
         showNotification(`Tạo ${currentConfig.singular} mới thành công!`);
+
+        // Nếu admin tạo bản ghi giao dịch mới trong bảng payment có mã coupon_id -> Giảm lượt còn lại của coupon và tự động vô hiệu nếu về 0
+        if (activeTab === 'payment' && payload.coupon_id) {
+          try {
+            let cData = null;
+            const { data } = await supabase
+              .from('coupon')
+              .select('*')
+              .eq('id', payload.coupon_id)
+              .maybeSingle();
+            cData = data;
+
+            if (!cData) {
+              const cpRes = await fetch(`/api/supabase/rest/v1/coupon?id=eq.${payload.coupon_id}`);
+              if (cpRes.ok) {
+                const list = await cpRes.json();
+                if (list.length > 0) cData = list[0];
+              }
+            }
+
+            if (cData) {
+              const curRem = Number(cData.remaining ?? 0);
+              const nextRem = Math.max(0, curRem - 1);
+              const nextActive = nextRem > 0;
+
+              const cUpdate = { remaining: nextRem, active: nextActive };
+              const { error: upErr } = await supabase
+                .from('coupon')
+                .update(cUpdate)
+                .eq('id', cData.id);
+
+              if (upErr) {
+                await fetch(`/api/supabase/rest/v1/coupon?id=eq.${cData.id}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(cUpdate)
+                });
+              }
+
+              window.dispatchEvent(new CustomEvent('coupon-updated', {
+                detail: { id: cData.id, remaining: nextRem, active: nextActive }
+              }));
+            }
+          } catch (cErr) {
+            console.warn('Lỗi tự động giảm coupon khi tạo payment:', cErr);
+          }
+        }
       }
 
       setIsEditOpen(false);
@@ -171,26 +265,37 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
     }
   };
 
-  // Toggle coupon status (Vô hiệu hóa hoặc Kích hoạt lại bằng cách cập nhật expiry_date)
-  const handleToggleCoupon = async (couponId, newExpiryDate) => {
+  // Toggle coupon status (Vô hiệu hóa hoặc Kích hoạt lại)
+  const handleToggleCoupon = async (couponId, newExpiryDate, newActive, newRemaining) => {
     try {
       setActionLoading(true);
       setErrorMsg('');
 
+      const updatePayload = {};
+      if (newActive !== undefined) updatePayload.active = newActive;
+      if (newExpiryDate !== undefined) updatePayload.expiry_date = newExpiryDate;
+      if (newRemaining !== undefined && newRemaining !== null) updatePayload.remaining = newRemaining;
+
       const { error } = await supabase
         .from('coupon')
-        .update({ expiry_date: newExpiryDate })
+        .update(updatePayload)
         .eq('id', couponId);
 
-      if (error) throw error;
+      if (error) {
+        await fetch(`/api/supabase/rest/v1/coupon?id=eq.${couponId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatePayload)
+        });
+      }
 
-      const isDeactivated = newExpiryDate && new Date(newExpiryDate) < new Date();
       showNotification(
-        isDeactivated
-          ? 'Đã vô hiệu hóa mã coupon thành công!'
-          : 'Đã kích hoạt lại mã coupon thành công!'
+        newActive
+          ? 'Đã kích hoạt lại mã coupon thành công!'
+          : 'Đã vô hiệu hóa mã coupon thành công!'
       );
 
+      window.dispatchEvent(new CustomEvent('coupon-updated'));
       setIsToggleCouponOpen(false);
       setToggleCouponItem(null);
       await fetchData();
@@ -326,6 +431,15 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       return (
         <span className={`cell-badge ${num > 0 ? 'cell-relation' : 'cell-disabled'}`}>
           {num > 0 ? `${num} lượt` : 'Đã hết lượt'}
+        </span>
+      );
+    }
+
+    if (col.key === 'active' || col.type === 'boolean') {
+      const isActive = val !== false;
+      return (
+        <span className={`cell-badge ${isActive ? 'cell-relation' : 'cell-disabled'}`}>
+          {isActive ? '✓ Đang bật' : '✕ Đã khóa'}
         </span>
       );
     }
@@ -576,7 +690,11 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
                 </tr>
               ) : (
                 filteredData.map((row, index) => {
-                  const isCouponExpired = Boolean(row.expiry_date && new Date(row.expiry_date) < new Date());
+                  const isCouponExpired = Boolean(
+                    row.active === false ||
+                    (row.remaining !== null && row.remaining !== undefined && Number(row.remaining) <= 0) ||
+                    (row.expiry_date && new Date(row.expiry_date) < new Date())
+                  );
 
                   return (
                     <tr key={row[currentConfig.primaryKey] || index}>

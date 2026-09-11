@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-import Login from './Login';
-import DataManager from './components/DataManager';
 import LandingPage from './components/LandingPage';
 import './index.css';
+
+const Login = lazy(() => import('./Login'));
+const DataManager = lazy(() => import('./components/DataManager'));
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -81,23 +82,39 @@ export default function App() {
     if (!session?.user) {
       return (
         <main className="login-wrapper">
-          <Login
-            onSuccess={() => setView('admin')}
-            onBack={() => setView('landing')}
-          />
+          <Suspense fallback={
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', color: 'var(--accent-gold)' }}>
+              <div className="status-dot" style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} />
+              <span>Đang mở trang đăng nhập...</span>
+            </div>
+          }>
+            <Login
+              onSuccess={() => setView('admin')}
+              onBack={() => setView('landing')}
+            />
+          </Suspense>
         </main>
       );
     }
 
     return (
       <main>
-        <DataManager
-          user={session.user}
-          onSignOut={handleSignOut}
-          onGoHome={() => setView('landing')}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
+        <Suspense fallback={
+          <div className="login-wrapper">
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', color: 'var(--accent-gold)' }}>
+              <div className="status-dot" style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} />
+              <span>Đang tải hệ thống quản trị...</span>
+            </div>
+          </div>
+        }>
+          <DataManager
+            user={session.user}
+            onSignOut={handleSignOut}
+            onGoHome={() => setView('landing')}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
+        </Suspense>
       </main>
     );
   }
@@ -157,14 +174,16 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                 </div>
               </div>
             ) : (
-              <Login
-                onSuccess={() => {
-                  setShowLoginModal(false);
-                  setView('admin');
-                }}
-                onClose={() => setShowLoginModal(false)}
-                onBack={() => setShowLoginModal(false)}
-              />
+              <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: 'var(--accent-gold)' }}>Đang tải form đăng nhập...</div>}>
+                <Login
+                  onSuccess={() => {
+                    setShowLoginModal(false);
+                    setView('admin');
+                  }}
+                  onClose={() => setShowLoginModal(false)}
+                  onBack={() => setShowLoginModal(false)}
+                />
+              </Suspense>
             )}
           </div>
         </div>
