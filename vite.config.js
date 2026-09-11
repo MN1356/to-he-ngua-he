@@ -37,7 +37,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 3000,
-      allowedHosts: ['kerchief-replica-evacuate.ngrok-free.dev'],
+      host: true,
+      allowedHosts: true,
       open: true,
       proxy: {
         '/api/supabase': {

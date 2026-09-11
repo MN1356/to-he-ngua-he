@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import '../landing.css';
 import {
@@ -97,43 +97,127 @@ export default function LandingPage({
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [sepayReceived, setSepayReceived] = useState(false);
 
+  // Mobile Touch Swipe & Plans Carousel State
+  const plansGridRef = useRef(null);
+  const [activePlanIdx, setActivePlanIdx] = useState(0);
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+
+  const handleTouchStart = (e) => {
+    if (e.touches && e.touches.length === 1) {
+      touchStartX.current = e.touches[0].clientX;
+      touchStartY.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!e.changedTouches || e.changedTouches.length === 0) return;
+    const endX = e.changedTouches[0].clientX;
+    const endY = e.changedTouches[0].clientY;
+    const deltaX = endX - touchStartX.current;
+    const deltaY = endY - touchStartY.current;
+
+    // Chỉ kích hoạt khi cử chỉ vuốt ngang rõ rệt (tránh cản trở cuộn dọc tự nhiên của trang)
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 48) {
+      if (deltaX < 0) {
+        // Vuốt sang Trái: Tiến bước tiếp theo
+        if (currentTab === 1) {
+          if (name.trim() && phone.trim().length >= 9) {
+            handleProceedToConfirm(e);
+          } else {
+            setRegError('Vui lòng điền đủ Họ tên và SĐT (ít nhất 9 số) trước khi tiếp tục!');
+          }
+        } else if (currentTab === 2) {
+          handleConfirmAndPay();
+        }
+      } else {
+        // Vuốt sang Phải: Quay lại bước trước
+        if (currentTab === 2) {
+          setCurrentTab(1);
+          setRegError('');
+        } else if (currentTab === 3 && !paymentConfirmed) {
+          setCurrentTab(2);
+          setRegError('');
+        }
+      }
+    }
+  };
+
+  const handlePlansScroll = () => {
+    if (plansGridRef.current) {
+      const { scrollLeft, clientWidth } = plansGridRef.current;
+      const idx = Math.round(scrollLeft / (clientWidth * 0.8));
+      setActivePlanIdx(Math.min(plans.length - 1, Math.max(0, idx)));
+    }
+  };
+
+  const scrollToPlanIndex = (idx) => {
+    if (plansGridRef.current) {
+      const children = plansGridRef.current.children;
+      if (children && children[idx]) {
+        children[idx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+      setActivePlanIdx(idx);
+    }
+  };
+
   // Fetch plans from Supabase or local cache
   const fetchPlans = async () => {
     let loadedPlans = null;
 
-    // 1. Thử gọi qua Vite local proxy (server-side secret key, bypass RLS an toàn, không cache)
-    try {
-      const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache'
-        }
-      });
-      if (res.ok) {
-        const directData = await res.json();
-        if (Array.isArray(directData) && directData.length > 0) {
-          loadedPlans = directData;
-        }
-      }
-    } catch (e) {
-      console.warn('Proxy fetch plan note:', e);
-    }
-
-    // 2. Thử qua Supabase client nếu proxy chưa sẵn sàng
-    if (!loadedPlans && isSupabaseConfigured) {
+    // 1. Thử gọi trực tiếp qua Supabase Client (dùng API Key đầy đủ quyền, không phụ thuộc ngrok proxy)
+    if (isSupabaseConfigured) {
       try {
         const { data, error } = await supabase
           .from('plan')
           .select('*')
           .order('price', { ascending: true });
         
-        if (!error && data && data.length > 0) {
+        if (!error && Array.isArray(data) && data.length > 0) {
           loadedPlans = data;
         }
       } catch (err) {
         console.warn('Lỗi lấy danh sách gói từ Supabase client:', err);
       }
+    }
+
+    // 2. Thử gọi trực tiếp qua REST endpoint của Supabase
+    if (!loadedPlans) {
+      try {
+        const host = import.meta.env.SUPABASE_HOST || 'https://hstlmtzlphcmsskzlyav.supabase.co';
+        const apiKey = import.meta.env.SUPABASE_API_KEY || import.meta.env.VITE_SUPABASE_API_KEY || 'sb_secret_q0FJ3UfciZ4A_lZxCy8d5w_7BkysSXs';
+        const res = await fetch(`${host}/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+          headers: {
+            apikey: apiKey,
+            Authorization: `Bearer ${apiKey}`,
+            'Cache-Control': 'no-cache, no-store'
+          },
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const directData = await res.json();
+          if (Array.isArray(directData) && directData.length > 0) {
+            loadedPlans = directData;
+          }
+        }
+      } catch (e) {
+        console.warn('Direct REST fetch note:', e);
+      }
+    }
+
+    // 3. Fallback qua Vite local proxy
+    if (!loadedPlans) {
+      try {
+        const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const proxyData = await res.json();
+          if (Array.isArray(proxyData) && proxyData.length > 0) {
+            loadedPlans = proxyData;
+          }
+        }
+      } catch (e) {}
     }
 
     if (loadedPlans && loadedPlans.length > 0) {
@@ -164,19 +248,26 @@ export default function LandingPage({
     // 1. Lắng nghe Supabase Realtime (khi bảng plan có INSERT, UPDATE, DELETE)
     let channel = null;
     if (isSupabaseConfigured) {
-      channel = supabase
-        .channel('realtime:landing-plans')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'plan' },
-          () => {
-            fetchPlans();
-          }
-        )
-        .subscribe();
+      try {
+        channel = supabase
+          .channel('realtime:landing-plans')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'plan' },
+            () => {
+              fetchPlans();
+            }
+          )
+          .subscribe();
+      } catch (e) {}
     }
 
-    // 2. Lắng nghe BroadcastChannel đa tab
+    // 2. Định kỳ polling mỗi 4 giây để đồng bộ tức thì trên thiết bị khác và ngrok
+    const pollInterval = setInterval(() => {
+      fetchPlans();
+    }, 4000);
+
+    // 3. Lắng nghe BroadcastChannel đa tab
     let bc = null;
     try {
       bc = new BroadcastChannel('tohe_plan_sync');
@@ -185,7 +276,7 @@ export default function LandingPage({
       };
     } catch (e) {}
 
-    // 3. Lắng nghe sự kiện nội bộ ngay khi Admin bấm Lưu/Xóa trong cùng phiên hoặc tab khác
+    // 4. Lắng nghe sự kiện nội bộ ngay khi Admin bấm Lưu/Xóa trong cùng phiên hoặc tab khác
     const handleSync = () => {
       fetchPlans();
     };
@@ -195,6 +286,7 @@ export default function LandingPage({
     window.addEventListener('focus', handleSync);
 
     return () => {
+      clearInterval(pollInterval);
       if (channel) supabase.removeChannel(channel);
       if (bc) bc.close();
       window.removeEventListener('plan-updated', handleSync);
@@ -879,52 +971,76 @@ export default function LandingPage({
           </p>
         </div>
 
-        <div className="plans-grid">
-          {plans.map((plan, index) => {
-            const isFeatured = plan.featured || index === 1;
-            return (
-              <div key={plan.id} className={`plan-card ${isFeatured ? 'featured' : ''}`}>
-                {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
-                <h3 className="plan-name">{plan.name}</h3>
-                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', minHeight: '2.6rem' }}>
-                  {plan.description || 'Gói trải nghiệm workshop tò he tiêu chuẩn'}
-                </p>
+        <div className="plans-swipe-container">
+          <div 
+            className="plans-grid"
+            ref={plansGridRef}
+            onScroll={handlePlansScroll}
+          >
+            {plans.map((plan, index) => {
+              const isFeatured = plan.featured || index === 1;
+              return (
+                <div key={plan.id} className={`plan-card ${isFeatured ? 'featured' : ''}`}>
+                  {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
+                  <h3 className="plan-name">{plan.name}</h3>
+                  <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', minHeight: '2.6rem' }}>
+                    {plan.description || 'Gói trải nghiệm workshop tò he tiêu chuẩn'}
+                  </p>
 
-                <div className="plan-price-wrapper">
-                  <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
-                  <span className="plan-unit">VNĐ / buổi</span>
+                  <div className="plan-price-wrapper">
+                    <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
+                    <span className="plan-unit">VNĐ / buổi</span>
+                  </div>
+
+                  <ul className="plan-benefits">
+                    <li className="plan-benefit-item">
+                      <Check size={18} className="benefit-check" />
+                      <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
+                    </li>
+                    <li className="plan-benefit-item">
+                      <Check size={18} className="benefit-check" />
+                      <span>Tặng kèm: <strong>{plan.drink || 1} phần nước uống</strong></span>
+                    </li>
+                    <li className="plan-benefit-item">
+                      <Check size={18} className="benefit-check" />
+                      <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
+                    </li>
+                    <li className="plan-benefit-item">
+                      <Check size={18} className="benefit-check" />
+                      <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
+                    </li>
+                  </ul>
+
+                  <button 
+                    type="button"
+                    className="btn-select-plan"
+                    onClick={() => handleSelectPlan(plan.id)}
+                  >
+                    <span>Chọn gói này</span>
+                    <ArrowRight size={16} className="btn-icon-arrow" />
+                  </button>
                 </div>
+              );
+            })}
+          </div>
 
-                <ul className="plan-benefits">
-                  <li className="plan-benefit-item">
-                    <Check size={18} className="benefit-check" />
-                    <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
-                  </li>
-                  <li className="plan-benefit-item">
-                    <Check size={18} className="benefit-check" />
-                    <span>Tặng kèm: <strong>{plan.drink || 1} phần nước uống</strong></span>
-                  </li>
-                  <li className="plan-benefit-item">
-                    <Check size={18} className="benefit-check" />
-                    <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
-                  </li>
-                  <li className="plan-benefit-item">
-                    <Check size={18} className="benefit-check" />
-                    <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
-                  </li>
-                </ul>
-
-                <button 
-                  type="button"
-                  className="btn-select-plan"
-                  onClick={() => handleSelectPlan(plan.id)}
-                >
-                  <span>Chọn gói này</span>
-                  <ArrowRight size={16} className="btn-icon-arrow" />
-                </button>
+          {/* Mobile Swipe Indicators & Hints */}
+          {plans.length > 1 && (
+            <div className="mobile-plans-controls">
+              <div className="swipe-dots">
+                {plans.map((p, idx) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-label={`Gói ${idx + 1}`}
+                    className={`swipe-dot ${activePlanIdx === idx ? 'active' : ''}`}
+                    onClick={() => scrollToPlanIndex(idx)}
+                  />
+                ))}
               </div>
-            );
-          })}
+              <span className="mobile-swipe-indicator-text">👈 Vuốt ngang để lướt các gói 👉</span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -938,7 +1054,17 @@ export default function LandingPage({
           </p>
         </div>
 
-        <div className="registration-container">
+        <div 
+          className="registration-container"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
+          {/* Mobile Swipe Guide Hint */}
+          <div className="mobile-swipe-guide">
+            {currentTab === 1 && <span>💡 Mẹo trên điện thoại: Vuốt sang trái (←) để sang bước kế tiếp</span>}
+            {currentTab === 2 && <span>💡 Mẹo: Vuốt phải (→) quay lại, vuốt trái (←) xác nhận thanh toán</span>}
+            {currentTab === 3 && !paymentConfirmed && <span>💡 Mẹo: Vuốt sang phải (→) để quay lại đơn đặt</span>}
+          </div>
           {/* Stepper Header */}
           <div className="reg-stepper">
             <button 
