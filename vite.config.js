@@ -8,6 +8,7 @@ export default defineConfig({
   envPrefix: ['VITE_', 'SUPABASE_'],
   server: {
     port: 3000,
+    allowedHosts: ['kerchief-replica-evacuate.ngrok-free.dev'],
     open: true
   }
 })
