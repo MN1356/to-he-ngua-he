@@ -1,11 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 
-// Sử dụng SUPABASE_ANON_PUBLIC_KEY an toàn cho client browser
+// Sử dụng SUPABASE_ANON_PUBLIC_KEY an toàn và hợp lệ cho client browser
 const supabaseUrl = import.meta.env.SUPABASE_HOST || import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey =
   import.meta.env.SUPABASE_ANON_PUBLIC_KEY ||
-  import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  import.meta.env.SUPABASE_API_KEY
+  import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
 

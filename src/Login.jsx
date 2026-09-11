@@ -47,7 +47,13 @@ export default function Login({ onSuccess, onClose, onBack }) {
         setTimeout(() => onSuccess(data?.user), 400);
       }
     } catch (error) {
-      setErrorMsg(error.message || 'Đăng nhập thất bại!')
+      let msg = error.message || 'Đăng nhập thất bại!';
+      if (msg.includes('Invalid login credentials')) {
+        msg = 'Email hoặc mật khẩu không chính xác!';
+      } else if (msg.includes('Email not confirmed')) {
+        msg = 'Email chưa được xác thực! Vui lòng kiểm tra hộp thư.';
+      }
+      setErrorMsg(msg);
     } finally {
       setLoading(false)
     }

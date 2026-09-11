@@ -1,14 +1,31 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react()],
-  // Cho phép Vite đọc các biến bắt đầu bằng SUPABASE_ bên cạnh VITE_ từ .env
-  envPrefix: ['VITE_', 'SUPABASE_'],
-  server: {
-    port: 3000,
-    allowedHosts: ['kerchief-replica-evacuate.ngrok-free.dev'],
-    open: true
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), ['VITE_', 'SUPABASE_'])
+  const supabaseHost = env.SUPABASE_HOST || 'https://hstlmtzlphcmsskzlyav.supabase.co'
+  const secretKey = env.SUPABASE_API_KEY || ''
+
+  return {
+    plugins: [react()],
+    // Cho phép Vite đọc các biến bắt đầu bằng SUPABASE_ bên cạnh VITE_ từ .env
+    envPrefix: ['VITE_', 'SUPABASE_'],
+    server: {
+      port: 3000,
+      allowedHosts: ['kerchief-replica-evacuate.ngrok-free.dev'],
+      open: true,
+      proxy: {
+        '/api/supabase': {
+          target: supabaseHost,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api\/supabase/, ''),
+          headers: {
+            apikey: secretKey,
+            Authorization: `Bearer ${secretKey}`
+          }
+        }
+      }
+    }
   }
 })

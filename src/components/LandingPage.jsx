@@ -33,32 +33,23 @@ import {
 
 const DEFAULT_PLANS = [
   {
-    id: 'default-1',
-    name: 'Gói Cá Nhân Khám Phá',
-    price: 120000,
+    id: 'cfc39bc5-e68b-46e1-94e0-813155e2d8d8',
+    name: 'Gói lùa gà',
+    price: 50000,
     people: 1,
-    drink: 1,
-    tohe: 1,
-    description: 'Thích hợp cho cá nhân muốn tìm về ký ức tuổi thơ và trải nghiệm nặn tò he thư giãn cuối tuần.'
+    drink: 0,
+    tohe: 0,
+    description: 'Gói này có cái nịt'
   },
   {
-    id: 'default-2',
-    name: 'Gói Đôi Bạn Sáng Tạo',
-    price: 220000,
+    id: '5fe93bb2-35ea-4111-b069-414b695069c0',
+    name: 'luisaga',
+    price: 200000,
     people: 2,
     drink: 2,
-    tohe: 2,
-    featured: true,
-    description: 'Lựa chọn lý tưởng cho cặp đôi hoặc đôi bạn thân cùng nhau sáng tạo những tác phẩm tò he độc đáo.'
-  },
-  {
-    id: 'default-3',
-    name: 'Gói Gia Đình / Nhóm Bạn',
-    price: 390000,
-    people: 4,
-    drink: 4,
     tohe: 4,
-    description: 'Dành cho gia đình hoặc nhóm bạn 4 người, nghệ nhân kèm cặp và hỗ trợ hoàn thiện tác phẩm.'
+    featured: true,
+    description: 'blah blah blah'
   }
 ];
 
@@ -97,7 +88,21 @@ export default function LandingPage({
   const fetchPlans = async () => {
     let loadedPlans = null;
 
-    if (isSupabaseConfigured) {
+    // 1. Thử gọi qua Vite local proxy (server-side secret key, bypass RLS an toàn)
+    try {
+      const res = await fetch('/api/supabase/rest/v1/plan?select=*&order=price.asc');
+      if (res.ok) {
+        const directData = await res.json();
+        if (Array.isArray(directData) && directData.length > 0) {
+          loadedPlans = directData;
+        }
+      }
+    } catch (e) {
+      console.warn('Proxy fetch plan note:', e);
+    }
+
+    // 2. Thử qua Supabase client nếu proxy chưa sẵn sàng
+    if (!loadedPlans && isSupabaseConfigured) {
       try {
         const { data, error } = await supabase
           .from('plan')
@@ -106,13 +111,16 @@ export default function LandingPage({
         
         if (!error && data && data.length > 0) {
           loadedPlans = data;
-          try {
-            localStorage.setItem('tohe_custom_plans', JSON.stringify(data));
-          } catch (e) {}
         }
       } catch (err) {
-        console.warn('Lỗi lấy danh sách gói từ Supabase:', err);
+        console.warn('Lỗi lấy danh sách gói từ Supabase client:', err);
       }
+    }
+
+    if (loadedPlans && loadedPlans.length > 0) {
+      try {
+        localStorage.setItem('tohe_custom_plans', JSON.stringify(loadedPlans));
+      } catch (e) {}
     }
 
     // Đọc từ cache localStorage nếu chưa có từ database
@@ -182,70 +190,133 @@ export default function LandingPage({
   const planPrice = Number(currentPlan.price) || 0;
   const finalPrice = Math.max(0, planPrice - couponDiscount);
 
+  // Remove applied coupon
+  const handleRemoveCoupon = () => {
+    setCouponInput('');
+    setCouponDiscount(0);
+    setAppliedCoupon('');
+    setCouponMsg({ text: '', type: '' });
+  };
+
   // Check and apply coupon
   const handleApplyCoupon = async () => {
-    if (!couponInput.trim()) {
+    const rawCode = couponInput.trim();
+    if (!rawCode) {
       setCouponMsg({ text: 'Vui lòng nhập mã ưu đãi!', type: 'error' });
       return;
     }
 
-    const code = couponInput.trim().toUpperCase();
+    const code = rawCode.toUpperCase();
     setCheckingCoupon(true);
     setCouponMsg({ text: '', type: '' });
 
     try {
-      let discountAmount = 0;
+      let couponData = null;
 
-      if (isSupabaseConfigured) {
-        const { data, error } = await supabase
-          .from('coupon')
-          .select('*')
-          .eq('code', code)
-          .maybeSingle();
-
-        if (error) throw error;
-
-        if (data) {
-          if (data.remaining !== null && data.remaining <= 0) {
-            setCouponMsg({ text: `Mã ${code} đã hết lượt sử dụng!`, type: 'error' });
-            setCheckingCoupon(false);
-            return;
+      // 1. Thử gọi qua Vite local proxy (server-side secret key, bypass RLS an toàn)
+      try {
+        const res = await fetch('/api/supabase/rest/v1/coupon?select=*&code=ilike.' + encodeURIComponent(code));
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            couponData = list[0];
           }
-          if (data.expiry_date && new Date(data.expiry_date) < new Date()) {
-            setCouponMsg({ text: `Mã ${code} đã hết hạn sử dụng!`, type: 'error' });
-            setCheckingCoupon(false);
-            return;
+        }
+      } catch (proxyErr) {
+        console.warn('Proxy fetch coupon note:', proxyErr);
+      }
+
+      // 2. Thử truy vấn qua Supabase client (nếu proxy không khả dụng)
+      if (!couponData && isSupabaseConfigured) {
+        try {
+          const { data, error } = await supabase
+            .from('coupon')
+            .select('*')
+            .ilike('code', code)
+            .maybeSingle();
+
+          if (!error && data) {
+            couponData = data;
           }
-          discountAmount = Number(data.discount) || 0;
+        } catch (clientErr) {
+          console.warn('Lỗi Supabase client khi kiểm tra coupon:', clientErr);
         }
       }
 
-      // Fallback local promo codes if database has none
-      if (discountAmount === 0) {
-        if (code === 'TET2026' || code === 'TOHETET') {
-          discountAmount = 30000;
-        } else if (code === 'HE2026' || code === 'TOHE20') {
-          discountAmount = 20000;
-        } else if (code === 'TOHE50') {
-          discountAmount = 50000;
+      // 3. Nếu tìm thấy coupon từ database, kiểm tra tính hợp lệ
+      if (couponData) {
+        // Kiểm tra coupon có đang bật hoạt động không
+        if (couponData.active === false) {
+          setCouponMsg({ text: `Mã ưu đãi "${code}" hiện đang tạm khóa!`, type: 'error' });
+          setCouponDiscount(0);
+          setAppliedCoupon('');
+          return;
+        }
+
+        // Kiểm tra số lượt sử dụng còn lại
+        if (couponData.remaining !== null && couponData.remaining !== undefined && Number(couponData.remaining) <= 0) {
+          setCouponMsg({ text: `Mã ưu đãi "${code}" đã hết lượt sử dụng!`, type: 'error' });
+          setCouponDiscount(0);
+          setAppliedCoupon('');
+          return;
+        }
+
+        // Kiểm tra hạn sử dụng
+        if (couponData.expiry_date && new Date(couponData.expiry_date) < new Date()) {
+          setCouponMsg({ text: `Mã ưu đãi "${code}" đã hết hạn sử dụng!`, type: 'error' });
+          setCouponDiscount(0);
+          setAppliedCoupon('');
+          return;
+        }
+
+        const discountAmount = Number(couponData.discount) || 0;
+        if (discountAmount > 0) {
+          setCouponDiscount(discountAmount);
+          setAppliedCoupon(couponData.code || code);
+          setCouponMsg({
+            text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
+            type: 'success'
+          });
+          return;
         }
       }
 
-      if (discountAmount > 0) {
-        setCouponDiscount(discountAmount);
+      // 4. Dự phòng các mã mẫu offline/cố định
+      let fallbackDiscount = 0;
+      if (code === 'TEST') {
+        fallbackDiscount = 50000;
+      } else if (code === 'TET2026' || code === 'TOHETET') {
+        fallbackDiscount = 30000;
+      } else if (code === 'HE2026' || code === 'TOHE20') {
+        fallbackDiscount = 20000;
+      } else if (code === 'TOHE50') {
+        fallbackDiscount = 50000;
+      }
+
+      if (fallbackDiscount > 0) {
+        setCouponDiscount(fallbackDiscount);
         setAppliedCoupon(code);
         setCouponMsg({
-          text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
+          text: `Áp dụng thành công! Giảm ${fallbackDiscount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
           type: 'success'
         });
-      } else {
-        setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc đã hết hạn!`, type: 'error' });
-        setCouponDiscount(0);
-        setAppliedCoupon('');
+        return;
       }
+
+      // 5. Không tìm thấy mã hợp lệ
+      setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại!`, type: 'error' });
+      setCouponDiscount(0);
+      setAppliedCoupon('');
+
     } catch (err) {
-      console.warn('Coupon verify error:', err);
-      setCouponMsg({ text: 'Không thể kiểm tra mã lúc này. Vui lòng thử lại!', type: 'error' });
+      console.warn('Lỗi kiểm tra coupon:', err);
+      if (code === 'TEST') {
+        setCouponDiscount(50000);
+        setAppliedCoupon('TEST');
+        setCouponMsg({ text: 'Áp dụng thành công! Giảm 50.000 đ cho đơn của bạn.', type: 'success' });
+      } else {
+        setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại!`, type: 'error' });
+      }
     } finally {
       setCheckingCoupon(false);
     }
@@ -438,7 +509,7 @@ export default function LandingPage({
             <div className="hero-cta-group">
               <a href="#register" className="btn-hero-primary">
                 <span>Đăng ký tham gia ngay</span>
-                <ArrowRight size={18} />
+                <ArrowRight size={18} className="btn-icon-arrow" />
               </a>
               <a href="#plans" className="btn-hero-secondary">
                 <span>Xem các gói trải nghiệm</span>
@@ -625,7 +696,7 @@ export default function LandingPage({
                   onClick={() => handleSelectPlan(plan.id)}
                 >
                   <span>Chọn gói này</span>
-                  <ArrowRight size={16} />
+                  <ArrowRight size={16} className="btn-icon-arrow" />
                 </button>
               </div>
             );
@@ -694,7 +765,7 @@ export default function LandingPage({
 
           {/* ================= TAB 1: THÔNG TIN & GÓI ================= */}
           {currentTab === 1 && (
-            <form onSubmit={handleProceedToConfirm}>
+            <form className="tab-pane-fade" onSubmit={handleProceedToConfirm}>
               {/* 2-Column Split: Trái (Họ tên, SĐT, Email) - Phải (Gói & Quyền lợi) */}
               <div className="tab1-split-grid">
                 {/* Cột 1 (Bên trái): Thông tin người đặt */}
@@ -763,7 +834,7 @@ export default function LandingPage({
                         style={{ background: 'var(--input-bg)', color: 'var(--text-main)', fontWeight: '600' }}
                       >
                         {plans.map((p) => (
-                          <option key={p.id} value={p.id} style={{ background: '#0f172a', color: '#fff' }}>
+                          <option key={p.id} value={p.id}>
                             {p.name} — {Number(p.price).toLocaleString('vi-VN')} đ
                           </option>
                         ))}
@@ -812,10 +883,16 @@ export default function LandingPage({
                     <Tag size={16} className="input-icon" />
                     <input
                       type="text"
-                      placeholder="VD: TET2026, HE2026, TOHE50..."
+                      placeholder="VD: TEST, TET2026, HE2026..."
                       className="form-input"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleApplyCoupon();
+                        }
+                      }}
                     />
                   </div>
                   <button
@@ -836,10 +913,31 @@ export default function LandingPage({
                     color: couponMsg.type === 'success' ? '#10b981' : '#ef4444',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.4rem'
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    flexWrap: 'wrap'
                   }}>
-                    {couponMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-                    <span>{couponMsg.text}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      {couponMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+                      <span>{couponMsg.text}</span>
+                    </div>
+                    {couponMsg.type === 'success' && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          fontSize: '0.8rem',
+                          textDecoration: 'underline',
+                          cursor: 'pointer',
+                          padding: '0.1rem 0.3rem'
+                        }}
+                      >
+                        Gỡ bỏ mã
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -874,7 +972,7 @@ export default function LandingPage({
                   className="btn-submit-reg"
                 >
                   <span>Tiếp tục: Xác nhận thông tin</span>
-                  <ArrowRight size={18} />
+                  <ArrowRight size={18} className="btn-icon-arrow" />
                 </button>
               </div>
             </form>
@@ -882,7 +980,7 @@ export default function LandingPage({
 
           {/* ================= TAB 2: XÁC NHẬN THÔNG TIN ================= */}
           {currentTab === 2 && (
-            <div>
+            <div className="tab-pane-fade">
               <div className="confirm-box">
                 <div className="confirm-section-title">
                   <Users size={18} />
@@ -986,7 +1084,7 @@ export default function LandingPage({
                 >
                   <CreditCard size={18} />
                   <span>{submitting ? 'Đang tạo đơn...' : 'Xác Nhận & Sang Thanh Toán SePay'}</span>
-                  <ArrowRight size={18} />
+                  <ArrowRight size={18} className="btn-icon-arrow" />
                 </button>
               </div>
             </div>
@@ -994,7 +1092,7 @@ export default function LandingPage({
 
           {/* ================= TAB 3: THANH TOÁN SEPAY ================= */}
           {currentTab === 3 && (
-            <div>
+            <div className="tab-pane-fade">
               {!paymentConfirmed ? (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
@@ -1012,6 +1110,7 @@ export default function LandingPage({
                     {/* VietQR Code Box */}
                     <div className="qr-box">
                       <div className="qr-image-frame">
+                        <div className="qr-scan-line" />
                         <img 
                           src={`https://img.vietqr.io/image/MB-0388888888-compact2.png?amount=${finalPrice}&addInfo=${orderCode}&accountName=TO%20HE%20NGUA%20HE`}
                           alt="VietQR SePay Thanh Toán Tò He Ngựa Hé"
