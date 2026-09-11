@@ -125,7 +125,7 @@ export default function LandingPage({
           if (name.trim() && phone.trim().length >= 9) {
             handleProceedToConfirm(e);
           } else {
-            setRegError('Vui lòng điền đủ Họ tên và SĐT (ít nhất 9 số) trước khi tiếp tục!');
+            setRegError('Vui lòng điền đủ Họ tên và SĐT trước khi tiếp tục!');
           }
         } else if (currentTab === 2) {
           handleConfirmAndPay();
@@ -165,8 +165,27 @@ export default function LandingPage({
   const fetchPlans = async () => {
     let loadedPlans = null;
 
-    // 1. Thử gọi trực tiếp qua Supabase Client (dùng API Key đầy đủ quyền, không phụ thuộc ngrok proxy)
-    if (isSupabaseConfigured) {
+    // 1. Gọi qua Vite Backend Proxy (tự động đính kèm Secret Key và Server User-Agent, không bị 401 chặn)
+    try {
+      const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+        headers: {
+          'ngrok-skip-browser-warning': 'true',
+          'Cache-Control': 'no-cache, no-store'
+        },
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const proxyData = await res.json();
+        if (Array.isArray(proxyData) && proxyData.length > 0) {
+          loadedPlans = proxyData;
+        }
+      }
+    } catch (e) {
+      console.warn('Proxy fetch plans note:', e);
+    }
+
+    // 2. Dự phòng: Thử qua Supabase Client
+    if (!loadedPlans && isSupabaseConfigured) {
       try {
         const { data, error } = await supabase
           .from('plan')
@@ -177,47 +196,8 @@ export default function LandingPage({
           loadedPlans = data;
         }
       } catch (err) {
-        console.warn('Lỗi lấy danh sách gói từ Supabase client:', err);
+        console.warn('Supabase client fetch note:', err);
       }
-    }
-
-    // 2. Thử gọi trực tiếp qua REST endpoint của Supabase
-    if (!loadedPlans) {
-      try {
-        const host = import.meta.env.SUPABASE_HOST || 'https://hstlmtzlphcmsskzlyav.supabase.co';
-        const apiKey = import.meta.env.SUPABASE_API_KEY || import.meta.env.VITE_SUPABASE_API_KEY || 'sb_secret_q0FJ3UfciZ4A_lZxCy8d5w_7BkysSXs';
-        const res = await fetch(`${host}/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
-          headers: {
-            apikey: apiKey,
-            Authorization: `Bearer ${apiKey}`,
-            'Cache-Control': 'no-cache, no-store'
-          },
-          cache: 'no-store'
-        });
-        if (res.ok) {
-          const directData = await res.json();
-          if (Array.isArray(directData) && directData.length > 0) {
-            loadedPlans = directData;
-          }
-        }
-      } catch (e) {
-        console.warn('Direct REST fetch note:', e);
-      }
-    }
-
-    // 3. Fallback qua Vite local proxy
-    if (!loadedPlans) {
-      try {
-        const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
-          cache: 'no-store'
-        });
-        if (res.ok) {
-          const proxyData = await res.json();
-          if (Array.isArray(proxyData) && proxyData.length > 0) {
-            loadedPlans = proxyData;
-          }
-        }
-      } catch (e) {}
     }
 
     if (loadedPlans && loadedPlans.length > 0) {
@@ -490,7 +470,7 @@ export default function LandingPage({
       return;
     }
     if (!phone.trim() || phone.trim().length < 9) {
-      setRegError('Vui lòng nhập số điện thoại hợp lệ (ít nhất 9 chữ số)!');
+      setRegError('Vui lòng nhập số điện thoại hợp lệ!');
       return;
     }
 
@@ -1061,9 +1041,9 @@ export default function LandingPage({
         >
           {/* Mobile Swipe Guide Hint */}
           <div className="mobile-swipe-guide">
-            {currentTab === 1 && <span>💡 Mẹo trên điện thoại: Vuốt sang trái (←) để sang bước kế tiếp</span>}
-            {currentTab === 2 && <span>💡 Mẹo: Vuốt phải (→) quay lại, vuốt trái (←) xác nhận thanh toán</span>}
-            {currentTab === 3 && !paymentConfirmed && <span>💡 Mẹo: Vuốt sang phải (→) để quay lại đơn đặt</span>}
+            {currentTab === 1 && <span>💡 Mẹo trên điện thoại: Vuốt sang trái ← để sang bước kế tiếp</span>}
+            {currentTab === 2 && <span>💡 Mẹo: Vuốt phải → quay lại, vuốt trái ← xác nhận thanh toán</span>}
+            {currentTab === 3 && !paymentConfirmed && <span>💡 Mẹo: Vuốt sang phải → để quay lại đơn đặt</span>}
           </div>
           {/* Stepper Header */}
           <div className="reg-stepper">

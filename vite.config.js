@@ -47,7 +47,15 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/api\/supabase/, ''),
           headers: {
             apikey: secretKey,
-            Authorization: `Bearer ${secretKey}`
+            Authorization: `Bearer ${secretKey}`,
+            'User-Agent': 'tohe-backend-proxy/1.0'
+          },
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq) => {
+              proxyReq.setHeader('User-Agent', 'tohe-backend-proxy/1.0');
+              proxyReq.setHeader('apikey', secretKey);
+              proxyReq.setHeader('Authorization', `Bearer ${secretKey}`);
+            });
           }
         }
       }

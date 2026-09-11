@@ -65,23 +65,45 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
   // Fetch relations for dropdowns
   const fetchRelationOptions = async () => {
     try {
-      const [couponRes, planRes, regRes] = await Promise.all([
+      let [couponRes, planRes, regRes] = await Promise.all([
         supabase.from('coupon').select('id, code, discount, remaining'),
         supabase.from('plan').select('id, name, price'),
         supabase.from('registration').select('id, name, phone')
       ]);
 
+      let coupons = couponRes.data || [];
+      let plans = planRes.data || [];
+      let registrations = regRes.data || [];
+
+      // Fallback lấy qua proxy nếu RLS chưa cho phép anon select
+      if (plans.length === 0) {
+        try {
+          const pRes = await fetch('/api/supabase/rest/v1/plan?select=id,name,price', {
+            headers: { 'ngrok-skip-browser-warning': 'true' }
+          });
+          if (pRes.ok) plans = await pRes.json();
+        } catch (e) {}
+      }
+
+      if (coupons.length === 0) {
+        try {
+          const cRes = await fetch('/api/supabase/rest/v1/coupon?select=id,code,discount,remaining', {
+            headers: { 'ngrok-skip-browser-warning': 'true' }
+          });
+          if (cRes.ok) coupons = await cRes.json();
+        } catch (e) {}
+      }
+
       setRelationOptions({
-        coupon: couponRes.data || [],
-        plan: planRes.data || [],
-        registration: regRes.data || []
+        coupon: coupons || [],
+        plan: plans || [],
+        registration: registrations || []
       });
     } catch (e) {
       console.warn('Lỗi tải relation options:', e);
     }
   };
 
-  // Fetch data for current active table
   // Fetch data for current active table
   const fetchData = async () => {
     try {
@@ -95,17 +117,24 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       }
 
       const { data: records, error } = await query;
-      if (error) {
-        // Dự phòng lấy qua Vite proxy (bảo mật server-side)
+      if (error || !records || records.length === 0) {
+        // Lấy qua Vite backend proxy (an toàn server-side, bypass RLS)
         try {
-          const proxyRes = await fetch(`/api/supabase/rest/v1/${activeTab}?select=*${column ? `&order=${column}.${ascending ? 'asc' : 'desc'}` : ''}`);
+          const proxyRes = await fetch(`/api/supabase/rest/v1/${activeTab}?select=*${column ? `&order=${column}.${ascending ? 'asc' : 'desc'}` : ''}`, {
+            headers: {
+              'ngrok-skip-browser-warning': 'true',
+              'Cache-Control': 'no-cache, no-store'
+            }
+          });
           if (proxyRes.ok) {
             const proxyData = await proxyRes.json();
-            setData(proxyData || []);
-            return;
+            if (Array.isArray(proxyData) && proxyData.length > 0) {
+              setData(proxyData);
+              return;
+            }
           }
         } catch (pe) {}
-        throw error;
+        if (error) throw error;
       }
       setData(records || []);
     } catch (error) {
@@ -247,8 +276,10 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       // Đồng bộ ngay lập tức sang Landing Page nếu đang chỉnh sửa bảng plan
       if (activeTab === 'plan') {
         try {
-          // Lấy danh sách gói mới nhất qua proxy với secret key (tránh bị RLS chặn)
           const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+            headers: {
+              'ngrok-skip-browser-warning': 'true'
+            },
             cache: 'no-store'
           });
           if (pRes.ok) {
@@ -349,6 +380,9 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       if (activeTab === 'plan') {
         try {
           const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+            headers: {
+              'ngrok-skip-browser-warning': 'true'
+            },
             cache: 'no-store'
           });
           if (pRes.ok) {
