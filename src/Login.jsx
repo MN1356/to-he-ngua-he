@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { supabase } from './supabaseClient'
-import { Mail, Lock, LogIn, LogOut, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Mail, Lock, LogIn, LogOut, CheckCircle2, AlertCircle, X, ArrowLeft } from 'lucide-react'
 
-export default function Login() {
+export default function Login({ onSuccess, onClose, onBack }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -43,6 +43,9 @@ export default function Login() {
 
       if (error) throw error
       setSuccessMsg('Đăng nhập thành công!')
+      if (onSuccess) {
+        setTimeout(() => onSuccess(data?.user), 400);
+      }
     } catch (error) {
       setErrorMsg(error.message || 'Đăng nhập thất bại!')
     } finally {
@@ -57,20 +60,62 @@ export default function Login() {
     setLoading(false)
   }
 
-  // Khi đã đăng nhập, App.jsx sẽ tự động hiển thị Admin DataManager
-  if (user) {
-    return null;
-  }
-
   // Giao diện Form Đăng nhập
   return (
-    <div className="login-container">
+    <div className="login-container" style={{ position: 'relative' }}>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            position: 'absolute',
+            top: '1rem',
+            right: '1rem',
+            background: 'rgba(255, 255, 255, 0.08)',
+            border: 'none',
+            color: 'var(--text-muted)',
+            borderRadius: '50%',
+            width: '32px',
+            height: '32px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            zIndex: 10
+          }}
+          title="Đóng"
+        >
+          <X size={18} />
+        </button>
+      )}
+
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            background: 'none',
+            border: 'none',
+            color: 'var(--text-muted)',
+            fontSize: '0.85rem',
+            cursor: 'pointer',
+            marginBottom: '1rem'
+          }}
+        >
+          <ArrowLeft size={16} />
+          <span>Về trang chủ</span>
+        </button>
+      )}
+
       <div className="login-header">
         <div className="logo-badge">
           <LogIn size={26} />
         </div>
-        <h1>Đăng nhập</h1>
-        <p>Hệ thống xác thực Supabase Auth</p>
+        <h1>Đăng nhập Quản Trị</h1>
+        <p>Hệ thống quản lý dữ liệu Tò He Ngựa Hé</p>
       </div>
 
       {errorMsg && (

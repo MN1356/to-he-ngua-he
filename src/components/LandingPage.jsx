@@ -1,0 +1,1339 @@
+import React, { useState, useEffect } from 'react';
+import { supabase, isSupabaseConfigured } from '../supabaseClient';
+import '../landing.css';
+import {
+  Palette,
+  Sparkles,
+  Coffee,
+  Users,
+  Check,
+  ArrowRight,
+  ArrowLeft,
+  Phone,
+  Mail,
+  MapPin,
+  Lock,
+  LogIn,
+  LogOut,
+  Layers,
+  Heart,
+  Calendar,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  ShieldCheck,
+  Tag,
+  CreditCard,
+  Copy,
+  RefreshCw,
+  QrCode,
+  Sun,
+  Moon
+} from 'lucide-react';
+
+const DEFAULT_PLANS = [
+  {
+    id: 'default-1',
+    name: 'Gói Cá Nhân Khám Phá',
+    price: 120000,
+    people: 1,
+    drink: 1,
+    tohe: 1,
+    description: 'Thích hợp cho cá nhân muốn tìm về ký ức tuổi thơ và trải nghiệm nặn tò he thư giãn cuối tuần.'
+  },
+  {
+    id: 'default-2',
+    name: 'Gói Đôi Bạn Sáng Tạo',
+    price: 220000,
+    people: 2,
+    drink: 2,
+    tohe: 2,
+    featured: true,
+    description: 'Lựa chọn lý tưởng cho cặp đôi hoặc đôi bạn thân cùng nhau sáng tạo những tác phẩm tò he độc đáo.'
+  },
+  {
+    id: 'default-3',
+    name: 'Gói Gia Đình / Nhóm Bạn',
+    price: 390000,
+    people: 4,
+    drink: 4,
+    tohe: 4,
+    description: 'Dành cho gia đình hoặc nhóm bạn 4 người, nghệ nhân kèm cặp và hỗ trợ hoàn thiện tác phẩm.'
+  }
+];
+
+export default function LandingPage({
+  session,
+  onOpenLogin,
+  onGoToDashboard,
+  onSignOut,
+  theme = 'dark',
+  onToggleTheme
+}) {
+  const [plans, setPlans] = useState(DEFAULT_PLANS);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  
+  // Registration Stepper: 1 (Info & Plan) | 2 (Confirm) | 3 (SePay Payment)
+  const [currentTab, setCurrentTab] = useState(1);
+
+  // Form State
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [couponMsg, setCouponMsg] = useState({ text: '', type: '' });
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+
+  // Order & Payment State
+  const [orderCode, setOrderCode] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [regError, setRegError] = useState('');
+  const [copiedField, setCopiedField] = useState('');
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+
+  // Fetch plans from Supabase or local cache
+  const fetchPlans = async () => {
+    let loadedPlans = null;
+
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('plan')
+          .select('*')
+          .order('price', { ascending: true });
+        
+        if (!error && data && data.length > 0) {
+          loadedPlans = data;
+          try {
+            localStorage.setItem('tohe_custom_plans', JSON.stringify(data));
+          } catch (e) {}
+        }
+      } catch (err) {
+        console.warn('Lỗi lấy danh sách gói từ Supabase:', err);
+      }
+    }
+
+    // Đọc từ cache localStorage nếu chưa có từ database
+    if (!loadedPlans) {
+      try {
+        const cached = localStorage.getItem('tohe_custom_plans');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            loadedPlans = parsed;
+          }
+        }
+      } catch (e) {}
+    }
+
+    const finalPlans = loadedPlans && loadedPlans.length > 0 ? loadedPlans : DEFAULT_PLANS;
+    setPlans(finalPlans);
+    setSelectedPlanId(prev => (prev && finalPlans.some(p => p.id === prev) ? prev : finalPlans[0].id));
+  };
+
+  useEffect(() => {
+    fetchPlans();
+
+    // 1. Lắng nghe Supabase Realtime (khi bảng plan có INSERT, UPDATE, DELETE)
+    let channel = null;
+    if (isSupabaseConfigured) {
+      channel = supabase
+        .channel('realtime:landing-plans')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'plan' },
+          () => {
+            fetchPlans();
+          }
+        )
+        .subscribe();
+    }
+
+    // 2. Lắng nghe sự kiện nội bộ ngay khi Admin bấm Lưu/Xóa trong cùng phiên hoặc tab khác
+    const handleSync = () => {
+      fetchPlans();
+    };
+
+    window.addEventListener('plan-updated', handleSync);
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('focus', handleSync);
+
+    return () => {
+      if (channel) supabase.removeChannel(channel);
+      window.removeEventListener('plan-updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('focus', handleSync);
+    };
+  }, []);
+
+  const handleSelectPlan = (planId) => {
+    setSelectedPlanId(planId);
+    setCurrentTab(1);
+    const element = document.getElementById('register');
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // Get currently selected plan object
+  const currentPlan = plans.find(p => p.id === selectedPlanId) || plans[0] || DEFAULT_PLANS[0];
+  const planPrice = Number(currentPlan.price) || 0;
+  const finalPrice = Math.max(0, planPrice - couponDiscount);
+
+  // Check and apply coupon
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) {
+      setCouponMsg({ text: 'Vui lòng nhập mã ưu đãi!', type: 'error' });
+      return;
+    }
+
+    const code = couponInput.trim().toUpperCase();
+    setCheckingCoupon(true);
+    setCouponMsg({ text: '', type: '' });
+
+    try {
+      let discountAmount = 0;
+
+      if (isSupabaseConfigured) {
+        const { data, error } = await supabase
+          .from('coupon')
+          .select('*')
+          .eq('code', code)
+          .maybeSingle();
+
+        if (error) throw error;
+
+        if (data) {
+          if (data.remaining !== null && data.remaining <= 0) {
+            setCouponMsg({ text: `Mã ${code} đã hết lượt sử dụng!`, type: 'error' });
+            setCheckingCoupon(false);
+            return;
+          }
+          if (data.expiry_date && new Date(data.expiry_date) < new Date()) {
+            setCouponMsg({ text: `Mã ${code} đã hết hạn sử dụng!`, type: 'error' });
+            setCheckingCoupon(false);
+            return;
+          }
+          discountAmount = Number(data.discount) || 0;
+        }
+      }
+
+      // Fallback local promo codes if database has none
+      if (discountAmount === 0) {
+        if (code === 'TET2026' || code === 'TOHETET') {
+          discountAmount = 30000;
+        } else if (code === 'HE2026' || code === 'TOHE20') {
+          discountAmount = 20000;
+        } else if (code === 'TOHE50') {
+          discountAmount = 50000;
+        }
+      }
+
+      if (discountAmount > 0) {
+        setCouponDiscount(discountAmount);
+        setAppliedCoupon(code);
+        setCouponMsg({
+          text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
+          type: 'success'
+        });
+      } else {
+        setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc đã hết hạn!`, type: 'error' });
+        setCouponDiscount(0);
+        setAppliedCoupon('');
+      }
+    } catch (err) {
+      console.warn('Coupon verify error:', err);
+      setCouponMsg({ text: 'Không thể kiểm tra mã lúc này. Vui lòng thử lại!', type: 'error' });
+    } finally {
+      setCheckingCoupon(false);
+    }
+  };
+
+  // Step 1 -> Step 2 validation
+  const handleProceedToConfirm = (e) => {
+    e.preventDefault();
+    setRegError('');
+
+    if (!name.trim()) {
+      setRegError('Vui lòng nhập họ và tên của bạn!');
+      return;
+    }
+    if (!phone.trim() || phone.trim().length < 9) {
+      setRegError('Vui lòng nhập số điện thoại hợp lệ (ít nhất 9 chữ số)!');
+      return;
+    }
+
+    if (!orderCode) {
+      const randomCode = 'THNH' + Math.floor(1000 + Math.random() * 9000);
+      setOrderCode(randomCode);
+    }
+
+    setCurrentTab(2);
+    const element = document.getElementById('register');
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // Step 2 -> Step 3: Confirm and save to Supabase
+  const handleConfirmAndPay = async () => {
+    try {
+      setSubmitting(true);
+      setRegError('');
+
+      const genCode = orderCode || ('THNH' + Math.floor(1000 + Math.random() * 9000));
+      setOrderCode(genCode);
+
+      if (isSupabaseConfigured) {
+        const payload = {
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim() || null,
+          plan_id: (currentPlan && !String(currentPlan.id).startsWith('default-')) ? currentPlan.id : null,
+          payment_id: genCode
+        };
+
+        const { error } = await supabase.from('registration').insert([payload]);
+        if (error) {
+          console.warn('Supabase registration insert note:', error);
+        }
+      }
+
+      setCurrentTab(3);
+      const element = document.getElementById('register');
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    } catch (err) {
+      console.error('Confirm error:', err);
+      setRegError(err.message || 'Có lỗi xảy ra khi lưu thông tin. Vui lòng thử lại!');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Copy helper
+  const handleCopy = (text, fieldName) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(fieldName);
+    setTimeout(() => setCopiedField(''), 2500);
+  };
+
+  // Reset wizard
+  const handleResetForm = () => {
+    setCurrentTab(1);
+    setName('');
+    setPhone('');
+    setEmail('');
+    setCouponInput('');
+    setCouponDiscount(0);
+    setAppliedCoupon('');
+    setCouponMsg({ text: '', type: '' });
+    setOrderCode('');
+    setPaymentConfirmed(false);
+    setRegError('');
+  };
+
+  return (
+    <div className="landing-wrapper">
+      {/* Top Navbar */}
+      <nav className="landing-navbar">
+        <div className="landing-brand" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <div className="landing-logo-icon">
+            <Sparkles size={24} />
+          </div>
+          <div>
+            <div className="landing-brand-title">Tò He Ngựa Hé</div>
+            <div className="landing-brand-tagline">Nghệ thuật & Workshop Dân Gian</div>
+          </div>
+        </div>
+
+        <div className="landing-nav-links">
+          <a href="#about" className="landing-nav-link">Về Tò He</a>
+          <a href="#plans" className="landing-nav-link">Gói Trải Nghiệm</a>
+          <a href="#register" className="landing-nav-link">Đăng Ký Tham Gia</a>
+          <a href="#contact" className="landing-nav-link">Liên Hệ</a>
+        </div>
+
+        <div className="landing-nav-actions">
+          {/* Nút chuyển đổi giao diện Sáng / Tối */}
+          {onToggleTheme && (
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+              aria-label="Chuyển đổi chế độ sáng tối"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun size={16} className="theme-toggle-icon sun" />
+                  <span className="theme-toggle-label">Sáng</span>
+                </>
+              ) : (
+                <>
+                  <Moon size={16} className="theme-toggle-icon moon" />
+                  <span className="theme-toggle-label">Tối</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {session?.user ? (
+            <>
+              <button 
+                type="button"
+                className="btn-admin-icon dashboard"
+                onClick={onGoToDashboard}
+                title="Trang Quản Trị"
+                aria-label="Trang Quản Trị"
+              >
+                <Layers size={18} />
+              </button>
+              <button 
+                type="button"
+                className="btn-admin-icon logout" 
+                onClick={onSignOut}
+                title="Đăng xuất"
+                aria-label="Đăng xuất"
+              >
+                <LogOut size={16} />
+              </button>
+            </>
+          ) : (
+            <button 
+              type="button"
+              className="btn-admin-icon"
+              onClick={onOpenLogin}
+              title="Trang Quản Trị (Admin)"
+              aria-label="Trang Quản Trị"
+            >
+              <Lock size={17} />
+            </button>
+          )}
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <section className="hero-section">
+        <div className="hero-content-wrapper">
+          <div className="hero-text-col">
+            <div className="hero-pill">
+              <Sparkles size={16} />
+              <span>Workshop Sáng Tạo Nghệ Thuật Dân Gian</span>
+            </div>
+
+            <h1 className="hero-title">
+              Đánh thức nét đẹp dân gian cùng <br />
+              <span className="hero-title-highlight">Tò He Ngựa Hé</span>
+            </h1>
+
+            <p className="hero-desc">
+              Không gian workshop trải nghiệm nặn tò he truyền thống kết hợp tạo hình nghệ thuật hiện đại. 
+              Thưởng thức đồ uống mát lành, tự tay tạo tác những sản phẩm mang dấu ấn cá nhân và gìn giữ tinh hoa văn hoá.
+            </p>
+
+            <div className="hero-cta-group">
+              <a href="#register" className="btn-hero-primary">
+                <span>Đăng ký tham gia ngay</span>
+                <ArrowRight size={18} />
+              </a>
+              <a href="#plans" className="btn-hero-secondary">
+                <span>Xem các gói trải nghiệm</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="hero-art-col">
+            <div className="hero-artwork-frame">
+              <img 
+                src="/to-he-ngua-he-concept.jpg" 
+                alt="Tò He Ngựa Hé - Tích Dân Gian" 
+                className="hero-artwork-img"
+              />
+              <div className="hero-artwork-badge">
+                <Sparkles size={14} style={{ color: '#e5c158' }} />
+                <span>Nét Đẹp Thủ Công Truyền Thống</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Grid */}
+      <div className="features-grid">
+        <div className="feature-card">
+          <div className="feature-icon-box amber">
+            <Palette size={24} />
+          </div>
+          <h3>100% Tự Nhiên & An Toàn</h3>
+          <p>Bột nặn làm từ bột gạo nếp thơm dẻo, pha màu bằng rau củ quả tự nhiên, hoàn toàn lành tính cho cả gia đình và trẻ nhỏ.</p>
+        </div>
+
+        <div className="feature-card">
+          <div className="feature-icon-box rose">
+            <Heart size={24} />
+          </div>
+          <h3>Nghệ Nhân Kèm Cặp</h3>
+          <p>Được nghệ nhân làng nghề hướng dẫn từ kỹ thuật xoay, vê, gắn kết cơ bản đến tạo hình các linh vật, nhân vật yêu thích.</p>
+        </div>
+
+        <div className="feature-card">
+          <div className="feature-icon-box emerald">
+            <Coffee size={24} />
+          </div>
+          <h3>Thưởng Thức Đồ Uống</h3>
+          <p>Mỗi vé tham gia đi kèm đồ uống mát lành trong không gian mộc mạc, thư thái ngập tràn âm nhạc và tiếng cười.</p>
+        </div>
+
+        <div className="feature-card">
+          <div className="feature-icon-box indigo">
+            <Sparkles size={24} />
+          </div>
+          <h3>Tác Phẩm Độc Bản</h3>
+          <p>Tự hào mang về nhà những chú tò he ngộ nghĩnh do chính tay bạn tạo nên sau 90 phút trải nghiệm thú vị.</p>
+        </div>
+      </div>
+
+      {/* About Section */}
+      <section id="about" className="landing-section" style={{ borderTop: '1px solid var(--card-border)' }}>
+        <div className="section-header">
+          <span className="section-badge">Câu chuyện văn hoá</span>
+          <h2 className="section-title">Nghệ thuật Tò He — Từ ký ức đến hơi thở hiện đại</h2>
+          <p className="section-desc">
+            Tò he không chỉ là món đồ chơi dân gian, mà còn là một tác phẩm điêu khắc nghệ thuật thu nhỏ đầy sức sống và sắc màu của người Việt.
+          </p>
+        </div>
+
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gap: '2rem',
+          alignItems: 'center'
+        }}>
+          <div style={{
+            background: 'var(--card-bg)',
+            border: '1px solid var(--card-border)',
+            borderRadius: '20px',
+            padding: '2rem',
+            lineHeight: '1.7',
+            color: 'var(--text-main)'
+          }}>
+            <h3 style={{ fontSize: '1.25rem', color: 'var(--accent-gold)', marginBottom: '1rem', fontWeight: '700' }}>
+              🌟 Vì sao có tên "Tò He Ngựa Hé"?
+            </h3>
+            <p style={{ marginBottom: '1rem', color: 'var(--text-muted)' }}>
+              "Tò he" nguyên xưa còn được gọi là "con bánh chim cò" hay "tò te". Hình tượng <strong>chú ngựa phi nước đại</strong> luôn là biểu tượng của sự may mắn, tự do và sức sống mãnh liệt.
+            </p>
+            <p style={{ color: 'var(--text-muted)' }}>
+              Tại <strong>Tò He Ngựa Hé</strong>, chúng tôi kết nối truyền thống ngàn năm của làng nghề với tinh thần sáng tạo trẻ trung, nơi bất kỳ ai cũng có thể trở thành một nghệ nhân của riêng mình.
+            </p>
+          </div>
+
+          <div style={{
+            background: 'var(--tag-bg)',
+            border: '1px solid var(--tag-border)',
+            borderRadius: '20px',
+            padding: '2rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1.25rem'
+          }}>
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+              <div style={{ background: '#f59e0b', color: '#0f172a', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
+                <Clock size={20} />
+              </div>
+              <div>
+                <h4 style={{ fontWeight: '700', marginBottom: '0.25rem', color: 'var(--text-main)' }}>Thời lượng workshop</h4>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Mỗi buổi kéo dài 90 - 120 phút, thong thả sáng tạo không gò bó thời gian.</p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+              <div style={{ background: '#10b981', color: '#0f172a', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
+                <ShieldCheck size={20} />
+              </div>
+              <div>
+                <h4 style={{ fontWeight: '700', marginBottom: '0.25rem', color: 'var(--text-main)' }}>Đầy đủ dụng cụ & vật liệu</h4>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Cung cấp sẵn que tre, lược tạo vân, bột nặn đủ 7 sắc màu cơ bản.</p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+              <div style={{ background: '#2d7a8c', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
+                <Users size={20} />
+              </div>
+              <div>
+                <h4 style={{ fontWeight: '700', marginBottom: '0.25rem', color: 'var(--text-main)' }}>Phù hợp mọi đối tượng</h4>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Từ các em nhỏ khám phá xúc giác đến người lớn xả stress sau giờ làm.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Plans Section */}
+      <section id="plans" className="landing-section">
+        <div className="section-header">
+          <span className="section-badge">Bảng giá & Dịch vụ</span>
+          <h2 className="section-title">Các Gói Trải Nghiệm Workshop</h2>
+          <p className="section-desc">
+            Chọn gói trải nghiệm phù hợp với số lượng thành viên và nhu cầu của bạn.
+          </p>
+        </div>
+
+        <div className="plans-grid">
+          {plans.map((plan, index) => {
+            const isFeatured = plan.featured || index === 1;
+            return (
+              <div key={plan.id} className={`plan-card ${isFeatured ? 'featured' : ''}`}>
+                {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
+                <h3 className="plan-name">{plan.name}</h3>
+                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', minHeight: '2.6rem' }}>
+                  {plan.description || 'Gói trải nghiệm workshop tò he tiêu chuẩn'}
+                </p>
+
+                <div className="plan-price-wrapper">
+                  <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
+                  <span className="plan-unit">VNĐ / buổi</span>
+                </div>
+
+                <ul className="plan-benefits">
+                  <li className="plan-benefit-item">
+                    <Check size={18} className="benefit-check" />
+                    <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
+                  </li>
+                  <li className="plan-benefit-item">
+                    <Check size={18} className="benefit-check" />
+                    <span>Tặng kèm: <strong>{plan.drink || 1} phần nước uống</strong></span>
+                  </li>
+                  <li className="plan-benefit-item">
+                    <Check size={18} className="benefit-check" />
+                    <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
+                  </li>
+                  <li className="plan-benefit-item">
+                    <Check size={18} className="benefit-check" />
+                    <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
+                  </li>
+                </ul>
+
+                <button 
+                  type="button"
+                  className="btn-select-plan"
+                  onClick={() => handleSelectPlan(plan.id)}
+                >
+                  <span>Chọn gói này</span>
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Registration Section - 3 Tabs Flow */}
+      <section id="register" className="landing-section" style={{ borderTop: '1px solid var(--card-border)' }}>
+        <div className="section-header">
+          <span className="section-badge">Đặt chỗ trực tuyến</span>
+          <h2 className="section-title">Đăng Ký Tham Gia Workshop</h2>
+          <p className="section-desc">
+            Quy trình 3 bước đơn giản: Chọn gói, xác nhận thông tin và thanh toán quét mã SePay nhanh chóng.
+          </p>
+        </div>
+
+        <div className="registration-container">
+          {/* Stepper Header */}
+          <div className="reg-stepper">
+            <button 
+              type="button" 
+              className={`step-item ${currentTab === 1 ? 'active' : ''} ${currentTab > 1 ? 'completed' : ''}`}
+              onClick={() => { if (!paymentConfirmed) setCurrentTab(1); }}
+            >
+              <div className="step-bubble">
+                {currentTab > 1 ? <Check size={18} /> : 1}
+              </div>
+              <span className="step-title">1. Thông tin & Gói</span>
+            </button>
+
+            <div className={`step-connector-line ${currentTab >= 2 ? 'active' : ''}`} />
+
+            <button 
+              type="button" 
+              className={`step-item ${currentTab === 2 ? 'active' : ''} ${currentTab > 2 ? 'completed' : ''}`}
+              onClick={() => {
+                if (name && phone && !paymentConfirmed) setCurrentTab(2);
+              }}
+            >
+              <div className="step-bubble">
+                {currentTab > 2 ? <Check size={18} /> : 2}
+              </div>
+              <span className="step-title">2. Xác nhận đơn</span>
+            </button>
+
+            <div className={`step-connector-line ${currentTab >= 3 ? 'active' : ''}`} />
+
+            <button 
+              type="button" 
+              className={`step-item ${currentTab === 3 ? 'active' : ''} ${paymentConfirmed ? 'completed' : ''}`}
+            >
+              <div className="step-bubble">
+                {paymentConfirmed ? <Check size={18} /> : 3}
+              </div>
+              <span className="step-title">3. Thanh toán SePay</span>
+            </button>
+          </div>
+
+          {regError && (
+            <div className="alert alert-error" style={{ marginBottom: '1.5rem' }}>
+              <AlertCircle size={20} />
+              <span>{regError}</span>
+            </div>
+          )}
+
+          {/* ================= TAB 1: THÔNG TIN & GÓI ================= */}
+          {currentTab === 1 && (
+            <form onSubmit={handleProceedToConfirm}>
+              {/* 2-Column Split: Trái (Họ tên, SĐT, Email) - Phải (Gói & Quyền lợi) */}
+              <div className="tab1-split-grid">
+                {/* Cột 1 (Bên trái): Thông tin người đặt */}
+                <div className="tab1-col-left">
+                  <h4 className="tab1-col-title">
+                    <Users size={16} />
+                    <span>1. Thông tin người đặt</span>
+                  </h4>
+
+                  <div className="form-group">
+                    <label>Họ và tên *</label>
+                    <div className="input-wrapper">
+                      <input
+                        type="text"
+                        required
+                        placeholder="VD: Nguyễn Văn An"
+                        className="form-input"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Số điện thoại liên hệ *</label>
+                    <div className="input-wrapper">
+                      <input
+                        type="tel"
+                        required
+                        placeholder="VD: 0987 654 321"
+                        className="form-input"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Địa chỉ Email (tùy chọn nhận vé điện tử)</label>
+                    <div className="input-wrapper">
+                      <input
+                        type="email"
+                        placeholder="VD: an.nguyen@gmail.com"
+                        className="form-input"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cột 2 (Bên phải): Gói mong muốn & Quyền lợi chi tiết */}
+                <div className="tab1-col-right">
+                  <h4 className="tab1-col-title">
+                    <Palette size={16} />
+                    <span>2. Gói trải nghiệm & Quyền lợi</span>
+                  </h4>
+
+                  <div className="form-group">
+                    <label>Gói trải nghiệm mong muốn *</label>
+                    <div className="input-wrapper">
+                      <select
+                        className="form-input"
+                        value={selectedPlanId}
+                        onChange={(e) => setSelectedPlanId(e.target.value)}
+                        style={{ background: 'var(--input-bg)', color: 'var(--text-main)', fontWeight: '600' }}
+                      >
+                        {plans.map((p) => (
+                          <option key={p.id} value={p.id} style={{ background: '#0f172a', color: '#fff' }}>
+                            {p.name} — {Number(p.price).toLocaleString('vi-VN')} đ
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Khung quyền lợi gói */}
+                  <div className="plan-perks-box">
+                    <div className="plan-perks-header">
+                      <span className="plan-perks-badge">Chi tiết quyền lợi</span>
+                      <span className="plan-perks-price">{planPrice.toLocaleString('vi-VN')} đ</span>
+                    </div>
+
+                    <p className="plan-perks-desc">
+                      {currentPlan.description || 'Gói trải nghiệm workshop nặn tò he truyền thống cùng nghệ nhân làng nghề.'}
+                    </p>
+
+                    <div className="plan-perks-list">
+                      <div className="plan-perk-item">
+                        <Users size={15} style={{ color: '#60a5fa' }} />
+                        <span><strong>{currentPlan.people || 1}</strong> người tham gia</span>
+                      </div>
+                      <div className="plan-perk-item">
+                        <Coffee size={15} style={{ color: '#34d399' }} />
+                        <span><strong>{currentPlan.drink || 1}</strong> ly nước thơm mát</span>
+                      </div>
+                      <div className="plan-perk-item">
+                        <Palette size={15} style={{ color: '#f43f5e' }} />
+                        <span><strong>{currentPlan.tohe || 1}</strong> tò he mang về</span>
+                      </div>
+                      <div className="plan-perk-item">
+                        <Sparkles size={15} style={{ color: 'var(--accent-gold)' }} />
+                        <span>Nghệ nhân kèm cặp tận tay</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Phần ưu đãi Coupon (Full-width bên dưới) */}
+              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                <label>Mã ưu đãi / Giảm giá (Coupon)</label>
+                <div style={{ display: 'flex', gap: '0.6rem' }}>
+                  <div className="input-wrapper" style={{ flex: 1 }}>
+                    <Tag size={16} className="input-icon" />
+                    <input
+                      type="text"
+                      placeholder="VD: TET2026, HE2026, TOHE50..."
+                      className="form-input"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleApplyCoupon}
+                    disabled={checkingCoupon}
+                    style={{ padding: '0 1.25rem', borderRadius: '10px', fontSize: '0.88rem', whiteSpace: 'nowrap' }}
+                  >
+                    {checkingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
+                  </button>
+                </div>
+
+                {couponMsg.text && (
+                  <div style={{
+                    marginTop: '0.5rem',
+                    fontSize: '0.85rem',
+                    color: couponMsg.type === 'success' ? '#10b981' : '#ef4444',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.4rem'
+                  }}>
+                    {couponMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+                    <span>{couponMsg.text}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Price Estimation Row */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '1rem 1.25rem',
+                background: 'var(--box-secondary-bg)',
+                border: '1px solid var(--card-border)',
+                borderRadius: '12px',
+                marginBottom: '1.5rem'
+              }}>
+                <div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Số tiền thanh toán dự kiến:</div>
+                  {couponDiscount > 0 && (
+                    <div style={{ fontSize: '0.78rem', color: '#10b981' }}>
+                      Đã áp dụng mã {appliedCoupon} (-{couponDiscount.toLocaleString('vi-VN')} đ)
+                    </div>
+                  )}
+                </div>
+                <div style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--accent-gold)' }}>
+                  {finalPrice.toLocaleString('vi-VN')} <span style={{ fontSize: '0.9rem', fontWeight: '500' }}>VNĐ</span>
+                </div>
+              </div>
+
+              <div>
+                <button
+                  type="submit"
+                  className="btn-submit-reg"
+                >
+                  <span>Tiếp tục: Xác nhận thông tin</span>
+                  <ArrowRight size={18} />
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* ================= TAB 2: XÁC NHẬN THÔNG TIN ================= */}
+          {currentTab === 2 && (
+            <div>
+              <div className="confirm-box">
+                <div className="confirm-section-title">
+                  <Users size={18} />
+                  <span>1. Thông tin khách hàng</span>
+                </div>
+                <div className="confirm-row">
+                  <span className="confirm-label">Họ và tên:</span>
+                  <span className="confirm-value">{name}</span>
+                </div>
+                <div className="confirm-row">
+                  <span className="confirm-label">Số điện thoại:</span>
+                  <span className="confirm-value">{phone}</span>
+                </div>
+                {email && (
+                  <div className="confirm-row">
+                    <span className="confirm-label">Email:</span>
+                    <span className="confirm-value">{email}</span>
+                  </div>
+                )}
+
+                <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
+                  <Palette size={18} />
+                  <span>2. Chi tiết gói workshop đã chọn</span>
+                </div>
+                <div className="confirm-row">
+                  <span className="confirm-label">Tên gói:</span>
+                  <span className="confirm-value">{currentPlan.name}</span>
+                </div>
+                <div className="confirm-row">
+                  <span className="confirm-label">Số người tham gia:</span>
+                  <span className="confirm-value">{currentPlan.people || 1} người</span>
+                </div>
+                <div className="confirm-row">
+                  <span className="confirm-label">Đồ uống kèm theo:</span>
+                  <span className="confirm-value">{currentPlan.drink || 1} phần</span>
+                </div>
+                <div className="confirm-row">
+                  <span className="confirm-label">Tác phẩm tò he mang về:</span>
+                  <span className="confirm-value">{currentPlan.tohe || 1} tác phẩm</span>
+                </div>
+
+                <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
+                  <CreditCard size={18} />
+                  <span>3. Chi tiết chi phí</span>
+                </div>
+                <div className="confirm-row">
+                  <span className="confirm-label">Đơn giá gói:</span>
+                  <span className="confirm-value">{planPrice.toLocaleString('vi-VN')} đ</span>
+                </div>
+                {couponDiscount > 0 && (
+                  <div className="confirm-row">
+                    <span className="confirm-label">Ưu đãi giảm giá ({appliedCoupon}):</span>
+                    <span className="confirm-value" style={{ color: '#10b981' }}>
+                      -{couponDiscount.toLocaleString('vi-VN')} đ
+                    </span>
+                  </div>
+                )}
+                <div className="confirm-total-row">
+                  <span style={{ fontWeight: '700', fontSize: '1.1rem' }}>Tổng tiền thanh toán:</span>
+                  <span className="confirm-total-amount">
+                    {finalPrice.toLocaleString('vi-VN')} đ
+                  </span>
+                </div>
+              </div>
+
+              <div style={{
+                background: 'rgba(59, 130, 246, 0.08)',
+                border: '1px solid rgba(59, 130, 246, 0.2)',
+                borderRadius: '12px',
+                padding: '0.85rem 1rem',
+                marginBottom: '1.75rem',
+                fontSize: '0.85rem',
+                color: '#93c5fd',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem'
+              }}>
+                <ShieldCheck size={18} style={{ flexShrink: 0 }} />
+                <span>
+                  Bấm "Xác nhận & Sang thanh toán" để hệ thống tạo đơn và sinh mã QR chuyển khoản SePay dành riêng cho bạn.
+                </span>
+              </div>
+
+              <div className="reg-nav-buttons">
+                <button
+                  type="button"
+                  className="btn-reg-back"
+                  onClick={() => setCurrentTab(1)}
+                  disabled={submitting}
+                >
+                  <ArrowLeft size={16} />
+                  <span>Quay lại chỉnh sửa</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-submit-reg"
+                  style={{ flex: 1 }}
+                  onClick={handleConfirmAndPay}
+                  disabled={submitting}
+                >
+                  <CreditCard size={18} />
+                  <span>{submitting ? 'Đang tạo đơn...' : 'Xác Nhận & Sang Thanh Toán SePay'}</span>
+                  <ArrowRight size={18} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB 3: THANH TOÁN SEPAY ================= */}
+          {currentTab === 3 && (
+            <div>
+              {!paymentConfirmed ? (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                    <div className="sepay-badge-status">
+                      <div className="pulse-dot" />
+                      <span>Đang chờ thanh toán tự động qua SePay</span>
+                    </div>
+
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                      Mã đơn hàng: <strong style={{ color: 'var(--accent-gold)', fontSize: '0.95rem' }}>{orderCode}</strong>
+                    </div>
+                  </div>
+
+                  <div className="sepay-wrapper">
+                    {/* VietQR Code Box */}
+                    <div className="qr-box">
+                      <div className="qr-image-frame">
+                        <img 
+                          src={`https://img.vietqr.io/image/MB-0388888888-compact2.png?amount=${finalPrice}&addInfo=${orderCode}&accountName=TO%20HE%20NGUA%20HE`}
+                          alt="VietQR SePay Thanh Toán Tò He Ngựa Hé"
+                          className="qr-img"
+                        />
+                      </div>
+                      <div className="qr-instruction">
+                        Quét mã QR bằng App Ngân hàng hoặc Ví MoMo/ZaloPay để tự động điền đúng số tiền và nội dung
+                      </div>
+                    </div>
+
+                    {/* Bank Transfer Details Table */}
+                    <div className="bank-detail-card">
+                      <h4 style={{ fontSize: '1.05rem', fontWeight: '700', marginBottom: '1rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <CreditCard size={18} style={{ color: 'var(--accent-gold)' }} />
+                        <span>Thông tin chuyển khoản thủ công</span>
+                      </h4>
+
+                      <div className="bank-item-row">
+                        <span className="bank-item-label">Ngân hàng:</span>
+                        <span className="bank-item-val">MB Bank (Quân Đội)</span>
+                      </div>
+
+                      <div className="bank-item-row">
+                        <span className="bank-item-label">Chủ tài khoản:</span>
+                        <span className="bank-item-val">TO HE NGUA HE</span>
+                      </div>
+
+                      <div className="bank-item-row">
+                        <span className="bank-item-label">Số tài khoản:</span>
+                        <div className="bank-item-val-group">
+                          <span className="bank-item-val">0388888888</span>
+                          <button 
+                            type="button" 
+                            className="btn-copy-chip"
+                            onClick={() => handleCopy('0388888888', 'account')}
+                          >
+                            <Copy size={12} />
+                            <span>{copiedField === 'account' ? 'Đã chép' : 'Sao chép'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="bank-item-row">
+                        <span className="bank-item-label">Số tiền:</span>
+                        <div className="bank-item-val-group">
+                          <span className="bank-item-val" style={{ color: 'var(--accent-gold)', fontSize: '1.1rem' }}>
+                            {finalPrice.toLocaleString('vi-VN')} đ
+                          </span>
+                          <button 
+                            type="button" 
+                            className="btn-copy-chip"
+                            onClick={() => handleCopy(String(finalPrice), 'amount')}
+                          >
+                            <Copy size={12} />
+                            <span>{copiedField === 'amount' ? 'Đã chép' : 'Sao chép'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="bank-item-row" style={{ background: 'var(--tag-bg)', margin: '0.5rem -0.5rem 0', padding: '0.75rem 0.5rem', borderRadius: '8px', border: '1px solid var(--tag-border)' }}>
+                        <span className="bank-item-label" style={{ color: 'var(--accent-gold)', fontWeight: '700' }}>
+                          Nội dung CK:
+                        </span>
+                        <div className="bank-item-val-group">
+                          <span className="bank-item-val" style={{ color: 'var(--accent-gold)', letterSpacing: '0.05em' }}>
+                            {orderCode}
+                          </span>
+                          <button 
+                            type="button" 
+                            className="btn-copy-chip"
+                            onClick={() => handleCopy(orderCode, 'content')}
+                          >
+                            <Copy size={12} />
+                            <span>{copiedField === 'content' ? 'Đã chép' : 'Sao chép'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="sepay-tip-box">
+                        ⚠️ <strong>Lưu ý quan trọng:</strong> Giữ nguyên nội dung chuyển khoản <strong>{orderCode}</strong> để hệ thống SePay tự động ghi nhận thanh toán trong 3 - 5 giây.
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn-submit-reg"
+                        style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
+                        onClick={() => setPaymentConfirmed(true)}
+                      >
+                        <CheckCircle2 size={18} />
+                        <span>Tôi đã chuyển khoản thành công</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn-reg-back"
+                      style={{ display: 'inline-flex' }}
+                      onClick={() => setCurrentTab(2)}
+                    >
+                      <ArrowLeft size={15} />
+                      <span>Xem lại thông tin đơn</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Payment Success Ticket */
+                <div style={{
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  borderRadius: '20px',
+                  padding: '2.5rem 2rem',
+                  textAlign: 'center'
+                }}>
+                  <div style={{
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '50%',
+                    background: '#10b981',
+                    color: '#ffffff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '1.25rem',
+                    boxShadow: '0 0 24px rgba(16, 185, 129, 0.5)'
+                  }}>
+                    <CheckCircle2 size={36} />
+                  </div>
+
+                  <h3 style={{ fontSize: '1.6rem', fontWeight: '800', marginBottom: '0.5rem', color: 'var(--text-main)' }}>
+                    Đăng Ký & Thanh Toán Thành Công!
+                  </h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', maxWidth: '520px', margin: '0 auto 1.75rem', lineHeight: '1.6' }}>
+                    Cảm ơn bạn <strong>{name}</strong>! Tò He Ngựa Hé đã ghi nhận đơn đăng ký cho gói <strong>{currentPlan.name}</strong>. Nghệ nhân và đội ngũ đã chuẩn bị sẵn sàng nguyên liệu để chào đón bạn.
+                  </p>
+
+                  <div style={{
+                    display: 'inline-block',
+                    background: 'var(--box-secondary-bg)',
+                    border: '1px dashed var(--tag-border)',
+                    borderRadius: '12px',
+                    padding: '1rem 2rem',
+                    marginBottom: '2rem'
+                  }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                      Mã phiếu trải nghiệm workshop
+                    </div>
+                    <div style={{ fontSize: '1.8rem', fontWeight: '900', color: 'var(--accent-gold)', letterSpacing: '0.05em', marginTop: '0.25rem' }}>
+                      {orderCode}
+                    </div>
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-hero-secondary"
+                      onClick={handleResetForm}
+                    >
+                      <RefreshCw size={16} />
+                      <span>Đăng ký thêm vé mới</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer id="contact" className="landing-footer">
+        <div className="footer-inner-4col">
+          <div className="footer-col">
+            <div className="landing-brand" style={{ marginBottom: '1rem' }}>
+              <div className="landing-logo-icon" style={{ width: 36, height: 36 }}>
+                <Sparkles size={20} />
+              </div>
+              <div className="landing-brand-title">Tò He Ngựa Hé</div>
+            </div>
+            <p style={{ marginBottom: '1.25rem' }}>
+              Không gian sáng tạo và trải nghiệm văn hoá nghệ thuật nặn tò he truyền thống Việt Nam. 
+              Mang nét đẹp dân gian đến gần hơn với cuộc sống hiện đại.
+            </p>
+
+            {/* Social Media Buttons Strip */}
+            <div className="social-buttons-grid">
+              <a 
+                href="https://facebook.com" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="social-btn facebook"
+                title="Theo dõi Fanpage Facebook"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                </svg>
+              </a>
+
+              <a 
+                href="https://tiktok.com" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="social-btn tiktok"
+                title="Kênh TikTok Video Sáng Tạo"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>
+                </svg>
+              </a>
+
+              <a 
+                href="https://instagram.com" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="social-btn instagram"
+                title="Bộ sưu tập ảnh Instagram"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
+                </svg>
+              </a>
+
+              <a 
+                href="https://zalo.me" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="social-btn zalo"
+                title="Tư vấn nhanh qua Zalo"
+              >
+                <span style={{ fontWeight: '900', fontSize: '0.82rem', letterSpacing: '-0.02em' }}>Zalo</span>
+              </a>
+
+              <a 
+                href="https://youtube.com" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="social-btn youtube"
+                title="Kênh video YouTube"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <div className="footer-col">
+            <h4>Thông Tin Liên Hệ</h4>
+            <ul>
+              <li style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <Phone size={15} style={{ color: 'var(--accent-gold)' }} />
+                <span>Hotline: 0988.xxx.xxx</span>
+              </li>
+              <li style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <Mail size={15} style={{ color: 'var(--accent-gold)' }} />
+                <span>tohenguahe@gmail.com</span>
+              </li>
+              <li style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <MapPin size={15} style={{ color: 'var(--accent-gold)' }} />
+                <span>Hà Nội / TP. Hồ Chí Minh</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="footer-col">
+            <h4>Liên Kết Nhanh</h4>
+            <ul>
+              <li><a href="#about">Về chúng tôi</a></li>
+              <li><a href="#plans">Bảng giá dịch vụ</a></li>
+              <li><a href="#register">Đăng ký trải nghiệm</a></li>
+              <li>
+                <button 
+                  type="button"
+                  className="footer-admin-link"
+                  onClick={session?.user ? onGoToDashboard : onOpenLogin}
+                >
+                  <Lock size={13} />
+                  <span>{session?.user ? 'Vào Dashboard Quản Trị' : 'Cổng Quản Trị Viên'}</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div className="footer-col">
+            <h4>Kênh Truyền Thông</h4>
+            <div className="footer-social-section">
+              <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="social-pill-link">
+                <span style={{ color: '#1877f2', fontWeight: 'bold' }}>f</span>
+                <span>Facebook Fanpage</span>
+              </a>
+              <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" className="social-pill-link">
+                <span style={{ color: '#fe2c55', fontWeight: 'bold' }}>♫</span>
+                <span>TikTok @tohenguahe</span>
+              </a>
+              <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="social-pill-link">
+                <span style={{ color: '#e1306c', fontWeight: 'bold' }}>📷</span>
+                <span>Instagram Gallery</span>
+              </a>
+              <a href="https://zalo.me" target="_blank" rel="noopener noreferrer" className="social-pill-link">
+                <span style={{ color: '#0068ff', fontWeight: 'bold' }}>💬</span>
+                <span>Zalo Official Account</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="footer-bottom">
+          <div>© 2026 Tò He Ngựa Hé. Bản quyền thuộc về dự án.</div>
+          <div>
+            <button 
+              type="button"
+              className="footer-admin-link"
+              onClick={session?.user ? onGoToDashboard : onOpenLogin}
+            >
+              <Lock size={14} />
+              <span>{session?.user ? 'Quản Trị Viên (Đang đăng nhập)' : 'Đăng nhập Quản Trị'}</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

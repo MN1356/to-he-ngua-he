@@ -7,10 +7,16 @@ const supabaseAnonKey =
   import.meta.env.VITE_SUPABASE_ANON_KEY ||
   import.meta.env.SUPABASE_API_KEY
 
-if (!supabaseUrl || !supabaseAnonKey) {
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey)
+
+if (!isSupabaseConfigured) {
   console.warn(
     'Cảnh báo: Chưa tìm thấy cấu hình Supabase trong file .env. Vui lòng kiểm tra lại SUPABASE_HOST và SUPABASE_ANON_PUBLIC_KEY!'
   )
 }
 
-export const supabase = createClient(supabaseUrl || '', supabaseAnonKey || '')
+// Tránh crash ứng dụng khi chưa có biến môi trường
+export const supabase = createClient(
+  supabaseUrl || 'https://placeholder.supabase.co',
+  supabaseAnonKey || 'placeholder-anon-key'
+)

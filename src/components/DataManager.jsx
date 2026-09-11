@@ -19,7 +19,10 @@ import {
   AlertCircle,
   CheckCircle2,
   Calendar,
-  LogOut
+  LogOut,
+  Home,
+  Sun,
+  Moon
 } from 'lucide-react';
 
 const TAB_ICONS = {
@@ -29,7 +32,7 @@ const TAB_ICONS = {
   registration: UserCheck
 };
 
-export default function DataManager({ user, onSignOut }) {
+export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme }) {
   const [activeTab, setActiveTab] = useState('coupon');
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -146,6 +149,18 @@ export default function DataManager({ user, onSignOut }) {
       setEditItem(null);
       await fetchData();
       fetchRelationOptions();
+
+      // Đồng bộ ngay lập tức sang Landing Page nếu đang chỉnh sửa bảng plan
+      if (activeTab === 'plan') {
+        window.dispatchEvent(new CustomEvent('plan-updated'));
+        try {
+          const { data: latestPlans } = await supabase.from('plan').select('*').order('price', { ascending: true });
+          if (latestPlans && latestPlans.length > 0) {
+            localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans));
+          }
+        } catch (e) {}
+      }
+
       return { success: true };
     } catch (error) {
       console.error('Save error:', error);
@@ -208,6 +223,15 @@ export default function DataManager({ user, onSignOut }) {
       setDeleteItem(null);
       await fetchData();
       fetchRelationOptions();
+
+      // Đồng bộ ngay lập tức sang Landing Page nếu xóa gói ở bảng plan
+      if (activeTab === 'plan') {
+        window.dispatchEvent(new CustomEvent('plan-updated'));
+        try {
+          const { data: latestPlans } = await supabase.from('plan').select('*').order('price', { ascending: true });
+          localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans || []));
+        } catch (e) {}
+      }
     } catch (error) {
       console.error('Delete error:', error);
       showNotification(error.message || 'Không thể xóa bản ghi (có thể do ràng buộc dữ liệu)!', false);
@@ -345,12 +369,71 @@ export default function DataManager({ user, onSignOut }) {
             <Layers size={22} color="#ffffff" />
           </div>
           <div>
-            <h1 className="brand-title">Tò He Ngựa Hè - Quản Trị</h1>
+            <h1 className="brand-title">Tò He Ngựa Hé - Quản Trị</h1>
             <p className="brand-subtitle">Hệ thống cơ sở dữ liệu Supabase Realtime</p>
           </div>
         </div>
 
         <div className="admin-user-info">
+          {onGoHome && (
+            <button 
+              type="button" 
+              className="btn btn-home" 
+              onClick={onGoHome} 
+              title="Quay về xem Landing Page"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                padding: '0.45rem 0.85rem',
+                borderRadius: '8px',
+                background: 'var(--tag-bg)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--tag-border)',
+                cursor: 'pointer',
+                fontSize: '0.82rem',
+                fontWeight: '600',
+                transition: 'all 0.2s'
+              }}
+            >
+              <Home size={15} style={{ color: 'var(--accent-gold)' }} />
+              <span className="hide-mobile">Trang Chủ</span>
+            </button>
+          )}
+          {onToggleTheme && (
+            <button
+              type="button"
+              className="btn btn-theme-toggle"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                padding: '0.45rem 0.85rem',
+                borderRadius: '8px',
+                background: 'var(--tag-bg)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--tag-border)',
+                cursor: 'pointer',
+                fontSize: '0.82rem',
+                fontWeight: '600',
+                transition: 'all 0.2s'
+              }}
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun size={15} style={{ color: 'var(--accent-gold)' }} />
+                  <span className="hide-mobile">Sáng</span>
+                </>
+              ) : (
+                <>
+                  <Moon size={15} style={{ color: 'var(--accent-teal)' }} />
+                  <span className="hide-mobile">Tối</span>
+                </>
+              )}
+            </button>
+          )}
           <div className="user-pill">
             <div className="user-dot" />
             <span className="user-email-text">{user?.email || 'Quản trị viên'}</span>

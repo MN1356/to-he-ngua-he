@@ -53,7 +53,7 @@ export default function ToggleCouponModal({ isOpen, onClose, onConfirm, coupon, 
         <h3>{isExpired ? 'Kích hoạt lại Mã Coupon' : 'Vô hiệu hóa Mã Coupon'}</h3>
 
         <p className="confirm-text" style={{ marginTop: '0.5rem' }}>
-          Mã coupon: <strong style={{ color: '#c084fc' }}>{coupon.code}</strong>
+          Mã coupon: <strong style={{ color: 'var(--accent-gold)' }}>{coupon.code}</strong>
           <br />
           {isExpired ? (
             <span>Mã này hiện đang hết hạn. Bạn có thể chọn ngày hết hạn mới để kích hoạt lại.</span>
