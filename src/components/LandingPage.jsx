@@ -143,19 +143,99 @@ export default function LandingPage({
     }
   };
 
+  // Features Carousel State & Auto-scroll
+  const featuresGridRef = useRef(null);
+  const [activeFeatureIdx, setActiveFeatureIdx] = useState(0);
+  const isFeatureInteracting = useRef(false);
+
+  const handleFeaturesScroll = () => {
+    if (featuresGridRef.current) {
+      const container = featuresGridRef.current;
+      const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
+      const children = Array.from(container.children);
+      let closestIdx = 0;
+      let minDistance = Infinity;
+
+      children.forEach((child, idx) => {
+        const childRect = child.getBoundingClientRect();
+        const childCenter = childRect.left + childRect.width / 2;
+        const dist = Math.abs(containerCenter - childCenter);
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestIdx = idx;
+        }
+      });
+
+      setActiveFeatureIdx(closestIdx);
+    }
+  };
+
+  const scrollToFeatureIndex = (idx) => {
+    if (featuresGridRef.current) {
+      const container = featuresGridRef.current;
+      const child = container.children[idx];
+      if (child) {
+        const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+        container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+      }
+      setActiveFeatureIdx(idx);
+    }
+  };
+
+  // Auto-scroll loop for features on mobile
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const container = featuresGridRef.current;
+      if (window.innerWidth <= 768 && !isFeatureInteracting.current && container) {
+        // Chỉ tự động cuộn nếu phần thẻ đang thực sự nằm trong màn hình người dùng
+        const rect = container.getBoundingClientRect();
+        const isInView = rect.top < window.innerHeight && rect.bottom > 0;
+        if (!isInView) return;
+
+        setActiveFeatureIdx((prevIdx) => {
+          const nextIdx = (prevIdx + 1) % 4;
+          const child = container.children[nextIdx];
+          if (child) {
+            const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+            container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+          }
+          return nextIdx;
+        });
+      }
+    }, 3200);
+
+    return () => clearInterval(timer);
+  }, []);
+
   const handlePlansScroll = () => {
     if (plansGridRef.current) {
-      const { scrollLeft, clientWidth } = plansGridRef.current;
-      const idx = Math.round(scrollLeft / (clientWidth * 0.8));
-      setActivePlanIdx(Math.min(plans.length - 1, Math.max(0, idx)));
+      const container = plansGridRef.current;
+      const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
+      const children = Array.from(container.children);
+      let closestIdx = 0;
+      let minDistance = Infinity;
+
+      children.forEach((child, idx) => {
+        const childRect = child.getBoundingClientRect();
+        const childCenter = childRect.left + childRect.width / 2;
+        const dist = Math.abs(containerCenter - childCenter);
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestIdx = idx;
+        }
+      });
+
+      setActivePlanIdx(closestIdx);
     }
   };
 
   const scrollToPlanIndex = (idx) => {
     if (plansGridRef.current) {
-      const children = plansGridRef.current.children;
-      if (children && children[idx]) {
-        children[idx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      const container = plansGridRef.current;
+      const child = container.children[idx];
+      if (child) {
+        const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+        container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
       }
       setActivePlanIdx(idx);
     }
@@ -167,7 +247,7 @@ export default function LandingPage({
 
     // 1. Gọi qua Vite Backend Proxy (tự động đính kèm Secret Key và Server User-Agent, không bị 401 chặn)
     try {
-      const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+      const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
         headers: {
           'ngrok-skip-browser-warning': 'true',
           'Cache-Control': 'no-cache, no-store'
@@ -274,6 +354,37 @@ export default function LandingPage({
       window.removeEventListener('focus', handleSync);
     };
   }, []);
+
+  // Tự động căn chỉnh thẻ gói hiện tại (được chọn hoặc featured) ra giữa màn hình
+  useEffect(() => {
+    if (plans.length > 0 && plansGridRef.current) {
+      let targetIdx = -1;
+      if (selectedPlanId) {
+        targetIdx = plans.findIndex(p => p.id === selectedPlanId);
+      }
+      if (targetIdx === -1) {
+        const featIdx = plans.findIndex((p, idx) => p.featured || idx === 1);
+        targetIdx = featIdx >= 0 ? featIdx : 0;
+      }
+
+      setActivePlanIdx(targetIdx);
+
+      // Nếu đang ở màn hình vuốt ngang (mobile / tablet), cuộn thẻ gói ra chính giữa khung nhìn
+      if (window.innerWidth <= 768) {
+        const timer = setTimeout(() => {
+          if (plansGridRef.current) {
+            const container = plansGridRef.current;
+            const child = container.children[targetIdx];
+            if (child) {
+              const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+              container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+            }
+          }
+        }, 100);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [selectedPlanId, plans.length]);
 
   // Lắng nghe tín hiệu thanh toán từ SePay (Webhook Supabase Realtime)
   useEffect(() => {
@@ -815,7 +926,7 @@ export default function LandingPage({
                   className="hero-horse-img"
                   width="800"
                   height="800"
-                  fetchPriority="high"
+                  fetchpriority="high"
                   decoding="async"
                 />
                 <div className="hero-horse-shadow"></div>
@@ -829,38 +940,65 @@ export default function LandingPage({
         </div>
       </section>
 
-      {/* Features Grid */}
-      <div className="features-grid">
-        <div className="feature-card">
-          <div className="feature-icon-box amber">
-            <Palette size={24} />
+      {/* Features Grid & Mobile Multitask Carousel */}
+      <div className="features-carousel-container">
+        <div 
+          className="features-grid"
+          ref={featuresGridRef}
+          onScroll={handleFeaturesScroll}
+          onTouchStart={() => { isFeatureInteracting.current = true; }}
+          onTouchEnd={() => {
+            setTimeout(() => { isFeatureInteracting.current = false; }, 2500);
+          }}
+          onMouseEnter={() => { isFeatureInteracting.current = true; }}
+          onMouseLeave={() => { isFeatureInteracting.current = false; }}
+        >
+          <div className={`feature-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}>
+            <div className="feature-icon-box amber">
+              <Palette size={24} />
+            </div>
+            <h3>100% Tự Nhiên & An Toàn</h3>
+            <p>Bột nặn làm từ bột gạo nếp thơm dẻo, pha màu bằng rau củ quả tự nhiên, hoàn toàn lành tính cho cả gia đình và trẻ nhỏ.</p>
           </div>
-          <h3>100% Tự Nhiên & An Toàn</h3>
-          <p>Bột nặn làm từ bột gạo nếp thơm dẻo, pha màu bằng rau củ quả tự nhiên, hoàn toàn lành tính cho cả gia đình và trẻ nhỏ.</p>
+
+          <div className={`feature-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}>
+            <div className="feature-icon-box rose">
+              <Heart size={24} />
+            </div>
+            <h3>Nghệ Nhân Kèm Cặp</h3>
+            <p>Được nghệ nhân làng nghề hướng dẫn từ kỹ thuật xoay, vê, gắn kết cơ bản đến tạo hình các linh vật, nhân vật yêu thích.</p>
+          </div>
+
+          <div className={`feature-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}>
+            <div className="feature-icon-box emerald">
+              <Coffee size={24} />
+            </div>
+            <h3>Thưởng Thức Đồ Uống</h3>
+            <p>Mỗi vé tham gia đi kèm đồ uống mát lành trong không gian mộc mạc, thư thái ngập tràn âm nhạc và tiếng cười.</p>
+          </div>
+
+          <div className={`feature-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}>
+            <div className="feature-icon-box indigo">
+              <Sparkles size={24} />
+            </div>
+            <h3>Tác Phẩm Độc Bản</h3>
+            <p>Tự hào mang về nhà những chú tò he ngộ nghĩnh do chính tay bạn tạo nên sau 90 phút trải nghiệm thú vị.</p>
+          </div>
         </div>
 
-        <div className="feature-card">
-          <div className="feature-icon-box rose">
-            <Heart size={24} />
+        {/* Mobile Swipe / Dots Indicator */}
+        <div className="mobile-features-controls">
+          <div className="swipe-dots">
+            {[0, 1, 2, 3].map((idx) => (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`Đặc điểm ${idx + 1}`}
+                className={`swipe-dot ${activeFeatureIdx === idx ? 'active' : ''}`}
+                onClick={() => scrollToFeatureIndex(idx)}
+              />
+            ))}
           </div>
-          <h3>Nghệ Nhân Kèm Cặp</h3>
-          <p>Được nghệ nhân làng nghề hướng dẫn từ kỹ thuật xoay, vê, gắn kết cơ bản đến tạo hình các linh vật, nhân vật yêu thích.</p>
-        </div>
-
-        <div className="feature-card">
-          <div className="feature-icon-box emerald">
-            <Coffee size={24} />
-          </div>
-          <h3>Thưởng Thức Đồ Uống</h3>
-          <p>Mỗi vé tham gia đi kèm đồ uống mát lành trong không gian mộc mạc, thư thái ngập tràn âm nhạc và tiếng cười.</p>
-        </div>
-
-        <div className="feature-card">
-          <div className="feature-icon-box indigo">
-            <Sparkles size={24} />
-          </div>
-          <h3>Tác Phẩm Độc Bản</h3>
-          <p>Tự hào mang về nhà những chú tò he ngộ nghĩnh do chính tay bạn tạo nên sau 90 phút trải nghiệm thú vị.</p>
         </div>
       </div>
 
@@ -951,19 +1089,24 @@ export default function LandingPage({
           </p>
         </div>
 
-        <div className="plans-swipe-container">
+        <div className="features-carousel-container">
           <div 
-            className="plans-grid"
+            className="features-grid"
             ref={plansGridRef}
             onScroll={handlePlansScroll}
           >
             {plans.map((plan, index) => {
               const isFeatured = plan.featured || index === 1;
+              const isSelected = plan.id === selectedPlanId;
+              const isActive = activePlanIdx === index;
               return (
-                <div key={plan.id} className={`plan-card ${isFeatured ? 'featured' : ''}`}>
+                <div key={plan.id} className={`feature-card plan-card ${isFeatured ? 'featured' : ''} ${isSelected ? 'selected' : ''} ${isActive ? 'is-active' : ''}`}>
                   {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
-                  <h3 className="plan-name">{plan.name}</h3>
-                  <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', minHeight: '2.6rem' }}>
+                  <div className="feature-icon-box amber">
+                    <Sparkles size={24} />
+                  </div>
+                  <h3>{plan.name}</h3>
+                  <p style={{ minHeight: '2.4rem' }}>
                     {plan.description || 'Gói trải nghiệm workshop tò he tiêu chuẩn'}
                   </p>
 
@@ -996,7 +1139,7 @@ export default function LandingPage({
                     className="btn-select-plan"
                     onClick={() => handleSelectPlan(plan.id)}
                   >
-                    <span>Chọn gói này</span>
+                    <span>{isSelected ? 'Đang chọn gói này' : 'Chọn gói này'}</span>
                     <ArrowRight size={16} className="btn-icon-arrow" />
                   </button>
                 </div>
@@ -1006,7 +1149,7 @@ export default function LandingPage({
 
           {/* Mobile Swipe Indicators & Hints */}
           {plans.length > 1 && (
-            <div className="mobile-plans-controls">
+            <div className="mobile-features-controls" style={{ marginTop: '0.75rem', flexDirection: 'column', gap: '0.6rem' }}>
               <div className="swipe-dots">
                 {plans.map((p, idx) => (
                   <button
@@ -1055,7 +1198,10 @@ export default function LandingPage({
               <div className="step-bubble">
                 {currentTab > 1 ? <Check size={18} /> : 1}
               </div>
-              <span className="step-title">1. Thông tin & Gói</span>
+              <span className="step-title">
+                <span className="step-title-full">1. Thông tin & Gói</span>
+                <span className="step-title-short">1. Chọn gói</span>
+              </span>
             </button>
 
             <div className={`step-connector-line ${currentTab >= 2 ? 'active' : ''}`} />
@@ -1070,7 +1216,10 @@ export default function LandingPage({
               <div className="step-bubble">
                 {currentTab > 2 ? <Check size={18} /> : 2}
               </div>
-              <span className="step-title">2. Xác nhận đơn</span>
+              <span className="step-title">
+                <span className="step-title-full">2. Xác nhận đơn</span>
+                <span className="step-title-short">2. Xác nhận</span>
+              </span>
             </button>
 
             <div className={`step-connector-line ${currentTab >= 3 ? 'active' : ''}`} />
@@ -1082,7 +1231,10 @@ export default function LandingPage({
               <div className="step-bubble">
                 {paymentConfirmed ? <Check size={18} /> : 3}
               </div>
-              <span className="step-title">3. Thanh toán SePay</span>
+              <span className="step-title">
+                <span className="step-title-full">3. Thanh toán SePay</span>
+                <span className="step-title-short">3. Thanh toán</span>
+              </span>
             </button>
           </div>
 
@@ -1273,17 +1425,8 @@ export default function LandingPage({
               </div>
 
               {/* Price Estimation Row */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '1rem 1.25rem',
-                background: 'var(--box-secondary-bg)',
-                border: '1px solid var(--card-border)',
-                borderRadius: '12px',
-                marginBottom: '1.5rem'
-              }}>
-                <div>
+              <div className="tab1-price-estimate-box">
+                <div className="tab1-price-label-col">
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Số tiền thanh toán dự kiến:</div>
                   {couponDiscount > 0 && (
                     <div style={{ fontSize: '0.78rem', color: '#10b981' }}>

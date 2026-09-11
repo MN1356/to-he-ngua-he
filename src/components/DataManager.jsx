@@ -276,7 +276,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       // Đồng bộ ngay lập tức sang Landing Page nếu đang chỉnh sửa bảng plan
       if (activeTab === 'plan') {
         try {
-          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
             headers: {
               'ngrok-skip-browser-warning': 'true'
             },
@@ -379,7 +379,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       // Đồng bộ ngay lập tức sang Landing Page nếu xóa gói ở bảng plan
       if (activeTab === 'plan') {
         try {
-          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
             headers: {
               'ngrok-skip-browser-warning': 'true'
             },
