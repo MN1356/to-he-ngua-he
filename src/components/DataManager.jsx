@@ -246,12 +246,28 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
 
       // Đồng bộ ngay lập tức sang Landing Page nếu đang chỉnh sửa bảng plan
       if (activeTab === 'plan') {
+        try {
+          // Lấy danh sách gói mới nhất qua proxy với secret key (tránh bị RLS chặn)
+          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+            cache: 'no-store'
+          });
+          if (pRes.ok) {
+            const latestPlans = await pRes.json();
+            if (Array.isArray(latestPlans) && latestPlans.length > 0) {
+              localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans));
+              localStorage.setItem('tohe_plans_updated_at', String(Date.now()));
+            }
+          }
+        } catch (e) {
+          console.warn('Sync plan fetch note:', e);
+        }
+
+        // Kích hoạt đồng bộ cùng tab và đa tab
         window.dispatchEvent(new CustomEvent('plan-updated'));
         try {
-          const { data: latestPlans } = await supabase.from('plan').select('*').order('price', { ascending: true });
-          if (latestPlans && latestPlans.length > 0) {
-            localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans));
-          }
+          const bc = new BroadcastChannel('tohe_plan_sync');
+          bc.postMessage({ type: 'plan-updated', time: Date.now() });
+          bc.close();
         } catch (e) {}
       }
 
@@ -331,10 +347,22 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
 
       // Đồng bộ ngay lập tức sang Landing Page nếu xóa gói ở bảng plan
       if (activeTab === 'plan') {
+        try {
+          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+            cache: 'no-store'
+          });
+          if (pRes.ok) {
+            const latestPlans = await pRes.json();
+            localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans || []));
+            localStorage.setItem('tohe_plans_updated_at', String(Date.now()));
+          }
+        } catch (e) {}
+
         window.dispatchEvent(new CustomEvent('plan-updated'));
         try {
-          const { data: latestPlans } = await supabase.from('plan').select('*').order('price', { ascending: true });
-          localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans || []));
+          const bc = new BroadcastChannel('tohe_plan_sync');
+          bc.postMessage({ type: 'plan-updated', time: Date.now() });
+          bc.close();
         } catch (e) {}
       }
     } catch (error) {

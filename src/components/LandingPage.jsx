@@ -62,7 +62,16 @@ export default function LandingPage({
   theme = 'dark',
   onToggleTheme
 }) {
-  const [plans, setPlans] = useState(DEFAULT_PLANS);
+  const [plans, setPlans] = useState(() => {
+    try {
+      const cached = localStorage.getItem('tohe_custom_plans');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_PLANS;
+  });
   const [selectedPlanId, setSelectedPlanId] = useState('');
   
   // Registration Stepper: 1 (Info & Plan) | 2 (Confirm) | 3 (SePay Payment)
@@ -92,9 +101,15 @@ export default function LandingPage({
   const fetchPlans = async () => {
     let loadedPlans = null;
 
-    // 1. Thử gọi qua Vite local proxy (server-side secret key, bypass RLS an toàn)
+    // 1. Thử gọi qua Vite local proxy (server-side secret key, bypass RLS an toàn, không cache)
     try {
-      const res = await fetch('/api/supabase/rest/v1/plan?select=*&order=price.asc');
+      const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc&_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache'
+        }
+      });
       if (res.ok) {
         const directData = await res.json();
         if (Array.isArray(directData) && directData.length > 0) {
@@ -125,10 +140,8 @@ export default function LandingPage({
       try {
         localStorage.setItem('tohe_custom_plans', JSON.stringify(loadedPlans));
       } catch (e) {}
-    }
-
-    // Đọc từ cache localStorage nếu chưa có từ database
-    if (!loadedPlans) {
+    } else {
+      // Đọc từ cache localStorage nếu database tạm thời không tải được
       try {
         const cached = localStorage.getItem('tohe_custom_plans');
         if (cached) {
@@ -163,28 +176,30 @@ export default function LandingPage({
         .subscribe();
     }
 
-    // 2. Lắng nghe sự kiện nội bộ ngay khi Admin bấm Lưu/Xóa trong cùng phiên hoặc tab khác
-    let lastFetchTime = Date.now();
-    const handleSync = (force = false) => {
-      const now = Date.now();
-      if (force || now - lastFetchTime > 15000) {
-        lastFetchTime = now;
+    // 2. Lắng nghe BroadcastChannel đa tab
+    let bc = null;
+    try {
+      bc = new BroadcastChannel('tohe_plan_sync');
+      bc.onmessage = () => {
         fetchPlans();
-      }
+      };
+    } catch (e) {}
+
+    // 3. Lắng nghe sự kiện nội bộ ngay khi Admin bấm Lưu/Xóa trong cùng phiên hoặc tab khác
+    const handleSync = () => {
+      fetchPlans();
     };
 
-    const handleFocus = () => handleSync(false);
-    const handleUpdate = () => handleSync(true);
-
-    window.addEventListener('plan-updated', handleUpdate);
-    window.addEventListener('storage', handleUpdate);
-    window.addEventListener('focus', handleFocus);
+    window.addEventListener('plan-updated', handleSync);
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('focus', handleSync);
 
     return () => {
       if (channel) supabase.removeChannel(channel);
-      window.removeEventListener('plan-updated', handleUpdate);
-      window.removeEventListener('storage', handleUpdate);
-      window.removeEventListener('focus', handleFocus);
+      if (bc) bc.close();
+      window.removeEventListener('plan-updated', handleSync);
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('focus', handleSync);
     };
   }, []);
 
@@ -624,10 +639,10 @@ export default function LandingPage({
         </div>
 
         <div className="landing-nav-links">
-          <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className="landing-nav-link">Về Tò He</a>
-          <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="landing-nav-link">Gói Trải Nghiệm</a>
-          <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="landing-nav-link">Đăng Ký Tham Gia</a>
-          <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className="landing-nav-link">Liên Hệ</a>
+          <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className="landing-nav-link">Giới thiệu</a>
+          <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="landing-nav-link">Gói trải nghiệm</a>
+          <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="landing-nav-link">Đăng ký</a>
+          <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className="landing-nav-link">Liên hệ</a>
         </div>
 
         <div className="landing-nav-actions">
