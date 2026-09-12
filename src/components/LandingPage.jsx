@@ -35,22 +35,22 @@ import {
 const DEFAULT_PLANS = [
   {
     id: 'cfc39bc5-e68b-46e1-94e0-813155e2d8d8',
-    name: 'Gói lùa gà',
+    name: 'Gói Cơ Bản',
     price: 50000,
     people: 1,
-    drink: 0,
-    tohe: 0,
-    description: 'Gói này có cái nịt'
+    drink: 1,
+    tohe: 1,
+    description: 'Trải nghiệm làm quen với nghệ thuật tò he dân gian.'
   },
   {
     id: '5fe93bb2-35ea-4111-b069-414b695069c0',
-    name: 'luisaga',
+    name: 'Gói Sáng Tạo',
     price: 200000,
     people: 2,
     drink: 2,
     tohe: 4,
     featured: true,
-    description: 'blah blah blah'
+    description: 'Workshop chuyên sâu cùng nghệ nhân, tự tay sáng tạo tò he mang về.'
   }
 ];
 
@@ -470,20 +470,43 @@ export default function LandingPage({
     try {
       let couponData = null;
 
-      // 1. Thử gọi qua Vite local proxy (server-side secret key, bypass RLS an toàn)
-      try {
-        const res = await fetch('/api/supabase/rest/v1/coupon?select=*&code=ilike.' + encodeURIComponent(code));
-        if (res.ok) {
-          const list = await res.json();
-          if (Array.isArray(list) && list.length > 0) {
-            couponData = list[0];
+      // 1. Thử gọi qua Supabase RPC Function (An toàn nhất, không lộ toàn bộ bảng coupon)
+      if (isSupabaseConfigured) {
+        try {
+          const { data: rpcData, error: rpcErr } = await supabase.rpc('check_coupon', { coupon_code: code });
+          if (!rpcErr && rpcData) {
+            const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+            if (row && row.code) {
+              couponData = row;
+            }
           }
+        } catch (rpcEx) {
+          console.warn('RPC check_coupon note:', rpcEx);
         }
-      } catch (proxyErr) {
-        console.warn('Proxy fetch coupon note:', proxyErr);
       }
 
-      // 2. Thử truy vấn qua Supabase client (nếu proxy không khả dụng)
+      // 2. Thử gọi qua Vite local proxy RPC hoặc REST
+      if (!couponData) {
+        try {
+          const res = await fetch('/api/supabase/rest/v1/rpc/check_coupon', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ coupon_code: code })
+          });
+          if (res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list) && list.length > 0) {
+              couponData = list[0];
+            } else if (list && list.code) {
+              couponData = list;
+            }
+          }
+        } catch (proxyErr) {
+          console.warn('Proxy RPC check_coupon note:', proxyErr);
+        }
+      }
+
+      // 3. Dự phòng qua REST query trực tiếp
       if (!couponData && isSupabaseConfigured) {
         try {
           const { data, error } = await supabase
@@ -533,36 +556,15 @@ export default function LandingPage({
         }
       }
 
-      // 4. Dự phòng các mã mẫu offline/cố định nếu database không có dữ liệu
-      let fallbackDiscount = 0;
-      if (code === 'TET2026' || code === 'TOHETET') {
-        fallbackDiscount = 30000;
-      } else if (code === 'HE2026' || code === 'TOHE20') {
-        fallbackDiscount = 20000;
-      } else if (code === 'TOHE50') {
-        fallbackDiscount = 50000;
-      }
-
-      if (fallbackDiscount > 0) {
-        setCouponDiscount(fallbackDiscount);
-        setAppliedCoupon(code);
-        setAppliedCouponId(null);
-        setCouponMsg({
-          text: `Áp dụng thành công! Giảm ${fallbackDiscount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
-          type: 'success'
-        });
-        return;
-      }
-
-      // 5. Không tìm thấy mã hợp lệ
-      setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại!`, type: 'error' });
+      // 4. Không tìm thấy mã hợp lệ trong cơ sở dữ liệu
+      setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại trên hệ thống!`, type: 'error' });
       setCouponDiscount(0);
       setAppliedCoupon('');
       setAppliedCouponId(null);
 
     } catch (err) {
       console.warn('Lỗi kiểm tra coupon:', err);
-      setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại!`, type: 'error' });
+      setCouponMsg({ text: `Không thể kết nối cơ sở dữ liệu để kiểm tra mã ưu đãi "${code}"!`, type: 'error' });
       setCouponDiscount(0);
       setAppliedCoupon('');
       setAppliedCouponId(null);
@@ -604,7 +606,6 @@ export default function LandingPage({
       setOrderCode(genCode);
 
       // 1. Chuẩn bị payload chuẩn xác theo cấu trúc bảng registration
-      // Lưu ý: Cột email có ràng buộc NOT NULL trong database nên nếu khách không điền thì tạo email mặc định theo SĐT
       const cleanPhone = phone.trim();
       const validEmail = email.trim() || `${cleanPhone.replace(/\D/g, '') || 'khach'}@tohenguahe.vn`;
       const validPlanId = (currentPlan && !String(currentPlan.id).startsWith('default-')) ? currentPlan.id : null;
@@ -617,8 +618,9 @@ export default function LandingPage({
       };
 
       let insertSuccess = false;
+      let errorDetail = '';
 
-      // 2. Gửi lưu qua Vite local proxy (server-side secret key, bypass RLS an toàn)
+      // 2. Gửi lưu qua Vite local proxy
       try {
         const res = await fetch('/api/supabase/rest/v1/registration', {
           method: 'POST',
@@ -635,9 +637,11 @@ export default function LandingPage({
         } else {
           const errBody = await res.text();
           console.warn('Proxy registration insert note:', errBody);
+          errorDetail = errBody || `Mã lỗi HTTP ${res.status}`;
         }
       } catch (proxyErr) {
         console.warn('Lỗi gọi proxy registration:', proxyErr);
+        errorDetail = proxyErr.message;
       }
 
       // 3. Dự phòng qua Supabase client nếu proxy không khả dụng
@@ -648,10 +652,21 @@ export default function LandingPage({
             insertSuccess = true;
           } else {
             console.warn('Lỗi Supabase client registration insert:', error);
+            errorDetail = error.message;
           }
         } catch (clientErr) {
           console.warn('Lỗi Supabase client insert:', clientErr);
+          errorDetail = clientErr.message;
         }
+      }
+
+      // CHẶN: Không kết nối được DB hoặc insert thất bại -> Không được chuyển bước
+      if (!insertSuccess) {
+        throw new Error(
+          errorDetail
+            ? `Không thể kết nối hoặc lưu đơn vào cơ sở dữ liệu (${errorDetail}). Vui lòng kiểm tra lại cấu hình hệ thống!`
+            : 'Không thể kết nối đến cơ sở dữ liệu để lưu đơn đăng ký. Vui lòng thử lại sau!'
+        );
       }
 
       // 4. Trừ lượt sử dụng coupon & Tự động vô hiệu hóa nếu về 0 ngay khi lưu đăng ký khách hàng
@@ -730,7 +745,7 @@ export default function LandingPage({
     }
   };
 
-  // Step 3: Khách bấm "Tôi đã chuyển khoản thành công" -> Xác thực giao dịch, lưu payment, trừ lượt coupon & tự động vô hiệu hóa nếu về 0
+  // Step 3: Khách bấm "Tôi đã chuyển khoản thành công" -> Xác thực giao dịch, lưu payment
   const handlePaymentSuccessConfirm = async () => {
     try {
       setConfirmingPayment(true);
@@ -748,6 +763,9 @@ export default function LandingPage({
         coupon_id: appliedCouponId || null
       };
 
+      let insertPaymentSuccess = false;
+      let payErrorDetail = '';
+
       try {
         const pRes = await fetch('/api/supabase/rest/v1/payment', {
           method: 'POST',
@@ -757,26 +775,47 @@ export default function LandingPage({
           },
           body: JSON.stringify([paymentPayload])
         });
-        if (!pRes.ok && isSupabaseConfigured) {
-          await supabase.from('payment').insert([paymentPayload]);
+        if (pRes.ok) {
+          insertPaymentSuccess = true;
+        } else {
+          payErrorDetail = await pRes.text();
         }
       } catch (pErr) {
         console.warn('Lỗi lưu payment qua proxy:', pErr);
-        if (isSupabaseConfigured) {
-          try {
-            await supabase.from('payment').insert([paymentPayload]);
-          } catch (se) {}
+        payErrorDetail = pErr.message;
+      }
+
+      if (!insertPaymentSuccess && isSupabaseConfigured) {
+        try {
+          const { error } = await supabase.from('payment').insert([paymentPayload]);
+          if (!error) {
+            insertPaymentSuccess = true;
+          } else {
+            payErrorDetail = error.message;
+          }
+        } catch (se) {
+          payErrorDetail = se.message;
         }
+      }
+
+      // CHẶN: Không kết nối được DB hoặc insert payment thất bại -> Cấm chuyển sang trạng thái vé thành công
+      if (!insertPaymentSuccess) {
+        throw new Error(
+          payErrorDetail
+            ? `Không thể kết nối tới cơ sở dữ liệu để ghi nhận thanh toán (${payErrorDetail}). Giao dịch chưa được lưu!`
+            : 'Không thể kết nối cơ sở dữ liệu để ghi nhận thanh toán!'
+        );
       }
 
       // 2. Dispatch sự kiện thanh toán để DataManager tải lại danh sách
       window.dispatchEvent(new CustomEvent('payment-updated'));
 
-      // 4. Chuyển sang giao diện vé thành công
+      // 4. Chuyển sang giao diện vé thành công CHỈ KHI lưu cơ sở dữ liệu thành công
       setPaymentConfirmed(true);
     } catch (err) {
       console.error('Lỗi xác thực giao dịch:', err);
-      setPaymentConfirmed(true);
+      setRegError(err.message || 'Lỗi kết nối cơ sở dữ liệu khi xác nhận thanh toán!');
+      // CHẶN: Giữ paymentConfirmed = false
     } finally {
       setConfirmingPayment(false);
     }
@@ -1671,7 +1710,7 @@ export default function LandingPage({
                         ⚠️ <strong>Lưu ý quan trọng:</strong> Giữ nguyên nội dung chuyển khoản <strong>{orderCode}</strong> để hệ thống SePay tự động ghi nhận thanh toán trong 3 - 5 giây.
                       </div>
 
-                      {/* Nút hoàn thành: Mặc định ở trạng thái chờ, chỉ sáng lên khi tích hợp SePay sau này (hoặc có tín hiệu nhận tiền) */}
+                      {/* Nút hoàn thành: Ở trạng thái chờ SePay, hoặc sáng lên khi nhận tín hiệu thanh toán */}
                       {sepayReceived ? (
                         <button
                           type="button"
@@ -1680,7 +1719,7 @@ export default function LandingPage({
                           disabled={confirmingPayment}
                         >
                           <CheckCircle2 size={19} />
-                          <span>{confirmingPayment ? 'Đang hoàn tất giao dịch...' : '✓ SePay đã nhận tiền — Bấm hoàn thành'}</span>
+                          <span>{confirmingPayment ? 'Đang lưu vào hệ thống...' : '✓ SePay đã nhận tiền — Bấm hoàn thành'}</span>
                           <ArrowRight size={18} />
                         </button>
                       ) : (
@@ -1695,7 +1734,7 @@ export default function LandingPage({
                         </button>
                       )}
 
-                      {/* Chế độ thử nghiệm trước khi gắn Webhook SePay sau này */}
+                      {/* Chế độ thử nghiệm trước khi gắn Webhook SePay */}
                       <div className="sepay-dev-box">
                         <span className="sepay-dev-text">
                           <Zap size={14} />

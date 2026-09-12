@@ -3,14 +3,13 @@ import react from '@vitejs/plugin-react'
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), ['VITE_', 'SUPABASE_'])
-  const supabaseHost = env.SUPABASE_HOST || 'https://hstlmtzlphcmsskzlyav.supabase.co'
-  const secretKey = env.SUPABASE_API_KEY || ''
+  const env = loadEnv(mode, process.cwd(), '')
+  const supabaseHost = env.SUPABASE_HOST || env.VITE_SUPABASE_URL || ''
+  const anonKey = env.SUPABASE_ANON_PUBLIC_KEY || env.VITE_SUPABASE_ANON_KEY || ''
 
   return {
-    plugins: [react()],
-    // Cho phép Vite đọc các biến bắt đầu bằng SUPABASE_ bên cạnh VITE_ từ .env
     envPrefix: ['VITE_', 'SUPABASE_'],
+    plugins: [react()],
     build: {
       target: 'esnext',
       minify: 'esbuild',
@@ -40,25 +39,17 @@ export default defineConfig(({ mode }) => {
       host: true,
       allowedHosts: true,
       open: true,
-      proxy: {
+      proxy: supabaseHost ? {
         '/api/supabase': {
           target: supabaseHost,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api\/supabase/, ''),
           headers: {
-            apikey: secretKey,
-            Authorization: `Bearer ${secretKey}`,
-            'User-Agent': 'tohe-backend-proxy/1.0'
-          },
-          configure: (proxy) => {
-            proxy.on('proxyReq', (proxyReq) => {
-              proxyReq.setHeader('User-Agent', 'tohe-backend-proxy/1.0');
-              proxyReq.setHeader('apikey', secretKey);
-              proxyReq.setHeader('Authorization', `Bearer ${secretKey}`);
-            });
+            apikey: anonKey,
+            Authorization: `Bearer ${anonKey}`
           }
         }
-      }
+      } : undefined
     }
   }
 })
