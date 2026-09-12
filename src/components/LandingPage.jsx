@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
+import NewsSection from './NewsSection';
 import '../landing.css';
 import {
   Palette,
@@ -55,10 +56,7 @@ const DEFAULT_PLANS = [
 ];
 
 export default function LandingPage({
-  session,
-  onOpenLogin,
-  onGoToDashboard,
-  onSignOut,
+  onGoAdmin,
   theme = 'dark',
   onToggleTheme
 }) {
@@ -863,6 +861,7 @@ export default function LandingPage({
         <div className="landing-nav-links">
           <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className="landing-nav-link">Giới thiệu</a>
           <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="landing-nav-link">Gói trải nghiệm</a>
+          <a href="#news" onClick={(e) => scrollToSection(e, 'news')} className="landing-nav-link">Truyền thông</a>
           <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="landing-nav-link">Đăng ký</a>
           <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className="landing-nav-link">Liên hệ</a>
         </div>
@@ -891,38 +890,15 @@ export default function LandingPage({
             </button>
           )}
 
-          {session?.user ? (
-            <>
-              <button 
-                type="button"
-                className="btn-admin-icon dashboard"
-                onClick={onGoToDashboard}
-                title="Trang Quản Trị"
-                aria-label="Trang Quản Trị"
-              >
-                <Layers size={18} />
-              </button>
-              <button 
-                type="button"
-                className="btn-admin-icon logout" 
-                onClick={onSignOut}
-                title="Đăng xuất"
-                aria-label="Đăng xuất"
-              >
-                <LogOut size={16} />
-              </button>
-            </>
-          ) : (
-            <button 
-              type="button"
-              className="btn-admin-icon"
-              onClick={onOpenLogin}
-              title="Trang Quản Trị (Admin)"
-              aria-label="Trang Quản Trị"
-            >
-              <Lock size={17} />
-            </button>
-          )}
+          <button 
+            type="button"
+            className="btn-admin-icon"
+            onClick={onGoAdmin}
+            title="Trang Quản Trị (Admin)"
+            aria-label="Trang Quản Trị"
+          >
+            <Lock size={17} />
+          </button>
         </div>
       </nav>
 
@@ -969,10 +945,6 @@ export default function LandingPage({
                   decoding="async"
                 />
                 <div className="hero-horse-shadow"></div>
-              </div>
-              <div className="hero-artwork-badge hero-horse-badge">
-                <Sparkles size={14} style={{ color: '#e5c158' }} />
-                <span>Nét Đẹp Thủ Công Truyền Thống</span>
               </div>
             </div>
           </div>
@@ -1205,6 +1177,9 @@ export default function LandingPage({
           )}
         </div>
       </section>
+
+      {/* News & Media Section - Phân mục Truyền thông & Tin tức dạng Ngăn kéo/Carousel */}
+      <NewsSection />
 
       {/* Registration Section - 3 Tabs Flow */}
       <section id="register" className="landing-section" style={{ borderTop: '1px solid var(--card-border)' }}>
@@ -1927,16 +1902,17 @@ export default function LandingPage({
             <ul>
               <li><a href="#about" onClick={(e) => scrollToSection(e, 'about')}>Về chúng tôi</a></li>
               <li><a href="#plans" onClick={(e) => scrollToSection(e, 'plans')}>Bảng giá dịch vụ</a></li>
+              <li><a href="#news" onClick={(e) => scrollToSection(e, 'news')}>Bản tin truyền thông</a></li>
               <li><a href="#register" onClick={(e) => scrollToSection(e, 'register')}>Đăng ký trải nghiệm</a></li>
               <li><a href="#contact" onClick={(e) => scrollToSection(e, 'contact')}>Thông tin liên hệ</a></li>
               <li>
                 <button 
                   type="button"
                   className="footer-admin-link"
-                  onClick={session?.user ? onGoToDashboard : onOpenLogin}
+                  onClick={onGoAdmin}
                 >
                   <Lock size={13} />
-                  <span>{session?.user ? 'Vào Dashboard Quản Trị' : 'Cổng Quản Trị Viên'}</span>
+                  <span>Cổng Quản Trị Viên</span>
                 </button>
               </li>
             </ul>
@@ -1971,10 +1947,10 @@ export default function LandingPage({
             <button 
               type="button"
               className="footer-admin-link"
-              onClick={session?.user ? onGoToDashboard : onOpenLogin}
+              onClick={onGoAdmin}
             >
               <Lock size={14} />
-              <span>{session?.user ? 'Quản Trị Viên (Đang đăng nhập)' : 'Đăng nhập Quản Trị'}</span>
+              <span>Đăng nhập Quản Trị</span>
             </button>
           </div>
         </div>

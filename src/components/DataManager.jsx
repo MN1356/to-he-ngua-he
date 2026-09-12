@@ -4,6 +4,7 @@ import { TABLE_CONFIGS } from '../tableConfig';
 import EditModal from './EditModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import ToggleCouponModal from './ToggleCouponModal';
+import CreatePostModal from './CreatePostModal';
 import {
   Tag,
   CreditCard,
@@ -22,14 +23,16 @@ import {
   LogOut,
   Home,
   Sun,
-  Moon
+  Moon,
+  Newspaper
 } from 'lucide-react';
 
 const TAB_ICONS = {
   coupon: Tag,
   payment: CreditCard,
   plan: Layers,
-  registration: UserCheck
+  registration: UserCheck,
+  post: Newspaper
 };
 
 export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme }) {
@@ -59,6 +62,9 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
   // Toggle coupon modal state
   const [isToggleCouponOpen, setIsToggleCouponOpen] = useState(false);
   const [toggleCouponItem, setToggleCouponItem] = useState(null);
+
+  // Create post modal state
+  const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
 
   const currentConfig = TABLE_CONFIGS[activeTab];
 
@@ -111,6 +117,20 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       setErrorMsg('');
       const { column, ascending } = currentConfig.defaultSort || { column: 'id', ascending: false };
 
+      if (activeTab === 'post') {
+        const local = localStorage.getItem('tohe_media_posts');
+        if (local) {
+          try {
+            const parsed = JSON.parse(local);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setData(parsed);
+              setLoading(false);
+              return;
+            }
+          } catch (e) {}
+        }
+      }
+
       let query = supabase.from(activeTab).select('*');
       if (column) {
         query = query.order(column, { ascending });
@@ -139,6 +159,15 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       setData(records || []);
     } catch (error) {
       console.error('Fetch error:', error);
+      if (activeTab === 'post') {
+        const local = localStorage.getItem('tohe_media_posts');
+        if (local) {
+          try {
+            setData(JSON.parse(local));
+            return;
+          } catch (e) {}
+        }
+      }
       setErrorMsg(error.message || 'Không thể tải dữ liệu bảng!');
     } finally {
       setLoading(false);
@@ -204,20 +233,49 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
 
       if (id) {
         // Update
-        const { error } = await supabase
-          .from(activeTab)
-          .update(payload)
-          .eq(currentConfig.primaryKey, id);
+        try {
+          const { error } = await supabase
+            .from(activeTab)
+            .update(payload)
+            .eq(currentConfig.primaryKey, id);
+          if (error && activeTab !== 'post') throw error;
+        } catch (dbErr) {
+          if (activeTab !== 'post') throw dbErr;
+        }
 
-        if (error) throw error;
+        if (activeTab === 'post') {
+          try {
+            const raw = localStorage.getItem('tohe_media_posts');
+            let localPosts = raw ? JSON.parse(raw) : [];
+            localPosts = localPosts.map((p) => p.id === id ? { ...p, ...payload } : p);
+            localStorage.setItem('tohe_media_posts', JSON.stringify(localPosts));
+            window.dispatchEvent(new Event('storage'));
+          } catch (e) {}
+        }
+
         showNotification(`Cập nhật ${currentConfig.singular} thành công!`);
       } else {
         // Insert
-        const { error } = await supabase
-          .from(activeTab)
-          .insert([payload]);
+        try {
+          const { error } = await supabase
+            .from(activeTab)
+            .insert([payload]);
+          if (error && activeTab !== 'post') throw error;
+        } catch (dbErr) {
+          if (activeTab !== 'post') throw dbErr;
+        }
 
-        if (error) throw error;
+        if (activeTab === 'post') {
+          try {
+            const raw = localStorage.getItem('tohe_media_posts');
+            let localPosts = raw ? JSON.parse(raw) : [];
+            const newRecord = { ...payload, id: payload.id || 'post_' + Date.now(), created_at: new Date().toISOString() };
+            localPosts = [newRecord, ...localPosts];
+            localStorage.setItem('tohe_media_posts', JSON.stringify(localPosts));
+            window.dispatchEvent(new Event('storage'));
+          } catch (e) {}
+        }
+
         showNotification(`Tạo ${currentConfig.singular} mới thành công!`);
 
         // Nếu admin tạo bản ghi giao dịch mới trong bảng payment có mã coupon_id -> Giảm lượt còn lại của coupon và tự động vô hiệu nếu về 0
@@ -363,12 +421,27 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       setErrorMsg('');
 
       const id = deleteItem[currentConfig.primaryKey];
-      const { error } = await supabase
-        .from(activeTab)
-        .delete()
-        .eq(currentConfig.primaryKey, id);
+      try {
+        const { error } = await supabase
+          .from(activeTab)
+          .delete()
+          .eq(currentConfig.primaryKey, id);
+        if (error && activeTab !== 'post') throw error;
+      } catch (dbErr) {
+        if (activeTab !== 'post') throw dbErr;
+      }
 
-      if (error) throw error;
+      if (activeTab === 'post') {
+        try {
+          const raw = localStorage.getItem('tohe_media_posts');
+          if (raw) {
+            let localPosts = JSON.parse(raw);
+            localPosts = localPosts.filter((p) => p.id !== id);
+            localStorage.setItem('tohe_media_posts', JSON.stringify(localPosts));
+            window.dispatchEvent(new Event('storage'));
+          }
+        } catch (e) {}
+      }
 
       showNotification(`Đã xóa ${currentConfig.singular} thành công!`);
       setIsDeleteOpen(false);
@@ -689,12 +762,17 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
             <button
               className="btn btn-primary-action"
               onClick={() => {
-                setEditItem(null);
-                setIsEditOpen(true);
+                if (activeTab === 'post') {
+                  setIsCreatePostOpen(true);
+                } else {
+                  setEditItem(null);
+                  setIsEditOpen(true);
+                }
               }}
+              title={activeTab === 'post' ? 'Đăng bài viết truyền thông mới' : `Thêm ${currentConfig.singular}`}
             >
               <Plus size={18} />
-              <span>Thêm {currentConfig.singular}</span>
+              <span>{activeTab === 'post' ? 'Đăng bài mới' : `Thêm ${currentConfig.singular}`}</span>
             </button>
           </div>
         </div>
@@ -858,12 +936,23 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
         onConfirm={handleDelete}
         itemTitle={
           deleteItem
-            ? deleteItem.name ||
+            ? deleteItem.title ||
+              deleteItem.name ||
               deleteItem.code ||
               (deleteItem.amount ? `${deleteItem.amount.toLocaleString()} đ` : deleteItem.id)
             : ''
         }
         loading={actionLoading}
+      />
+
+      {/* Modal Đăng Bài Viết Truyền Thông Mới */}
+      <CreatePostModal
+        isOpen={isCreatePostOpen}
+        onClose={() => setIsCreatePostOpen(false)}
+        onSave={async (newPost) => {
+          await handleSave(newPost);
+          await fetchData();
+        }}
       />
     </div>
   );

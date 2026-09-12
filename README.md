@@ -176,11 +176,25 @@ CREATE TABLE IF NOT EXISTS public.payment (
     created_at TIMESTAMPTZ DEFAULT now()
 );
 
+-- 5. Bảng Bài Viết Truyền Thông (post)
+CREATE TABLE IF NOT EXISTS public.post (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    author TEXT,
+    featured BOOLEAN DEFAULT false,
+    image_url TEXT,
+    summary TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
 -- Bật tính năng Realtime cho các bảng
 ALTER PUBLICATION supabase_realtime ADD TABLE public.plan;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.coupon;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.payment;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.registration;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.post;
 ```
 
 ### 5. Chạy ứng dụng
