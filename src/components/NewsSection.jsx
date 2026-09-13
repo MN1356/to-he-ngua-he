@@ -119,73 +119,7 @@ export default function NewsSection({ session, onOpenLogin }) {
   // Category filter
   const [activeCategory, setActiveCategory] = useState('Tất cả');
 
-  // Reader Drawer state (Active post to view in slide-out drawer)
-  const [readingPost, setReadingPost] = useState(null);
-  const [copiedLink, setCopiedLink] = useState(false);
-
-  // Carousel & swipe state
-  const carouselRef = useRef(null);
-  const drawerBodyRef = useRef(null);
-  const [activeCardIdx, setActiveCardIdx] = useState(0);
-  const [hasOverflow, setHasOverflow] = useState(false);
-  const [canScrollPrev, setCanScrollPrev] = useState(false);
-  const [canScrollNext, setCanScrollNext] = useState(true);
-  const touchStartX = useRef(0);
-  const touchStartY = useRef(0);
-
-  // Cuộn lên đầu trang bài viết mỗi khi mở bài mới
-  useEffect(() => {
-    if (readingPost && drawerBodyRef.current) {
-      drawerBodyRef.current.scrollTop = 0;
-    }
-  }, [readingPost]);
-
-  // Persist posts
-  useEffect(() => {
-    try {
-      localStorage.setItem('tohe_media_posts', JSON.stringify(posts));
-    } catch (e) {}
-  }, [posts]);
-
-  // Sync when admin publishes or modifies posts in dashboard
-  useEffect(() => {
-    const handleStorage = () => {
-      try {
-        const saved = localStorage.getItem('tohe_media_posts');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) setPosts(parsed);
-        }
-      } catch (e) {}
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
-
-  // Lock body scroll when drawer is open
-  useEffect(() => {
-    if (readingPost) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [readingPost]);
-
-  // ESC to close drawer
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && readingPost) {
-        setReadingPost(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [readingPost]);
-
-  // Categories list
+  // Categories list & filtering
   const categories = ['Tất cả', 'Sự kiện & Workshop', 'Góc văn hóa tò he', 'Báo chí & Truyền thông', 'Cộng đồng sáng tạo'];
 
   const filteredPosts = posts.filter((post) => {
@@ -193,110 +127,113 @@ export default function NewsSection({ session, onOpenLogin }) {
     return post.category === activeCategory;
   });
 
-  // Carousel scroll handler to track active index & navigation buttons
-  const handleScroll = () => {
-    if (carouselRef.current) {
-      const container = carouselRef.current;
-      const { scrollLeft, scrollWidth, clientWidth } = container;
-      const overflows = scrollWidth > clientWidth + 10;
-      setHasOverflow(overflows);
-      setCanScrollPrev(overflows && scrollLeft > 6);
-      setCanScrollNext(overflows && scrollLeft < scrollWidth - clientWidth - 6);
+  // Reader Drawer state (Active post to view in slide-out drawer)
+  const [readingPost, setReadingPost] = useState(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
-      const center = container.getBoundingClientRect().left + clientWidth / 2;
-      const cards = Array.from(container.children);
+  // Features Grid & Mobile Multitask Carousel State (chép nguyên xi từ phần 100% tự nhiên)
+  const newsGridRef = useRef(null);
+  const [activeNewsIdx, setActiveNewsIdx] = useState(0);
+  const isNewsInteracting = useRef(false);
+
+  // Mouse Drag-to-Scroll State & Handlers for PC Desktop
+  const isMouseDownRef = useRef(false);
+  const startXRef = useRef(0);
+  const startScrollLeftRef = useRef(0);
+  const hasMouseDraggedRef = useRef(false);
+
+  const handleMouseDown = (e, containerRef) => {
+    if (!containerRef.current) return;
+    const container = containerRef.current;
+    isMouseDownRef.current = true;
+    hasMouseDraggedRef.current = false;
+    startXRef.current = e.pageX - container.offsetLeft;
+    startScrollLeftRef.current = container.scrollLeft;
+    isNewsInteracting.current = true;
+  };
+
+  const handleMouseMove = (e, containerRef) => {
+    if (!isMouseDownRef.current || !containerRef.current) return;
+    const container = containerRef.current;
+    const x = e.pageX - container.offsetLeft;
+    const walk = (x - startXRef.current) * 1.25;
+    if (Math.abs(walk) > 5) {
+      hasMouseDraggedRef.current = true;
+      e.preventDefault();
+      container.scrollLeft = startScrollLeftRef.current - walk;
+    }
+  };
+
+  const handleMouseUpOrLeave = () => {
+    isMouseDownRef.current = false;
+    setTimeout(() => {
+      isNewsInteracting.current = false;
+    }, 2000);
+  };
+
+  const handleNewsScroll = () => {
+    if (newsGridRef.current) {
+      const container = newsGridRef.current;
+      const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
+      const children = Array.from(container.children);
       let closestIdx = 0;
-      let minDiff = Infinity;
+      let minDistance = Infinity;
 
-      cards.forEach((card, idx) => {
-        const rect = card.getBoundingClientRect();
-        const cardCenter = rect.left + rect.width / 2;
-        const diff = Math.abs(center - cardCenter);
-        if (diff < minDiff) {
-          minDiff = diff;
+      children.forEach((child, idx) => {
+        const childRect = child.getBoundingClientRect();
+        const childCenter = childRect.left + childRect.width / 2;
+        const dist = Math.abs(containerCenter - childCenter);
+        if (dist < minDistance) {
+          minDistance = dist;
           closestIdx = idx;
         }
       });
-      setActiveCardIdx(closestIdx);
+
+      setActiveNewsIdx(closestIdx);
     }
   };
 
-  // Cuộn sang trái hoặc phải theo thẻ bài viết
-  const handleScrollPrev = () => {
-    if (carouselRef.current) {
-      const card = carouselRef.current.querySelector('.news-card');
-      const scrollStep = card ? card.offsetWidth + 24 : 360;
-      carouselRef.current.scrollBy({ left: -scrollStep, behavior: 'smooth' });
+  const scrollToNewsIndex = (idx) => {
+    if (newsGridRef.current) {
+      const container = newsGridRef.current;
+      const child = container.children[idx];
+      if (child) {
+        const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+        container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+      }
+      setActiveNewsIdx(idx);
     }
   };
 
-  const handleScrollNext = () => {
-    if (carouselRef.current) {
-      const card = carouselRef.current.querySelector('.news-card');
-      const scrollStep = card ? card.offsetWidth + 24 : 360;
-      carouselRef.current.scrollBy({ left: scrollStep, behavior: 'smooth' });
-    }
-  };
-
-  // Cập nhật trạng thái nút cuộn khi danh sách bài viết thay đổi hoặc resize cửa sổ
+  // Auto-scroll loop for news on mobile (chỉ cuộn khi <= 768px giống features)
   useEffect(() => {
-    const updateScrollButtons = () => {
-      if (carouselRef.current) {
-        const { scrollLeft, scrollWidth, clientWidth } = carouselRef.current;
-        const overflows = scrollWidth > clientWidth + 10;
-        setHasOverflow(overflows);
-        setCanScrollPrev(overflows && scrollLeft > 6);
-        setCanScrollNext(overflows && scrollLeft < scrollWidth - clientWidth - 6);
+    const timer = setInterval(() => {
+      const container = newsGridRef.current;
+      if (window.innerWidth <= 768 && !isNewsInteracting.current && container) {
+        const rect = container.getBoundingClientRect();
+        const isInView = rect.top < window.innerHeight && rect.bottom > 0;
+        if (!isInView) return;
+
+        setActiveNewsIdx((prevIdx) => {
+          if (filteredPosts.length === 0) return 0;
+          const nextIdx = (prevIdx + 1) % filteredPosts.length;
+          const child = container.children[nextIdx];
+          if (child) {
+            const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+            container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+          }
+          return nextIdx;
+        });
       }
-    };
-    updateScrollButtons();
-    const timer = setTimeout(updateScrollButtons, 50);
-    const timer2 = setTimeout(updateScrollButtons, 200);
-    window.addEventListener('resize', updateScrollButtons);
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(timer2);
-      window.removeEventListener('resize', updateScrollButtons);
-    };
-  }, [filteredPosts.length, activeCategory]);
+    }, 3200);
 
-  const scrollToIdx = (idx) => {
-    if (carouselRef.current && carouselRef.current.children[idx]) {
-      carouselRef.current.children[idx].scrollIntoView({
-        behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest'
-      });
-      setActiveCardIdx(idx);
-    }
-  };
-
-  // Touch handlers for mobile swipe
-  const handleTouchStart = (e) => {
-    if (e.touches && e.touches.length === 1) {
-      touchStartX.current = e.touches[0].clientX;
-      touchStartY.current = e.touches[0].clientY;
-    }
-  };
-
-  const handleTouchEnd = (e) => {
-    if (!e.changedTouches || e.changedTouches.length === 0) return;
-    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
-
-    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 45) {
-      if (deltaX < 0 && activeCardIdx < filteredPosts.length - 1) {
-        scrollToIdx(activeCardIdx + 1);
-      } else if (deltaX > 0 && activeCardIdx > 0) {
-        scrollToIdx(activeCardIdx - 1);
-      }
-    }
-  };
+    return () => clearInterval(timer);
+  }, [filteredPosts.length]);
 
   // Add new post handler
   const handleSavePost = async (newPost) => {
     setPosts((prev) => [newPost, ...prev]);
-    setActiveCardIdx(0);
+    setActiveNewsIdx(0);
     // Optionally open drawer for newly published post
     setReadingPost(newPost);
   };
@@ -370,8 +307,8 @@ export default function NewsSection({ session, onOpenLogin }) {
               className={`news-cat-pill ${activeCategory === cat ? 'active' : ''}`}
               onClick={() => {
                 setActiveCategory(cat);
-                setActiveCardIdx(0);
-                if (carouselRef.current) carouselRef.current.scrollLeft = 0;
+                setActiveNewsIdx(0);
+                if (newsGridRef.current) newsGridRef.current.scrollLeft = 0;
               }}
             >
               {cat}
@@ -380,38 +317,34 @@ export default function NewsSection({ session, onOpenLogin }) {
         </div>
       </div>
 
-      {/* Carousel Container */}
-      <div className="features-carousel-container news-carousel-wrapper">
-        {/* Nút lướt sang trái < (chỉ hiện khi các thẻ bài viết dài tràn màn hình) */}
-        {hasOverflow && (
-          <button
-            type="button"
-            className="news-side-nav-btn prev"
-            onClick={handleScrollPrev}
-            disabled={!canScrollPrev}
-            aria-label="Bài trước"
-            title="Xem các bài viết trước"
-          >
-            <ChevronLeft size={24} />
-          </button>
-        )}
-
+      {/* News Grid & Mobile Multitask Carousel (đồng bộ cơ chế với phần 100% tự nhiên) */}
+      <div className="features-carousel-container">
         <div
-          className={`features-grid news-cards-grid ${filteredPosts.length <= 1 || !hasOverflow ? 'is-centered' : ''}`}
-          ref={carouselRef}
-          onScroll={handleScroll}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
+          className="features-grid news-cards-grid"
+          ref={newsGridRef}
+          onScroll={handleNewsScroll}
+          onTouchStart={() => { isNewsInteracting.current = true; }}
+          onTouchEnd={() => {
+            setTimeout(() => { isNewsInteracting.current = false; }, 2500);
+          }}
+          onMouseEnter={() => { isNewsInteracting.current = true; }}
+          onMouseLeave={() => handleMouseUpOrLeave()}
+          onMouseDown={(e) => handleMouseDown(e, newsGridRef)}
+          onMouseMove={(e) => handleMouseMove(e, newsGridRef)}
+          onMouseUp={handleMouseUpOrLeave}
         >
           {filteredPosts.map((post, index) => {
-            const isActive = activeCardIdx === index;
+            const isActive = activeNewsIdx === index;
             const isFeatured = post.featured;
 
             return (
               <div
                 key={post.id}
                 className={`feature-card news-card ${isFeatured ? 'featured' : ''} ${isActive ? 'is-active' : ''}`}
-                onClick={() => setReadingPost(post)}
+                onClick={() => {
+                  if (hasMouseDraggedRef.current) return;
+                  setReadingPost(post);
+                }}
               >
                 {/* Ribbon Tag */}
                 {isFeatured && <div className="plan-ribbon">Tâm Điểm</div>}
@@ -491,18 +424,22 @@ export default function NewsSection({ session, onOpenLogin }) {
           })}
         </div>
 
-        {/* Nút lướt sang phải > (chỉ hiện khi các thẻ bài viết dài tràn màn hình) */}
-        {hasOverflow && (
-          <button
-            type="button"
-            className="news-side-nav-btn next"
-            onClick={handleScrollNext}
-            disabled={!canScrollNext}
-            aria-label="Bài tiếp theo"
-            title="Xem các bài viết tiếp theo"
-          >
-            <ChevronRight size={24} />
-          </button>
+        {/* Mobile Swipe / Dots Indicator */}
+        {filteredPosts.length > 1 && (
+          <div className="mobile-features-controls" style={{ flexDirection: 'column', gap: '0.6rem', marginTop: '0.75rem' }}>
+            <div className="swipe-dots">
+              {filteredPosts.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`Bài viết ${idx + 1}`}
+                  className={`swipe-dot ${activeNewsIdx === idx ? 'active' : ''}`}
+                  onClick={() => scrollToNewsIndex(idx)}
+                />
+              ))}
+            </div>
+            <span className="mobile-swipe-indicator-text">👈 Vuốt ngang để xem thêm 👉</span>
+          </div>
         )}
       </div>
 
