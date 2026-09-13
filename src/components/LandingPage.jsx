@@ -95,6 +95,56 @@ export default function LandingPage({
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [sepayReceived, setSepayReceived] = useState(false);
 
+  // Header Navigation Scrollspy Active Section State (chỉ kích hoạt khi lăn trang)
+  const [activeSection, setActiveSection] = useState('');
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const navOffset = 120;
+      const sections = ['about', 'plans', 'news', 'register', 'contact'];
+
+      const scrollHeight = document.documentElement.scrollHeight;
+      const scrollPosition = window.innerHeight + window.scrollY;
+      if (scrollHeight - scrollPosition <= 60) {
+        setActiveSection('contact');
+        return;
+      }
+
+      let current = '';
+      for (const sectionId of sections) {
+        const el = document.getElementById(sectionId);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= navOffset && rect.bottom > navOffset) {
+            current = sectionId;
+            break;
+          }
+        }
+      }
+      setActiveSection(current);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
+
+  // Ref & Tự động cuộn nút đang active ra giữa thanh nav trên Mobile khi lăn trang
+  const navLinksRef = useRef(null);
+  useEffect(() => {
+    if (activeSection && navLinksRef.current && window.innerWidth <= 768) {
+      const container = navLinksRef.current;
+      const activeEl = container.querySelector('.landing-nav-link.active');
+      if (activeEl) {
+        const targetLeft = activeEl.offsetLeft - (container.clientWidth - activeEl.clientWidth) / 2;
+        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
+      }
+    }
+  }, [activeSection]);
+
   // Mobile Touch Swipe & Plans Carousel State
   const plansGridRef = useRef(null);
   const [activePlanIdx, setActivePlanIdx] = useState(0);
@@ -145,6 +195,41 @@ export default function LandingPage({
   const featuresGridRef = useRef(null);
   const [activeFeatureIdx, setActiveFeatureIdx] = useState(0);
   const isFeatureInteracting = useRef(false);
+
+  // Mouse Drag-to-Scroll State & Handlers for PC Desktop
+  const isMouseDownRef = useRef(false);
+  const startXRef = useRef(0);
+  const startScrollLeftRef = useRef(0);
+  const hasMouseDraggedRef = useRef(false);
+
+  const handleMouseDown = (e, containerRef) => {
+    if (!containerRef.current) return;
+    const container = containerRef.current;
+    isMouseDownRef.current = true;
+    hasMouseDraggedRef.current = false;
+    startXRef.current = e.pageX - container.offsetLeft;
+    startScrollLeftRef.current = container.scrollLeft;
+    isFeatureInteracting.current = true;
+  };
+
+  const handleMouseMove = (e, containerRef) => {
+    if (!isMouseDownRef.current || !containerRef.current) return;
+    const container = containerRef.current;
+    const x = e.pageX - container.offsetLeft;
+    const walk = (x - startXRef.current) * 1.25;
+    if (Math.abs(walk) > 5) {
+      hasMouseDraggedRef.current = true;
+      e.preventDefault();
+      container.scrollLeft = startScrollLeftRef.current - walk;
+    }
+  };
+
+  const handleMouseUpOrLeave = () => {
+    isMouseDownRef.current = false;
+    setTimeout(() => {
+      isFeatureInteracting.current = false;
+    }, 2000);
+  };
 
   const handleFeaturesScroll = () => {
     if (featuresGridRef.current) {
@@ -418,6 +503,12 @@ export default function LandingPage({
   const scrollToSection = (e, sectionId) => {
     if (e && e.preventDefault) {
       e.preventDefault();
+    }
+    if (e && e.currentTarget && typeof e.currentTarget.blur === 'function') {
+      e.currentTarget.blur();
+    }
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
     }
     const element = document.getElementById(sectionId);
     if (element) {
@@ -858,12 +949,12 @@ export default function LandingPage({
           </div>
         </div>
 
-        <div className="landing-nav-links">
-          <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className="landing-nav-link">Giới thiệu</a>
-          <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="landing-nav-link">Gói trải nghiệm</a>
-          <a href="#news" onClick={(e) => scrollToSection(e, 'news')} className="landing-nav-link">Truyền thông</a>
-          <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="landing-nav-link">Đăng ký</a>
-          <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className="landing-nav-link">Liên hệ</a>
+        <div className="landing-nav-links" ref={navLinksRef}>
+          <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className={`landing-nav-link ${activeSection === 'about' ? 'active' : ''}`}>Giới thiệu</a>
+          <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className={`landing-nav-link ${activeSection === 'plans' ? 'active' : ''}`}>Gói trải nghiệm</a>
+          <a href="#news" onClick={(e) => scrollToSection(e, 'news')} className={`landing-nav-link ${activeSection === 'news' ? 'active' : ''}`}>Truyền thông</a>
+          <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className={`landing-nav-link ${activeSection === 'register' ? 'active' : ''}`}>Đăng ký</a>
+          <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className={`landing-nav-link ${activeSection === 'contact' ? 'active' : ''}`}>Liên hệ</a>
         </div>
 
         <div className="landing-nav-actions">
@@ -962,22 +1053,25 @@ export default function LandingPage({
             setTimeout(() => { isFeatureInteracting.current = false; }, 2500);
           }}
           onMouseEnter={() => { isFeatureInteracting.current = true; }}
-          onMouseLeave={() => { isFeatureInteracting.current = false; }}
+          onMouseLeave={() => handleMouseUpOrLeave()}
+          onMouseDown={(e) => handleMouseDown(e, featuresGridRef)}
+          onMouseMove={(e) => handleMouseMove(e, featuresGridRef)}
+          onMouseUp={handleMouseUpOrLeave}
         >
           <div className={`feature-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}>
             <div className="feature-icon-box amber">
-              <Palette size={24} />
+              <ShieldCheck size={24} />
             </div>
             <h3>100% Tự Nhiên & An Toàn</h3>
-            <p>Bột nặn làm từ bột gạo nếp thơm dẻo, pha màu bằng rau củ quả tự nhiên, hoàn toàn lành tính cho cả gia đình và trẻ nhỏ.</p>
+            <p>Bột nặn làm từ bột gạo nếp thơm dẻo, pha màu bằng rau củ quả tự nhiên, lành tính cho gia đình và trẻ nhỏ.</p>
           </div>
 
           <div className={`feature-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}>
             <div className="feature-icon-box rose">
-              <Heart size={24} />
+              <Users size={24} />
             </div>
             <h3>Nghệ Nhân Kèm Cặp</h3>
-            <p>Được nghệ nhân làng nghề hướng dẫn từ kỹ thuật xoay, vê, gắn kết cơ bản đến tạo hình các linh vật, nhân vật yêu thích.</p>
+            <p>Được nghệ nhân làng nghề hướng dẫn từ kỹ thuật xoay, vê, gắn kết cơ bản đến tạo hình các linh vật yêu thích.</p>
           </div>
 
           <div className={`feature-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}>
@@ -985,7 +1079,7 @@ export default function LandingPage({
               <Coffee size={24} />
             </div>
             <h3>Thưởng Thức Đồ Uống</h3>
-            <p>Mỗi vé tham gia đi kèm đồ uống mát lành trong không gian mộc mạc, thư thái ngập tràn âm nhạc và tiếng cười.</p>
+            <p>Mỗi vé tham gia đi kèm đồ uống mát lành tự chọn trong không gian mộc mạc, thư thái ngập tràn âm nhạc.</p>
           </div>
 
           <div className={`feature-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}>
@@ -1105,6 +1199,10 @@ export default function LandingPage({
             className="features-grid"
             ref={plansGridRef}
             onScroll={handlePlansScroll}
+            onMouseDown={(e) => handleMouseDown(e, plansGridRef)}
+            onMouseMove={(e) => handleMouseMove(e, plansGridRef)}
+            onMouseUp={handleMouseUpOrLeave}
+            onMouseLeave={handleMouseUpOrLeave}
           >
             {plans.map((plan, index) => {
               const isFeatured = plan.featured || index === 1;
