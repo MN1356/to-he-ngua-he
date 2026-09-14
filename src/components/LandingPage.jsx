@@ -30,7 +30,9 @@ import {
   QrCode,
   Sun,
   Moon,
-  Zap
+  Zap,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 const DEFAULT_PLANS = [
@@ -191,10 +193,26 @@ export default function LandingPage({
     }
   };
 
+  // Helper function to update scroll button disabled states (identical to News)
+  const updateScrollButtons = (container, setPrev, setNext) => {
+    if (!container) return;
+    const { scrollLeft, scrollWidth, clientWidth } = container;
+    const hasOverflow = scrollWidth > clientWidth + 8;
+    setPrev(hasOverflow && scrollLeft > 8);
+    setNext(hasOverflow && scrollLeft < scrollWidth - clientWidth - 8);
+  };
+
   // Features Carousel State & Auto-scroll
   const featuresGridRef = useRef(null);
   const [activeFeatureIdx, setActiveFeatureIdx] = useState(0);
+  const [canScrollPrevFeatures, setCanScrollPrevFeatures] = useState(false);
+  const [canScrollNextFeatures, setCanScrollNextFeatures] = useState(true);
   const isFeatureInteracting = useRef(false);
+
+  // Plans Carousel & Scroll State
+  const [canScrollPrevPlans, setCanScrollPrevPlans] = useState(false);
+  const [canScrollNextPlans, setCanScrollNextPlans] = useState(true);
+  const isPlanInteracting = useRef(false);
 
   // Mouse Drag-to-Scroll State & Handlers for PC Desktop
   const isMouseDownRef = useRef(false);
@@ -210,6 +228,7 @@ export default function LandingPage({
     startXRef.current = e.pageX - container.offsetLeft;
     startScrollLeftRef.current = container.scrollLeft;
     isFeatureInteracting.current = true;
+    isPlanInteracting.current = true;
   };
 
   const handleMouseMove = (e, containerRef) => {
@@ -228,12 +247,25 @@ export default function LandingPage({
     isMouseDownRef.current = false;
     setTimeout(() => {
       isFeatureInteracting.current = false;
+      isPlanInteracting.current = false;
     }, 2000);
   };
 
   const handleFeaturesScroll = () => {
     if (featuresGridRef.current) {
       const container = featuresGridRef.current;
+      updateScrollButtons(container, setCanScrollPrevFeatures, setCanScrollNextFeatures);
+
+      const { scrollLeft, scrollWidth, clientWidth } = container;
+      if (scrollLeft <= 15) {
+        setActiveFeatureIdx(0);
+        return;
+      }
+      if (scrollLeft >= scrollWidth - clientWidth - 15) {
+        setActiveFeatureIdx(3);
+        return;
+      }
+
       const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
       const children = Array.from(container.children);
       let closestIdx = 0;
@@ -265,6 +297,55 @@ export default function LandingPage({
     }
   };
 
+  // Features Scroll Prev / Next
+  const handleScrollFeaturesPrev = () => {
+    if (featuresGridRef.current) {
+      const container = featuresGridRef.current;
+      if (window.innerWidth <= 768) {
+        const prevIdx = Math.max(0, activeFeatureIdx - 1);
+        scrollToFeatureIndex(prevIdx);
+      } else {
+        const card = container.querySelector('.feature-card');
+        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
+        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
+        container.scrollBy({ left: -step, behavior: 'smooth' });
+      }
+    }
+  };
+
+  const handleScrollFeaturesNext = () => {
+    if (featuresGridRef.current) {
+      const container = featuresGridRef.current;
+      if (window.innerWidth <= 768) {
+        const nextIdx = Math.min(3, activeFeatureIdx + 1);
+        scrollToFeatureIndex(nextIdx);
+      } else {
+        const card = container.querySelector('.feature-card');
+        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
+        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
+        container.scrollBy({ left: step, behavior: 'smooth' });
+      }
+    }
+  };
+
+  // Tự động kiểm tra trạng thái nút cuộn features khi resize
+  useEffect(() => {
+    const checkScroll = () => {
+      if (featuresGridRef.current) {
+        updateScrollButtons(featuresGridRef.current, setCanScrollPrevFeatures, setCanScrollNextFeatures);
+      }
+    };
+    checkScroll();
+    const t1 = setTimeout(checkScroll, 100);
+    const t2 = setTimeout(checkScroll, 300);
+    window.addEventListener('resize', checkScroll);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('resize', checkScroll);
+    };
+  }, []);
+
   // Auto-scroll loop for features on mobile
   useEffect(() => {
     const timer = setInterval(() => {
@@ -293,6 +374,18 @@ export default function LandingPage({
   const handlePlansScroll = () => {
     if (plansGridRef.current) {
       const container = plansGridRef.current;
+      updateScrollButtons(container, setCanScrollPrevPlans, setCanScrollNextPlans);
+
+      const { scrollLeft, scrollWidth, clientWidth } = container;
+      if (scrollLeft <= 15) {
+        setActivePlanIdx(0);
+        return;
+      }
+      if (scrollLeft >= scrollWidth - clientWidth - 15) {
+        setActivePlanIdx(plans.length - 1);
+        return;
+      }
+
       const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
       const children = Array.from(container.children);
       let closestIdx = 0;
@@ -323,6 +416,79 @@ export default function LandingPage({
       setActivePlanIdx(idx);
     }
   };
+
+  // Plans Scroll Prev / Next
+  const handleScrollPlansPrev = () => {
+    if (plansGridRef.current) {
+      const container = plansGridRef.current;
+      if (window.innerWidth <= 768) {
+        const prevIdx = Math.max(0, activePlanIdx - 1);
+        scrollToPlanIndex(prevIdx);
+      } else {
+        const card = container.querySelector('.plan-card') || container.querySelector('.feature-card');
+        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
+        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
+        container.scrollBy({ left: -step, behavior: 'smooth' });
+      }
+    }
+  };
+
+  const handleScrollPlansNext = () => {
+    if (plansGridRef.current) {
+      const container = plansGridRef.current;
+      if (window.innerWidth <= 768) {
+        const nextIdx = Math.min(plans.length - 1, activePlanIdx + 1);
+        scrollToPlanIndex(nextIdx);
+      } else {
+        const card = container.querySelector('.plan-card') || container.querySelector('.feature-card');
+        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
+        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
+        container.scrollBy({ left: step, behavior: 'smooth' });
+      }
+    }
+  };
+
+  // Tự động kiểm tra trạng thái nút cuộn plans khi resize hoặc cập nhật danh sách gói
+  useEffect(() => {
+    const checkScroll = () => {
+      if (plansGridRef.current) {
+        updateScrollButtons(plansGridRef.current, setCanScrollPrevPlans, setCanScrollNextPlans);
+      }
+    };
+    checkScroll();
+    const t1 = setTimeout(checkScroll, 100);
+    const t2 = setTimeout(checkScroll, 300);
+    window.addEventListener('resize', checkScroll);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('resize', checkScroll);
+    };
+  }, [plans.length]);
+
+  // Auto-scroll loop for plans on mobile
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const container = plansGridRef.current;
+      if (window.innerWidth <= 768 && !isPlanInteracting.current && container && plans.length > 1) {
+        const rect = container.getBoundingClientRect();
+        const isInView = rect.top < window.innerHeight && rect.bottom > 0;
+        if (!isInView) return;
+
+        setActivePlanIdx((prevIdx) => {
+          const nextIdx = (prevIdx + 1) % plans.length;
+          const child = container.children[nextIdx];
+          if (child) {
+            const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+            container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+          }
+          return nextIdx;
+        });
+      }
+    }, 3600);
+
+    return () => clearInterval(timer);
+  }, [plans.length]);
 
   // Fetch plans from Supabase or local cache
   const fetchPlans = async () => {
@@ -525,6 +691,7 @@ export default function LandingPage({
   };
 
   const handleSelectPlan = (planId) => {
+    if (hasMouseDraggedRef.current) return;
     setSelectedPlanId(planId);
     setCurrentTab(1);
     scrollToSection(null, 'register');
@@ -1043,9 +1210,21 @@ export default function LandingPage({
       </section>
 
       {/* Features Grid & Mobile Multitask Carousel */}
-      <div className="features-carousel-container">
+      <div className="features-carousel-container core-features-container">
+        {/* Nút lướt sang trái < */}
+        <button
+          type="button"
+          className="carousel-nav-btn prev"
+          onClick={handleScrollFeaturesPrev}
+          disabled={!canScrollPrevFeatures}
+          aria-label="Đặc điểm trước"
+          title="Xem đặc điểm trước"
+        >
+          <ChevronLeft size={22} />
+        </button>
+
         <div 
-          className="features-grid"
+          className="features-grid core-features-grid"
           ref={featuresGridRef}
           onScroll={handleFeaturesScroll}
           onTouchStart={() => { isFeatureInteracting.current = true; }}
@@ -1058,7 +1237,13 @@ export default function LandingPage({
           onMouseMove={(e) => handleMouseMove(e, featuresGridRef)}
           onMouseUp={handleMouseUpOrLeave}
         >
-          <div className={`feature-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}>
+          <div 
+            className={`feature-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}
+            onClick={() => {
+              if (hasMouseDraggedRef.current) return;
+              scrollToFeatureIndex(0);
+            }}
+          >
             <div className="feature-icon-box amber">
               <ShieldCheck size={24} />
             </div>
@@ -1066,7 +1251,13 @@ export default function LandingPage({
             <p>Bột nặn làm từ bột gạo nếp thơm dẻo, pha màu bằng rau củ quả tự nhiên, lành tính cho gia đình và trẻ nhỏ.</p>
           </div>
 
-          <div className={`feature-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}>
+          <div 
+            className={`feature-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}
+            onClick={() => {
+              if (hasMouseDraggedRef.current) return;
+              scrollToFeatureIndex(1);
+            }}
+          >
             <div className="feature-icon-box rose">
               <Users size={24} />
             </div>
@@ -1074,7 +1265,13 @@ export default function LandingPage({
             <p>Được nghệ nhân làng nghề hướng dẫn từ kỹ thuật xoay, vê, gắn kết cơ bản đến tạo hình các linh vật yêu thích.</p>
           </div>
 
-          <div className={`feature-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}>
+          <div 
+            className={`feature-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}
+            onClick={() => {
+              if (hasMouseDraggedRef.current) return;
+              scrollToFeatureIndex(2);
+            }}
+          >
             <div className="feature-icon-box emerald">
               <Coffee size={24} />
             </div>
@@ -1082,7 +1279,13 @@ export default function LandingPage({
             <p>Mỗi vé tham gia đi kèm đồ uống mát lành tự chọn trong không gian mộc mạc, thư thái ngập tràn âm nhạc.</p>
           </div>
 
-          <div className={`feature-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}>
+          <div 
+            className={`feature-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}
+            onClick={() => {
+              if (hasMouseDraggedRef.current) return;
+              scrollToFeatureIndex(3);
+            }}
+          >
             <div className="feature-icon-box indigo">
               <Sparkles size={24} />
             </div>
@@ -1091,8 +1294,20 @@ export default function LandingPage({
           </div>
         </div>
 
+        {/* Nút lướt sang phải > */}
+        <button
+          type="button"
+          className="carousel-nav-btn next"
+          onClick={handleScrollFeaturesNext}
+          disabled={!canScrollNextFeatures}
+          aria-label="Đặc điểm tiếp theo"
+          title="Xem đặc điểm tiếp theo"
+        >
+          <ChevronRight size={22} />
+        </button>
+
         {/* Mobile Swipe / Dots Indicator */}
-        <div className="mobile-features-controls">
+        <div className="mobile-features-controls" style={{ flexDirection: 'column', gap: '0.6rem', marginTop: '0.75rem' }}>
           <div className="swipe-dots">
             {[0, 1, 2, 3].map((idx) => (
               <button
@@ -1104,6 +1319,7 @@ export default function LandingPage({
               />
             ))}
           </div>
+          <span className="mobile-swipe-indicator-text">👈 Vuốt ngang để xem thêm 👉</span>
         </div>
       </div>
 
@@ -1194,22 +1410,46 @@ export default function LandingPage({
           </p>
         </div>
 
-        <div className="features-carousel-container">
+        <div className="features-carousel-container plans-carousel-container">
+          {/* Nút lướt sang trái < */}
+          <button
+            type="button"
+            className="carousel-nav-btn prev"
+            onClick={handleScrollPlansPrev}
+            disabled={!canScrollPrevPlans}
+            aria-label="Gói trước"
+            title="Xem gói trước"
+          >
+            <ChevronLeft size={22} />
+          </button>
+
           <div 
-            className="features-grid"
+            className="features-grid plans-grid"
             ref={plansGridRef}
             onScroll={handlePlansScroll}
+            onTouchStart={() => { isPlanInteracting.current = true; }}
+            onTouchEnd={() => {
+              setTimeout(() => { isPlanInteracting.current = false; }, 2500);
+            }}
+            onMouseEnter={() => { isPlanInteracting.current = true; }}
+            onMouseLeave={() => handleMouseUpOrLeave()}
             onMouseDown={(e) => handleMouseDown(e, plansGridRef)}
             onMouseMove={(e) => handleMouseMove(e, plansGridRef)}
             onMouseUp={handleMouseUpOrLeave}
-            onMouseLeave={handleMouseUpOrLeave}
           >
             {plans.map((plan, index) => {
               const isFeatured = plan.featured || index === 1;
               const isSelected = plan.id === selectedPlanId;
               const isActive = activePlanIdx === index;
               return (
-                <div key={plan.id} className={`feature-card plan-card ${isFeatured ? 'featured' : ''} ${isSelected ? 'selected' : ''} ${isActive ? 'is-active' : ''}`}>
+                <div 
+                  key={plan.id} 
+                  className={`feature-card plan-card ${isFeatured ? 'featured' : ''} ${isSelected ? 'selected' : ''} ${isActive ? 'is-active' : ''}`}
+                  onClick={() => {
+                    if (hasMouseDraggedRef.current) return;
+                    scrollToPlanIndex(index);
+                  }}
+                >
                   {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
                   <div className="feature-icon-box amber">
                     <Sparkles size={24} />
@@ -1246,7 +1486,10 @@ export default function LandingPage({
                   <button 
                     type="button"
                     className="btn-select-plan"
-                    onClick={() => handleSelectPlan(plan.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSelectPlan(plan.id);
+                    }}
                   >
                     <span>{isSelected ? 'Đang chọn gói này' : 'Chọn gói này'}</span>
                     <ArrowRight size={16} className="btn-icon-arrow" />
@@ -1255,6 +1498,18 @@ export default function LandingPage({
               );
             })}
           </div>
+
+          {/* Nút lướt sang phải > */}
+          <button
+            type="button"
+            className="carousel-nav-btn next"
+            onClick={handleScrollPlansNext}
+            disabled={!canScrollNextPlans}
+            aria-label="Gói tiếp theo"
+            title="Xem gói tiếp theo"
+          >
+            <ChevronRight size={22} />
+          </button>
 
           {/* Mobile Swipe Indicators & Hints */}
           {plans.length > 1 && (

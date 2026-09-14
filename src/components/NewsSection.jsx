@@ -171,32 +171,16 @@ export default function NewsSection({ session, onOpenLogin }) {
   // Cuộn sang trái 1 thẻ
   const handleScrollPrev = () => {
     if (newsGridRef.current) {
-      const container = newsGridRef.current;
-      if (window.innerWidth <= 768) {
-        const prevIdx = Math.max(0, activeNewsIdx - 1);
-        scrollToNewsIndex(prevIdx);
-      } else {
-        const card = container.querySelector('.news-card');
-        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
-        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
-        container.scrollBy({ left: -step, behavior: 'smooth' });
-      }
+      const prevIdx = Math.max(0, activeNewsIdx - 1);
+      scrollToNewsIndex(prevIdx);
     }
   };
 
   // Cuộn sang phải 1 thẻ
   const handleScrollNext = () => {
     if (newsGridRef.current) {
-      const container = newsGridRef.current;
-      if (window.innerWidth <= 768) {
-        const nextIdx = Math.min(filteredPosts.length - 1, activeNewsIdx + 1);
-        scrollToNewsIndex(nextIdx);
-      } else {
-        const card = container.querySelector('.news-card');
-        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
-        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
-        container.scrollBy({ left: step, behavior: 'smooth' });
-      }
+      const nextIdx = Math.min(filteredPosts.length - 1, activeNewsIdx + 1);
+      scrollToNewsIndex(nextIdx);
     }
   };
 
@@ -239,6 +223,16 @@ export default function NewsSection({ session, onOpenLogin }) {
     if (newsGridRef.current) {
       const container = newsGridRef.current;
       updateScrollButtons(container);
+
+      const { scrollLeft, scrollWidth, clientWidth } = container;
+      if (scrollLeft <= 15) {
+        setActiveNewsIdx(0);
+        return;
+      }
+      if (scrollLeft >= scrollWidth - clientWidth - 15) {
+        setActiveNewsIdx(filteredPosts.length - 1);
+        return;
+      }
 
       const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
       const children = Array.from(container.children);
