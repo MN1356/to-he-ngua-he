@@ -2661,15 +2661,22 @@ html {
 }
 
 @media (max-width: 768px) {
-  .news-cards-grid {
-    gap: 3% !important;
-    padding: 0.5rem 7% 1.25rem 7% !important;
-    scroll-padding: 0 7% !important;
+  .news-slider-container {
+    width: 100vw !important;
+    margin-left: calc(-50vw + 50%) !important;
+    margin-right: calc(-50vw + 50%) !important;
   }
+
+  .news-cards-grid {
+    gap: 1rem !important;
+    padding: 0.75rem calc(50% - (clamp(280px, 80vw, 340px) / 2)) 1.5rem !important;
+    scroll-padding: 0 calc(50% - (clamp(280px, 80vw, 340px) / 2)) !important;
+  }
+
   .news-card {
-    flex: 0 0 86% !important;
-    width: 86% !important;
-    max-width: 86% !important;
+    flex: 0 0 clamp(280px, 80vw, 340px) !important;
+    width: clamp(280px, 80vw, 340px) !important;
+    max-width: 340px !important;
     scroll-snap-align: center;
   }
 }
@@ -2704,15 +2711,6 @@ html {
 
 .news-overlay-nav-btn.next {
   right: -1rem;
-}
-
-@media (max-width: 768px) {
-  .news-overlay-nav-btn.prev {
-    left: 0.25rem;
-  }
-  .news-overlay-nav-btn.next {
-    right: 0.25rem;
-  }
 }
 
 .news-overlay-nav-btn:hover:not(:disabled) {
