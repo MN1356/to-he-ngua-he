@@ -2602,14 +2602,44 @@ html {
   box-shadow: 0 4px 14px rgba(138, 94, 13, 0.25);
 }
 
-/* News Cards Grid */
+/* News Cards Slider (Luôn hiển thị 1 dòng duy nhất) & Percentage-Based Responsive */
+.news-slider-container {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+}
+
 .news-cards-grid {
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  margin-bottom: 2.5rem;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+  overflow-x: auto !important;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  gap: 2% !important;
+  padding: 0.75rem 0.25rem 1.5rem !important;
+  width: 100% !important;
+  margin: 0 0 1rem 0 !important;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+
+.news-cards-grid::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .news-card {
-  height: 100%;
+  flex: 0 0 32% !important;
+  width: 32% !important;
+  max-width: 32% !important;
+  min-height: 440px;
+  height: auto;
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   padding: 1.25rem !important;
@@ -2619,18 +2649,122 @@ html {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 16px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  .news-card {
+    flex: 0 0 49% !important;
+    width: 49% !important;
+    max-width: 49% !important;
+  }
 }
 
 @media (max-width: 768px) {
-  .features-carousel-container .feature-card.news-card {
-    flex: 0 0 clamp(280px, 76vw, 330px);
-    width: clamp(280px, 76vw, 330px);
-    max-width: 330px;
-    height: auto !important;
-    min-height: 420px;
-    box-sizing: border-box;
+  .news-cards-grid {
+    gap: 3% !important;
+    padding: 0.5rem 7% 1.25rem 7% !important;
+    scroll-padding: 0 7% !important;
+  }
+  .news-card {
+    flex: 0 0 86% !important;
+    width: 86% !important;
+    max-width: 86% !important;
     scroll-snap-align: center;
-    scroll-snap-stop: always;
+  }
+}
+
+/* Nút điều hướng Overlay < và > */
+.news-overlay-nav-btn {
+  position: absolute;
+  top: 115px; /* Căn ngang tâm ảnh thumbnail (padding 20px + 190px/2 = 115px), hoàn toàn không đè lên chữ */
+  transform: translateY(-50%);
+  z-index: 15;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(26, 20, 17, 0.88);
+  border: 1.5px solid var(--accent-gold);
+  color: var(--accent-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+  user-select: none;
+}
+
+.news-overlay-nav-btn.prev {
+  left: -1rem;
+}
+
+.news-overlay-nav-btn.next {
+  right: -1rem;
+}
+
+@media (max-width: 768px) {
+  .news-overlay-nav-btn.prev {
+    left: 0.25rem;
+  }
+  .news-overlay-nav-btn.next {
+    right: 0.25rem;
+  }
+}
+
+.news-overlay-nav-btn:hover:not(:disabled) {
+  background: var(--accent-gold);
+  color: #1a120c;
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 8px 24px rgba(240, 203, 91, 0.55);
+}
+
+.news-overlay-nav-btn:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.95);
+}
+
+.news-overlay-nav-btn:disabled {
+  opacity: 0.22;
+  cursor: not-allowed;
+  pointer-events: none;
+  border-color: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+}
+
+[data-theme="light"] .news-overlay-nav-btn {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--accent-gold);
+  color: var(--primary);
+  box-shadow: 0 6px 20px rgba(138, 94, 13, 0.18);
+}
+
+[data-theme="light"] .news-overlay-nav-btn:hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(158, 39, 23, 0.38);
+}
+
+[data-theme="light"] .news-overlay-nav-btn:disabled {
+  border-color: rgba(0, 0, 0, 0.12);
+  color: rgba(0, 0, 0, 0.25);
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .news-overlay-nav-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .news-overlay-nav-btn.prev {
+    left: 6px;
+  }
+  .news-overlay-nav-btn.next {
+    right: 6px;
   }
 }
 

@@ -130,11 +130,75 @@ export default function NewsSection({ session, onOpenLogin }) {
   // Reader Drawer state (Active post to view in slide-out drawer)
   const [readingPost, setReadingPost] = useState(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const drawerBodyRef = useRef(null);
 
-  // Features Grid & Mobile Multitask Carousel State (chép nguyên xi từ phần 100% tự nhiên)
+  // Cuộn lên đầu trang bài viết mỗi khi mở bài mới
+  useEffect(() => {
+    if (readingPost && drawerBodyRef.current) {
+      drawerBodyRef.current.scrollTop = 0;
+    }
+  }, [readingPost]);
+
+  // Features Grid & Mobile Multitask Carousel State (1 dòng duy nhất + điều hướng overlay)
   const newsGridRef = useRef(null);
   const [activeNewsIdx, setActiveNewsIdx] = useState(0);
+  const [canScrollPrev, setCanScrollPrev] = useState(false);
+  const [canScrollNext, setCanScrollNext] = useState(true);
   const isNewsInteracting = useRef(false);
+
+  // Helper cập nhật trạng thái disabled của 2 nút overlay < và >
+  const updateScrollButtons = (container) => {
+    if (!container) return;
+    const { scrollLeft, scrollWidth, clientWidth } = container;
+    const hasOverflow = scrollWidth > clientWidth + 8;
+    setCanScrollPrev(hasOverflow && scrollLeft > 8);
+    setCanScrollNext(hasOverflow && scrollLeft < scrollWidth - clientWidth - 8);
+  };
+
+  // Cuộn chính xác tới chỉ số bài viết (căn giữa hoàn hảo)
+  const scrollToNewsIndex = (idx) => {
+    if (newsGridRef.current) {
+      const container = newsGridRef.current;
+      const child = container.children[idx];
+      if (child) {
+        const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
+        container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+      }
+      setActiveNewsIdx(idx);
+    }
+  };
+
+  // Cuộn sang trái 1 thẻ
+  const handleScrollPrev = () => {
+    if (newsGridRef.current) {
+      const container = newsGridRef.current;
+      if (window.innerWidth <= 768) {
+        const prevIdx = Math.max(0, activeNewsIdx - 1);
+        scrollToNewsIndex(prevIdx);
+      } else {
+        const card = container.querySelector('.news-card');
+        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
+        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
+        container.scrollBy({ left: -step, behavior: 'smooth' });
+      }
+    }
+  };
+
+  // Cuộn sang phải 1 thẻ
+  const handleScrollNext = () => {
+    if (newsGridRef.current) {
+      const container = newsGridRef.current;
+      if (window.innerWidth <= 768) {
+        const nextIdx = Math.min(filteredPosts.length - 1, activeNewsIdx + 1);
+        scrollToNewsIndex(nextIdx);
+      } else {
+        const card = container.querySelector('.news-card');
+        const gap = parseFloat(getComputedStyle(container).gap) || (container.clientWidth * 0.02);
+        const step = card ? card.offsetWidth + gap : container.clientWidth * 0.34;
+        container.scrollBy({ left: step, behavior: 'smooth' });
+      }
+    }
+  };
 
   // Mouse Drag-to-Scroll State & Handlers for PC Desktop
   const isMouseDownRef = useRef(false);
@@ -174,6 +238,8 @@ export default function NewsSection({ session, onOpenLogin }) {
   const handleNewsScroll = () => {
     if (newsGridRef.current) {
       const container = newsGridRef.current;
+      updateScrollButtons(container);
+
       const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
       const children = Array.from(container.children);
       let closestIdx = 0;
@@ -193,17 +259,23 @@ export default function NewsSection({ session, onOpenLogin }) {
     }
   };
 
-  const scrollToNewsIndex = (idx) => {
-    if (newsGridRef.current) {
-      const container = newsGridRef.current;
-      const child = container.children[idx];
-      if (child) {
-        const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
-        container.scrollTo({ left: targetScrollLeft, behavior: 'smooth' });
+  // Tự động kiểm tra trạng thái nút cuộn khi resize hoặc đổi category
+  useEffect(() => {
+    const checkScroll = () => {
+      if (newsGridRef.current) {
+        updateScrollButtons(newsGridRef.current);
       }
-      setActiveNewsIdx(idx);
-    }
-  };
+    };
+    checkScroll();
+    const t1 = setTimeout(checkScroll, 100);
+    const t2 = setTimeout(checkScroll, 300);
+    window.addEventListener('resize', checkScroll);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('resize', checkScroll);
+    };
+  }, [filteredPosts.length, activeCategory]);
 
   // Auto-scroll loop for news on mobile (chỉ cuộn khi <= 768px giống features)
   useEffect(() => {
@@ -317,8 +389,20 @@ export default function NewsSection({ session, onOpenLogin }) {
         </div>
       </div>
 
-      {/* News Grid & Mobile Multitask Carousel (đồng bộ cơ chế với phần 100% tự nhiên) */}
-      <div className="features-carousel-container">
+      {/* News Grid & Slider Container (1 dòng duy nhất + Nút điều hướng Overlay) */}
+      <div className="features-carousel-container news-slider-container">
+        {/* Nút lướt sang trái < */}
+        <button
+          type="button"
+          className="news-overlay-nav-btn prev"
+          onClick={handleScrollPrev}
+          disabled={!canScrollPrev}
+          aria-label="Bài viết trước"
+          title="Xem bài viết trước"
+        >
+          <ChevronLeft size={22} />
+        </button>
+
         <div
           className="features-grid news-cards-grid"
           ref={newsGridRef}
@@ -423,6 +507,18 @@ export default function NewsSection({ session, onOpenLogin }) {
             );
           })}
         </div>
+
+        {/* Nút lướt sang phải > */}
+        <button
+          type="button"
+          className="news-overlay-nav-btn next"
+          onClick={handleScrollNext}
+          disabled={!canScrollNext}
+          aria-label="Bài viết tiếp theo"
+          title="Xem bài viết tiếp theo"
+        >
+          <ChevronRight size={22} />
+        </button>
 
         {/* Mobile Swipe / Dots Indicator */}
         {filteredPosts.length > 1 && (
