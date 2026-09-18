@@ -1233,7 +1233,10 @@ export default function LandingPage({
         <nav className="mobile-drawer-links">
           <a 
             href="#about" 
-            onClick={(e) => scrollToSection(e, 'about')} 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'about');
+            }} 
             className={`mobile-drawer-link ${activeSection === 'about' ? 'active' : ''}`}
           >
             <span className="drawer-link-title">Giới thiệu</span>
@@ -1241,7 +1244,10 @@ export default function LandingPage({
           </a>
           <a 
             href="#plans" 
-            onClick={(e) => scrollToSection(e, 'plans')} 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'plans');
+            }} 
             className={`mobile-drawer-link ${activeSection === 'plans' ? 'active' : ''}`}
           >
             <span className="drawer-link-title">Gói trải nghiệm</span>
@@ -1249,7 +1255,10 @@ export default function LandingPage({
           </a>
           <a 
             href="#news" 
-            onClick={(e) => scrollToSection(e, 'news')} 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'news');
+            }} 
             className={`mobile-drawer-link ${activeSection === 'news' ? 'active' : ''}`}
           >
             <span className="drawer-link-title">Truyền thông & Báo chí</span>
@@ -1257,7 +1266,10 @@ export default function LandingPage({
           </a>
           <a 
             href="#register" 
-            onClick={(e) => scrollToSection(e, 'register')} 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'register');
+            }} 
             className={`mobile-drawer-link highlight ${activeSection === 'register' ? 'active' : ''}`}
           >
             <span className="drawer-link-title">Đăng ký trải nghiệm</span>
@@ -1265,7 +1277,10 @@ export default function LandingPage({
           </a>
           <a 
             href="#contact" 
-            onClick={(e) => scrollToSection(e, 'contact')} 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'contact');
+            }} 
             className={`mobile-drawer-link ${activeSection === 'contact' ? 'active' : ''}`}
           >
             <span className="drawer-link-title">Liên hệ</span>
@@ -1274,16 +1289,37 @@ export default function LandingPage({
         </nav>
 
         <div className="mobile-drawer-footer">
+          {onToggleTheme && (
+            <button
+              type="button"
+              className="mobile-drawer-action-btn mobile-theme-btn"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun size={17} className="theme-toggle-icon sun" />
+                  <span>Giao diện: Sáng</span>
+                </>
+              ) : (
+                <>
+                  <Moon size={17} className="theme-toggle-icon moon" />
+                  <span>Giao diện: Tối</span>
+                </>
+              )}
+            </button>
+          )}
+
           <button 
             type="button"
-            className="mobile-drawer-admin-btn"
+            className="mobile-drawer-action-btn mobile-admin-btn"
             onClick={() => {
               setMobileMenuOpen(false);
               onGoAdmin();
             }}
           >
             <Lock size={16} />
-            <span>Trang Quản Trị (Admin)</span>
+            <span>Đăng nhập Quản trị</span>
           </button>
         </div>
       </aside>
@@ -1619,7 +1655,7 @@ export default function LandingPage({
                       handleSelectPlan(plan.id);
                     }}
                   >
-                    <span>{isSelected ? 'Đang chọn gói này' : 'Chọn gói này'}</span>
+                    <span>{isSelected ? 'Đã chọn' : 'Chọn gói'}</span>
                     <ArrowRight size={16} className="btn-icon-arrow" />
                   </button>
                 </div>
@@ -1939,7 +1975,7 @@ export default function LandingPage({
                   type="submit"
                   className="btn-submit-reg"
                 >
-                  <span>Tiếp tục: Xác nhận thông tin</span>
+                  <span>Tiếp tục</span>
                   <ArrowRight size={18} className="btn-icon-arrow" />
                 </button>
               </div>
@@ -2040,7 +2076,7 @@ export default function LandingPage({
                   disabled={submitting}
                 >
                   <ArrowLeft size={16} />
-                  <span>Quay lại chỉnh sửa</span>
+                  <span>Quay lại</span>
                 </button>
 
                 <button
@@ -2051,7 +2087,7 @@ export default function LandingPage({
                   disabled={submitting}
                 >
                   <CreditCard size={18} />
-                  <span>{submitting ? 'Đang tạo đơn...' : 'Xác Nhận & Sang Thanh Toán SePay'}</span>
+                  <span>{submitting ? 'Đang xử lý...' : 'Thanh toán'}</span>
                   <ArrowRight size={18} className="btn-icon-arrow" />
                 </button>
               </div>
@@ -2175,7 +2211,7 @@ export default function LandingPage({
                           disabled={confirmingPayment}
                         >
                           <CheckCircle2 size={19} />
-                          <span>{confirmingPayment ? 'Đang lưu vào hệ thống...' : '✓ SePay đã nhận tiền — Bấm hoàn thành'}</span>
+                          <span>{confirmingPayment ? 'Đang lưu...' : 'Hoàn tất'}</span>
                           <ArrowRight size={18} />
                         </button>
                       ) : (
@@ -2186,7 +2222,7 @@ export default function LandingPage({
                           title="Nút sẽ tự động sáng lên khi hệ thống SePay nhận được tiền chuyển khoản"
                         >
                           <Clock size={18} className="spin-icon" style={{ animationDuration: '3.5s' }} />
-                          <span>Đang chờ SePay tự động xác thực tiền về...</span>
+                          <span>Chờ xác nhận tiền về...</span>
                         </button>
                       )}
 
@@ -2194,14 +2230,14 @@ export default function LandingPage({
                       <div className="sepay-dev-box">
                         <span className="sepay-dev-text">
                           <Zap size={14} />
-                          <span>Thử nghiệm (khi chưa nối Webhook SePay):</span>
+                          <span>Thử nghiệm:</span>
                         </span>
                         <button
                           type="button"
                           className="btn-sepay-simulate"
                           onClick={() => setSepayReceived((prev) => !prev)}
                         >
-                          {sepayReceived ? '🔄 Tắt sáng (Về trạng thái chờ)' : '⚡ Bật sáng nút (Giả lập SePay)'}
+                          {sepayReceived ? '🔄 Chờ chuyển tiền' : '⚡ Giả lập thanh toán'}
                         </button>
                       </div>
                     </div>
@@ -2215,7 +2251,7 @@ export default function LandingPage({
                       onClick={() => setCurrentTab(2)}
                     >
                       <ArrowLeft size={15} />
-                      <span>Xem lại thông tin đơn</span>
+                      <span>Quay lại</span>
                     </button>
                   </div>
                 </div>
@@ -2273,7 +2309,7 @@ export default function LandingPage({
                       onClick={handleResetForm}
                     >
                       <RefreshCw size={16} />
-                      <span>Đăng ký thêm vé mới</span>
+                      <span>Đặt vé mới</span>
                     </button>
                   </div>
                 </div>
