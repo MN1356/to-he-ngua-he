@@ -32,7 +32,9 @@ import {
   Moon,
   Zap,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Menu,
+  X
 } from 'lucide-react';
 
 const DEFAULT_PLANS = [
@@ -99,6 +101,30 @@ export default function LandingPage({
 
   // Header Navigation Scrollspy Active Section State (chỉ kích hoạt khi lăn trang)
   const [activeSection, setActiveSection] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Khóa cuộn trang khi menu mobile mở
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileMenuOpen]);
+
+  // Tự động đóng menu mobile khi resize lên màn hình desktop (> 768px)
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth > 768) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -670,6 +696,7 @@ export default function LandingPage({
     if (e && e.preventDefault) {
       e.preventDefault();
     }
+    setMobileMenuOpen(false);
     if (e && e.currentTarget && typeof e.currentTarget.blur === 'function') {
       e.currentTarget.blur();
     }
@@ -678,7 +705,7 @@ export default function LandingPage({
     }
     const element = document.getElementById(sectionId);
     if (element) {
-      const navOffset = 75;
+      const navOffset = window.innerWidth <= 768 ? 58 : 75;
       const elementPosition = element.getBoundingClientRect().top;
       const offsetPosition = elementPosition + window.pageYOffset - navOffset;
 
@@ -1129,36 +1156,137 @@ export default function LandingPage({
           {onToggleTheme && (
             <button
               type="button"
-              className="theme-toggle-btn"
+              className="btn-admin-icon theme-toggle-btn"
               onClick={onToggleTheme}
               title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
               aria-label="Chuyển đổi chế độ sáng tối"
             >
               {theme === 'dark' ? (
-                <>
-                  <Sun size={16} className="theme-toggle-icon sun" />
-                  <span className="theme-toggle-label">Sáng</span>
-                </>
+                <Sun size={17} className="theme-toggle-icon sun" />
               ) : (
-                <>
-                  <Moon size={16} className="theme-toggle-icon moon" />
-                  <span className="theme-toggle-label">Tối</span>
-                </>
+                <Moon size={17} className="theme-toggle-icon moon" />
               )}
             </button>
           )}
 
           <button 
             type="button"
-            className="btn-admin-icon"
+            className="btn-admin-icon btn-admin-desktop"
             onClick={onGoAdmin}
             title="Trang Quản Trị (Admin)"
             aria-label="Trang Quản Trị"
           >
             <Lock size={17} />
           </button>
+
+          {/* Nút Menu Hamburger cho Mobile */}
+          <button
+            type="button"
+            className={`btn-admin-icon btn-mobile-menu ${mobileMenuOpen ? 'active' : ''}`}
+            onClick={() => setMobileMenuOpen(prev => !prev)}
+            title={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
+            aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </nav>
+
+      {/* Mobile Navigation Drawer & Backdrop */}
+      <div 
+        className={`mobile-drawer-backdrop ${mobileMenuOpen ? 'open' : ''}`}
+        onClick={() => setMobileMenuOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside 
+        className={`mobile-nav-drawer ${mobileMenuOpen ? 'open' : ''}`}
+        aria-label="Menu điều hướng di động"
+      >
+        <div className="mobile-drawer-header">
+          <div 
+            className="landing-brand" 
+            onClick={() => { 
+              setMobileMenuOpen(false); 
+              window.scrollTo({ top: 0, behavior: 'smooth' }); 
+            }}
+          >
+            <div className="landing-logo-icon">
+              <Sparkles size={20} />
+            </div>
+            <div>
+              <div className="landing-brand-title">Tò He Ngựa Hé</div>
+              <div className="landing-brand-tagline">Nghệ thuật Dân Gian</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-admin-icon btn-drawer-close"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Đóng menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <nav className="mobile-drawer-links">
+          <a 
+            href="#about" 
+            onClick={(e) => scrollToSection(e, 'about')} 
+            className={`mobile-drawer-link ${activeSection === 'about' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Giới thiệu</span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+          <a 
+            href="#plans" 
+            onClick={(e) => scrollToSection(e, 'plans')} 
+            className={`mobile-drawer-link ${activeSection === 'plans' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Gói trải nghiệm</span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+          <a 
+            href="#news" 
+            onClick={(e) => scrollToSection(e, 'news')} 
+            className={`mobile-drawer-link ${activeSection === 'news' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Truyền thông & Báo chí</span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+          <a 
+            href="#register" 
+            onClick={(e) => scrollToSection(e, 'register')} 
+            className={`mobile-drawer-link highlight ${activeSection === 'register' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Đăng ký trải nghiệm</span>
+            <Sparkles size={16} className="drawer-arrow highlight-icon" />
+          </a>
+          <a 
+            href="#contact" 
+            onClick={(e) => scrollToSection(e, 'contact')} 
+            className={`mobile-drawer-link ${activeSection === 'contact' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Liên hệ</span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+        </nav>
+
+        <div className="mobile-drawer-footer">
+          <button 
+            type="button"
+            className="mobile-drawer-admin-btn"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onGoAdmin();
+            }}
+          >
+            <Lock size={16} />
+            <span>Trang Quản Trị (Admin)</span>
+          </button>
+        </div>
+      </aside>
 
       {/* Hero Section */}
       <section className="hero-section">
