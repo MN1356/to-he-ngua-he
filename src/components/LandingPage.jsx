@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
-import NewsSection from './NewsSection';
 import '../landing.css';
+
+const NewsSection = lazy(() => import('./NewsSection'));
 import {
   Palette,
   Sparkles,
@@ -127,30 +128,38 @@ export default function LandingPage({
   }, []);
 
   useEffect(() => {
+    let ticking = false;
     const handleScroll = () => {
-      // Kích hoạt sớm hơn khi tiêu đề phân mục tiếp theo tiến vào tầm nhìn (khoảng 45% chiều cao màn hình thay vì đợi chạm sát mép trên 120px)
-      const navOffset = Math.round(window.innerHeight * 0.45);
-      const sections = ['about', 'plans', 'news', 'register', 'contact'];
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          // Kích hoạt sớm hơn khi tiêu đề phân mục tiếp theo tiến vào tầm nhìn (khoảng 45% chiều cao màn hình)
+          const navOffset = Math.round(window.innerHeight * 0.45);
+          const sections = ['about', 'plans', 'news', 'register', 'contact'];
 
-      const scrollHeight = document.documentElement.scrollHeight;
-      const scrollPosition = window.innerHeight + window.scrollY;
-      if (scrollHeight - scrollPosition <= 80) {
-        setActiveSection('contact');
-        return;
-      }
-      
-      let current = '';
-      for (const sectionId of sections) {
-        const el = document.getElementById(sectionId);
-        if (el) {
-          const rect = el.getBoundingClientRect();
-          if (rect.top <= navOffset && rect.bottom > navOffset) {
-            current = sectionId;
-            break;
+          const scrollHeight = document.documentElement.scrollHeight;
+          const scrollPosition = window.innerHeight + window.scrollY;
+          if (scrollHeight - scrollPosition <= 80) {
+            setActiveSection('contact');
+            ticking = false;
+            return;
           }
-        }
+          
+          let current = '';
+          for (const sectionId of sections) {
+            const el = document.getElementById(sectionId);
+            if (el) {
+              const rect = el.getBoundingClientRect();
+              if (rect.top <= navOffset && rect.bottom > navOffset) {
+                current = sectionId;
+                break;
+              }
+            }
+          }
+          setActiveSection(current);
+          ticking = false;
+        });
+        ticking = true;
       }
-      setActiveSection(current);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -278,37 +287,41 @@ export default function LandingPage({
     }, 2000);
   };
 
+  const featuresScrollTicking = useRef(false);
   const handleFeaturesScroll = () => {
-    if (featuresGridRef.current) {
-      const container = featuresGridRef.current;
-      updateScrollButtons(container, setCanScrollPrevFeatures, setCanScrollNextFeatures);
+    if (!featuresScrollTicking.current) {
+      window.requestAnimationFrame(() => {
+        if (featuresGridRef.current) {
+          const container = featuresGridRef.current;
+          updateScrollButtons(container, setCanScrollPrevFeatures, setCanScrollNextFeatures);
 
-      const { scrollLeft, scrollWidth, clientWidth } = container;
-      if (scrollLeft <= 15) {
-        setActiveFeatureIdx(0);
-        return;
-      }
-      if (scrollLeft >= scrollWidth - clientWidth - 15) {
-        setActiveFeatureIdx(3);
-        return;
-      }
+          const { scrollLeft, scrollWidth, clientWidth } = container;
+          if (scrollLeft <= 15) {
+            setActiveFeatureIdx(0);
+          } else if (scrollLeft >= scrollWidth - clientWidth - 15) {
+            setActiveFeatureIdx(3);
+          } else {
+            const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
+            const children = Array.from(container.children);
+            let closestIdx = 0;
+            let minDistance = Infinity;
 
-      const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
-      const children = Array.from(container.children);
-      let closestIdx = 0;
-      let minDistance = Infinity;
+            children.forEach((child, idx) => {
+              const childRect = child.getBoundingClientRect();
+              const childCenter = childRect.left + childRect.width / 2;
+              const dist = Math.abs(containerCenter - childCenter);
+              if (dist < minDistance) {
+                minDistance = dist;
+                closestIdx = idx;
+              }
+            });
 
-      children.forEach((child, idx) => {
-        const childRect = child.getBoundingClientRect();
-        const childCenter = childRect.left + childRect.width / 2;
-        const dist = Math.abs(containerCenter - childCenter);
-        if (dist < minDistance) {
-          minDistance = dist;
-          closestIdx = idx;
+            setActiveFeatureIdx(closestIdx);
+          }
         }
+        featuresScrollTicking.current = false;
       });
-
-      setActiveFeatureIdx(closestIdx);
+      featuresScrollTicking.current = true;
     }
   };
 
@@ -376,6 +389,7 @@ export default function LandingPage({
   // Auto-scroll loop for features on mobile
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       const container = featuresGridRef.current;
       if (window.innerWidth <= 768 && !isFeatureInteracting.current && container) {
         // Chỉ tự động cuộn nếu phần thẻ đang thực sự nằm trong màn hình người dùng
@@ -398,37 +412,41 @@ export default function LandingPage({
     return () => clearInterval(timer);
   }, []);
 
+  const plansScrollTicking = useRef(false);
   const handlePlansScroll = () => {
-    if (plansGridRef.current) {
-      const container = plansGridRef.current;
-      updateScrollButtons(container, setCanScrollPrevPlans, setCanScrollNextPlans);
+    if (!plansScrollTicking.current) {
+      window.requestAnimationFrame(() => {
+        if (plansGridRef.current) {
+          const container = plansGridRef.current;
+          updateScrollButtons(container, setCanScrollPrevPlans, setCanScrollNextPlans);
 
-      const { scrollLeft, scrollWidth, clientWidth } = container;
-      if (scrollLeft <= 15) {
-        setActivePlanIdx(0);
-        return;
-      }
-      if (scrollLeft >= scrollWidth - clientWidth - 15) {
-        setActivePlanIdx(plans.length - 1);
-        return;
-      }
+          const { scrollLeft, scrollWidth, clientWidth } = container;
+          if (scrollLeft <= 15) {
+            setActivePlanIdx(0);
+          } else if (scrollLeft >= scrollWidth - clientWidth - 15) {
+            setActivePlanIdx(plans.length - 1);
+          } else {
+            const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
+            const children = Array.from(container.children);
+            let closestIdx = 0;
+            let minDistance = Infinity;
 
-      const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
-      const children = Array.from(container.children);
-      let closestIdx = 0;
-      let minDistance = Infinity;
+            children.forEach((child, idx) => {
+              const childRect = child.getBoundingClientRect();
+              const childCenter = childRect.left + childRect.width / 2;
+              const dist = Math.abs(containerCenter - childCenter);
+              if (dist < minDistance) {
+                minDistance = dist;
+                closestIdx = idx;
+              }
+            });
 
-      children.forEach((child, idx) => {
-        const childRect = child.getBoundingClientRect();
-        const childCenter = childRect.left + childRect.width / 2;
-        const dist = Math.abs(containerCenter - childCenter);
-        if (dist < minDistance) {
-          minDistance = dist;
-          closestIdx = idx;
+            setActivePlanIdx(closestIdx);
+          }
         }
+        plansScrollTicking.current = false;
       });
-
-      setActivePlanIdx(closestIdx);
+      plansScrollTicking.current = true;
     }
   };
 
@@ -496,6 +514,7 @@ export default function LandingPage({
   // Auto-scroll loop for plans on mobile
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       const container = plansGridRef.current;
       if (window.innerWidth <= 768 && !isPlanInteracting.current && container && plans.length > 1) {
         const rect = container.getBoundingClientRect();
@@ -521,27 +540,8 @@ export default function LandingPage({
   const fetchPlans = async () => {
     let loadedPlans = null;
 
-    // 1. Gọi qua Vite Backend Proxy (tự động đính kèm Secret Key và Server User-Agent, không bị 401 chặn)
-    try {
-      const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
-        headers: {
-          'ngrok-skip-browser-warning': 'true',
-          'Cache-Control': 'no-cache, no-store'
-        },
-        cache: 'no-store'
-      });
-      if (res.ok) {
-        const proxyData = await res.json();
-        if (Array.isArray(proxyData) && proxyData.length > 0) {
-          loadedPlans = proxyData;
-        }
-      }
-    } catch (e) {
-      console.warn('Proxy fetch plans note:', e);
-    }
-
-    // 2. Dự phòng: Thử qua Supabase Client
-    if (!loadedPlans && isSupabaseConfigured) {
+    // 1. Ưu tiên gọi trực tiếp qua Supabase Client (nhanh nhất, có CDN, không qua trung gian)
+    if (isSupabaseConfigured) {
       try {
         const { data, error } = await supabase
           .from('plan')
@@ -554,6 +554,25 @@ export default function LandingPage({
       } catch (err) {
         console.warn('Supabase client fetch note:', err);
       }
+    }
+
+    // 2. Dự phòng: Thử qua Vite Backend Proxy nếu kết nối client gặp trục trặc
+    if (!loadedPlans) {
+      try {
+        const res = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
+          headers: {
+            'ngrok-skip-browser-warning': 'true',
+            'Cache-Control': 'no-cache, no-store'
+          },
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const proxyData = await res.json();
+          if (Array.isArray(proxyData) && proxyData.length > 0) {
+            loadedPlans = proxyData;
+          }
+        }
+      } catch (e) {}
     }
 
     if (loadedPlans && loadedPlans.length > 0) {
@@ -598,10 +617,12 @@ export default function LandingPage({
       } catch (e) {}
     }
 
-    // 2. Định kỳ polling mỗi 4 giây để đồng bộ tức thì trên thiết bị khác và ngrok
+    // 2. Định kỳ dự phòng nhẹ nhàng mỗi 60 giây (chỉ khi tab đang active, không spam mạng)
     const pollInterval = setInterval(() => {
-      fetchPlans();
-    }, 4000);
+      if (!document.hidden) {
+        fetchPlans();
+      }
+    }, 60000);
 
     // 3. Lắng nghe BroadcastChannel đa tab
     let bc = null;
@@ -1697,7 +1718,15 @@ export default function LandingPage({
       </section>
 
       {/* News & Media Section - Phân mục Truyền thông & Tin tức dạng Ngăn kéo/Carousel */}
-      <NewsSection />
+      <Suspense
+        fallback={
+          <div style={{ minHeight: '350px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+            <div className="status-dot" style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} />
+          </div>
+        }
+      >
+        <NewsSection />
+      </Suspense>
 
       {/* Registration Section - 3 Tabs Flow */}
       <section id="register" className="landing-section" style={{ borderTop: '1px solid var(--card-border)' }}>
@@ -1731,8 +1760,8 @@ export default function LandingPage({
                 {currentTab > 1 ? <Check size={18} /> : 1}
               </div>
               <span className="step-title">
-                <span className="step-title-full">1. Thông tin & Gói</span>
-                <span className="step-title-short">1. Chọn gói</span>
+                <span className="step-title-full">1. Thông tin</span>
+                <span className="step-title-short">1. Thông tin</span>
               </span>
             </button>
 
@@ -1749,7 +1778,7 @@ export default function LandingPage({
                 {currentTab > 2 ? <Check size={18} /> : 2}
               </div>
               <span className="step-title">
-                <span className="step-title-full">2. Xác nhận đơn</span>
+                <span className="step-title-full">2. Xác nhận</span>
                 <span className="step-title-short">2. Xác nhận</span>
               </span>
             </button>
@@ -1764,7 +1793,7 @@ export default function LandingPage({
                 {paymentConfirmed ? <Check size={18} /> : 3}
               </div>
               <span className="step-title">
-                <span className="step-title-full">3. Thanh toán SePay</span>
+                <span className="step-title-full">3. Thanh toán</span>
                 <span className="step-title-short">3. Thanh toán</span>
               </span>
             </button>
@@ -2338,7 +2367,7 @@ export default function LandingPage({
             {/* Social Media Buttons Strip */}
             <div className="social-buttons-grid">
               <a 
-                href="https://facebook.com" 
+                href="https://facebook.com/tohenguahe" 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="social-btn facebook"
@@ -2350,7 +2379,7 @@ export default function LandingPage({
               </a>
 
               <a 
-                href="https://tiktok.com" 
+                href="https://www.tiktok.com/@t.he.nga.h" 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="social-btn tiktok"
@@ -2439,13 +2468,13 @@ export default function LandingPage({
           <div className="footer-col">
             <h4>Kênh Truyền Thông</h4>
             <div className="footer-social-section">
-              <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="social-pill-link">
+              <a href="https://facebook.com/tohenguahe" target="_blank" rel="noopener noreferrer" className="social-pill-link">
                 <span style={{ color: '#1877f2', fontWeight: 'bold' }}>f</span>
                 <span>Facebook Fanpage</span>
               </a>
-              <a href="https://tiktok.com" target="_blank" rel="noopener noreferrer" className="social-pill-link">
+              <a href="https://www.tiktok.com/@t.he.nga.h" target="_blank" rel="noopener noreferrer" className="social-pill-link">
                 <span style={{ color: '#fe2c55', fontWeight: 'bold' }}>♫</span>
-                <span>TikTok @tohenguahe</span>
+                <span>TikTok @t.he.nga.h</span>
               </a>
               <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="social-pill-link">
                 <span style={{ color: '#e1306c', fontWeight: 'bold' }}>📷</span>

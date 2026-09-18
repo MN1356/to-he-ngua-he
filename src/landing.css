@@ -44,6 +44,21 @@ html {
   background-attachment: fixed;
 }
 
+@media (max-width: 768px) {
+  .landing-wrapper,
+  [data-theme="light"] .landing-wrapper {
+    background-attachment: scroll;
+  }
+}
+
+/* Defer layout and rendering for heavy below-the-fold sections */
+.news-section-container,
+.landing-footer {
+  content-visibility: auto;
+  contain-intrinsic-size: 800px;
+}
+
+
 /* ================= Navbar ================= */
 /* ================= Navbar ================= */
 .landing-navbar {

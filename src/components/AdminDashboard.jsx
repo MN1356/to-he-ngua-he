@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, memo } from 'react';
 import { supabase } from '../supabaseClient';
 import {
   Tag,
@@ -18,7 +18,7 @@ import {
   Calendar
 } from 'lucide-react';
 
-export default function AdminDashboard({ onNavigateToSection }) {
+function AdminDashboard({ onNavigateToSection }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -48,56 +48,41 @@ export default function AdminDashboard({ onNavigateToSection }) {
         postRes,
         checkinRes
       ] = await Promise.allSettled([
-        supabase.from('coupon').select('*'),
-        supabase.from('plan').select('*'),
-        supabase.from('registration').select('*'),
-        supabase.from('payment').select('*'),
-        supabase.from('post').select('*'),
-        supabase.from('checkin').select('*')
+        supabase.from('coupon').select('id, active, expiry_date, remaining'),
+        supabase.from('plan').select('id, price'),
+        supabase.from('registration').select('id, created_at'),
+        supabase.from('payment').select('id, amount, coupon_id'),
+        supabase.from('post').select('id, featured'),
+        supabase.from('checkin').select('id')
       ]);
 
-      // Coupons
-      let cData = couponRes.status === 'fulfilled' ? couponRes.value.data || [] : [];
-      if (cData.length === 0) {
+      // Helper an toàn lấy dữ liệu hoặc fallback khi có lỗi kết nối Supabase
+      const parseResult = async (res, endpoint) => {
+        if (res.status === 'fulfilled' && !res.value?.error && Array.isArray(res.value?.data)) {
+          return res.value.data;
+        }
+        // Chỉ khi Supabase báo lỗi mới thử qua proxy nội bộ
         try {
-          const res = await fetch('/api/supabase/rest/v1/coupon?select=*');
-          if (res.ok) cData = await res.json();
+          const proxy = await fetch(`/api/supabase/rest/v1/${endpoint}`);
+          if (proxy.ok) {
+            const json = await proxy.json();
+            if (Array.isArray(json)) return json;
+          }
         } catch (e) {}
-      }
-      setCoupons(cData);
+        return [];
+      };
 
-      // Plans
-      let pData = planRes.status === 'fulfilled' ? planRes.value.data || [] : [];
-      if (pData.length === 0) {
-        try {
-          const res = await fetch('/api/supabase/rest/v1/plan?select=*');
-          if (res.ok) pData = await res.json();
-        } catch (e) {}
-      }
-      setPlans(pData);
+      const [cData, pData, rData, pyData, rawPostData, ckData] = await Promise.all([
+        parseResult(couponRes, 'coupon?select=id,active,expiry_date,remaining'),
+        parseResult(planRes, 'plan?select=id,price'),
+        parseResult(regRes, 'registration?select=id,created_at'),
+        parseResult(payRes, 'payment?select=id,amount,coupon_id'),
+        parseResult(postRes, 'post?select=id,featured'),
+        parseResult(checkinRes, 'checkin?select=id')
+      ]);
 
-      // Registrations
-      let rData = regRes.status === 'fulfilled' ? regRes.value.data || [] : [];
-      if (rData.length === 0) {
-        try {
-          const res = await fetch('/api/supabase/rest/v1/registration?select=*');
-          if (res.ok) rData = await res.json();
-        } catch (e) {}
-      }
-      setRegistrations(rData);
-
-      // Payments
-      let pyData = payRes.status === 'fulfilled' ? payRes.value.data || [] : [];
-      if (pyData.length === 0) {
-        try {
-          const res = await fetch('/api/supabase/rest/v1/payment?select=*');
-          if (res.ok) pyData = await res.json();
-        } catch (e) {}
-      }
-      setPayments(pyData);
-
-      // Posts (with localStorage fallback)
-      let poData = postRes.status === 'fulfilled' ? postRes.value.data || [] : [];
+      // Posts: hỗ trợ fallback localStorage
+      let poData = rawPostData;
       if (poData.length === 0) {
         const local = localStorage.getItem('tohe_media_posts');
         if (local) {
@@ -106,18 +91,13 @@ export default function AdminDashboard({ onNavigateToSection }) {
           } catch (e) {}
         }
       }
+
+      setCoupons(cData);
+      setPlans(pData);
+      setRegistrations(rData);
+      setPayments(pyData);
       setPosts(poData);
-
-      // Checkins
-      let ckData = checkinRes.status === 'fulfilled' ? checkinRes.value.data || [] : [];
-      if (ckData.length === 0) {
-        try {
-          const res = await fetch('/api/supabase/rest/v1/checkin?select=*');
-          if (res.ok) ckData = await res.json();
-        } catch (e) {}
-      }
       setCheckins(ckData);
-
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Lỗi khi tải thống kê Dashboard:', err);
@@ -507,16 +487,6 @@ export default function AdminDashboard({ onNavigateToSection }) {
               className="growth-svg"
             >
               <defs>
-                <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3ba3b8" stopOpacity="0.45" />
-                  <stop offset="60%" stopColor="#f0cb5b" stopOpacity="0.15" />
-                  <stop offset="100%" stopColor="#f0cb5b" stopOpacity="0.0" />
-                </linearGradient>
-                <linearGradient id="lineGradient" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#3ba3b8" />
-                  <stop offset="50%" stopColor="#5bc6db" />
-                  <stop offset="100%" stopColor="#f0cb5b" />
-                </linearGradient>
                 <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
                   <feGaussianBlur stdDeviation="3" result="blur" />
                   <feComposite in="SourceGraphic" in2="blur" operator="over" />
@@ -553,7 +523,7 @@ export default function AdminDashboard({ onNavigateToSection }) {
 
               {/* Filled Area under curve */}
               {svgCoords.areaD && (
-                <path d={svgCoords.areaD} fill="url(#areaGradient)" />
+                <path d={svgCoords.areaD} fill="rgba(59, 163, 184, 0.16)" />
               )}
 
               {/* Curve Line */}
@@ -561,7 +531,7 @@ export default function AdminDashboard({ onNavigateToSection }) {
                 <path
                   d={svgCoords.pathD}
                   fill="none"
-                  stroke="url(#lineGradient)"
+                  stroke="#3ba3b8"
                   strokeWidth="3.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -685,3 +655,5 @@ export default function AdminDashboard({ onNavigateToSection }) {
     </div>
   );
 }
+
+export default memo(AdminDashboard);

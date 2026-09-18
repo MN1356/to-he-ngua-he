@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import {
   LayoutDashboard,
   UserCheck,
@@ -8,7 +8,25 @@ import {
   ChevronRight
 } from 'lucide-react';
 
-export default function AdminSidebar({
+const NAV_ITEMS = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    icon: LayoutDashboard
+  },
+  {
+    id: 'checkin',
+    label: 'Check-in',
+    icon: UserCheck
+  },
+  {
+    id: 'edit',
+    label: 'Chỉnh sửa',
+    icon: Sliders
+  }
+];
+
+function AdminSidebar({
   activeSection,
   onSelectSection,
   isCollapsed,
@@ -16,23 +34,6 @@ export default function AdminSidebar({
   mobileOpen,
   onCloseMobile
 }) {
-  const navItems = [
-    {
-      id: 'dashboard',
-      label: 'Dashboard',
-      icon: LayoutDashboard
-    },
-    {
-      id: 'checkin',
-      label: 'Check-in',
-      icon: UserCheck
-    },
-    {
-      id: 'edit',
-      label: 'Chỉnh sửa',
-      icon: Sliders
-    }
-  ];
 
   return (
     <>
@@ -61,7 +62,7 @@ export default function AdminSidebar({
         <div className="admin-sidebar-nav-section">
           <nav className="admin-sidebar-menu">
             {/* 3 mục chính */}
-            {navItems.map((item) => {
+            {NAV_ITEMS.map((item) => {
               const IconComp = item.icon;
               const isActive = activeSection === item.id;
               return (
@@ -110,3 +111,5 @@ export default function AdminSidebar({
     </>
   );
 }
+
+export default memo(AdminSidebar);

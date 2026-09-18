@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, memo } from 'react';
 import { supabase } from '../supabaseClient';
 import {
   UserCheck,
@@ -13,68 +13,59 @@ import {
   Clock,
   Shield,
   CheckCircle2,
-  Users
+  Users,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
-export default function AdminCheckin() {
+function AdminCheckin() {
   const [checkinList, setCheckinList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [lastSync, setLastSync] = useState(new Date());
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 15;
 
   // Fetch checkin records and join with registration & plan
   const fetchCheckinData = async () => {
     try {
       setErrorMsg('');
 
-      // 1. Lấy dữ liệu checkin
-      let checkins = [];
-      const { data: cData, error: cErr } = await supabase
-        .from('checkin')
-        .select('*')
-        .order('checkin_time', { ascending: false });
+      // Lấy song song (parallel) cả 3 bảng với các cột cần thiết
+      const [cRes, rRes, pRes] = await Promise.allSettled([
+        supabase
+          .from('checkin')
+          .select('id, user_id, checkin_time, created_at')
+          .order('checkin_time', { ascending: false }),
+        supabase
+          .from('registration')
+          .select('id, name, phone, email, plan_id'),
+        supabase
+          .from('plan')
+          .select('id, name, price')
+      ]);
 
-      if (!cErr && cData) {
-        checkins = cData;
-      } else {
-        // Proxy fallback
+      const parseOrFallback = async (res, endpoint) => {
+        if (res.status === 'fulfilled' && !res.value?.error && Array.isArray(res.value?.data)) {
+          return res.value.data;
+        }
         try {
-          const res = await fetch('/api/supabase/rest/v1/checkin?select=*&order=checkin_time.desc');
-          if (res.ok) checkins = await res.json();
+          const proxy = await fetch(`/api/supabase/rest/v1/${endpoint}`);
+          if (proxy.ok) {
+            const data = await proxy.json();
+            if (Array.isArray(data)) return data;
+          }
         } catch (e) {}
-      }
+        return [];
+      };
 
-      // 2. Lấy dữ liệu registration
-      let registrations = [];
-      const { data: rData, error: rErr } = await supabase
-        .from('registration')
-        .select('*');
-
-      if (!rErr && rData) {
-        registrations = rData;
-      } else {
-        try {
-          const res = await fetch('/api/supabase/rest/v1/registration?select=*');
-          if (res.ok) registrations = await res.json();
-        } catch (e) {}
-      }
-
-      // 3. Lấy dữ liệu plan
-      let plans = [];
-      const { data: pData, error: pErr } = await supabase
-        .from('plan')
-        .select('*');
-
-      if (!pErr && pData) {
-        plans = pData;
-      } else {
-        try {
-          const res = await fetch('/api/supabase/rest/v1/plan?select=*');
-          if (res.ok) plans = await res.json();
-        } catch (e) {}
-      }
+      const [checkins, registrations, plans] = await Promise.all([
+        parseOrFallback(cRes, 'checkin?select=id,user_id,checkin_time,created_at&order=checkin_time.desc'),
+        parseOrFallback(rRes, 'registration?select=id,name,phone,email,plan_id'),
+        parseOrFallback(pRes, 'plan?select=id,name,price')
+      ]);
 
       const planMap = new Map();
       plans.forEach((p) => planMap.set(p.id, p));
@@ -153,6 +144,18 @@ export default function AdminCheckin() {
     });
   }, [checkinList, searchTerm]);
 
+  // Phân trang
+  const totalPages = Math.max(1, Math.ceil(filteredCheckins.length / pageSize));
+  const paginatedCheckins = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredCheckins.slice(start, start + pageSize);
+  }, [filteredCheckins, currentPage, pageSize]);
+
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+    setCurrentPage(1);
+  };
+
   // Export CSV function (read-only utility)
   const handleExportCSV = () => {
     if (filteredCheckins.length === 0) return;
@@ -219,24 +222,35 @@ export default function AdminCheckin() {
         </div>
 
         <div className="checkin-stat-box">
-          <div className="checkin-stat-icon" style={{ background: 'rgba(59, 163, 184, 0.15)', color: '#3ba3b8' }}>
-            <Users size={26} />
+          <div className="checkin-stat-icon">
+            <Clock size={26} color="#f0cb5b" />
           </div>
           <div>
-            <div className="checkin-stat-num">{filteredCheckins.length}</div>
-            <div className="checkin-stat-title">Tìm thấy</div>
+            <div className="checkin-stat-num">
+              {lastSync ? lastSync.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'}
+            </div>
+            <div className="checkin-stat-title">Đồng Bộ Lúc</div>
+          </div>
+        </div>
+
+        <div className="checkin-stat-box">
+          <div className="checkin-stat-icon">
+            <Shield size={26} color="#3ba3b8" />
+          </div>
+          <div>
+            <div className="checkin-stat-num">Realtime</div>
+            <div className="checkin-stat-title">Tự Động Cập Nhật</div>
           </div>
         </div>
       </div>
 
-      {/* Main Table Card */}
+      {/* Main Checkin Table Card */}
       <div className="admin-card">
-        {/* Table Toolbar */}
-        <div className="table-toolbar">
-          <div className="toolbar-left">
-            <h3 className="table-title">Bảng Ghi Nhận Check-in</h3>
-            <span className="row-counter">
-              {loading ? 'Đang tải dữ liệu...' : `${filteredCheckins.length} người`}
+        <div className="table-card-toolbar">
+          <div className="toolbar-title-wrap">
+            <h3 className="toolbar-card-title">Danh Sách Khách Đã Check-in</h3>
+            <span className="count-badge">
+              {filteredCheckins.length} khách
             </span>
           </div>
 
@@ -247,7 +261,7 @@ export default function AdminCheckin() {
                 type="text"
                 placeholder="Tìm theo tên, SĐT, email..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
 
@@ -305,12 +319,13 @@ export default function AdminCheckin() {
                   </td>
                 </tr>
               ) : (
-                filteredCheckins.map((item, index) => {
+                paginatedCheckins.map((item, index) => {
                   const checkinDate = item.checkinTime ? new Date(item.checkinTime) : null;
+                  const itemIndex = (currentPage - 1) * pageSize + index + 1;
                   return (
                     <tr key={item.id || index}>
                       <td style={{ textAlign: 'center', color: 'var(--text-muted)', fontWeight: 600 }}>
-                        {index + 1}
+                        {itemIndex}
                       </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -386,7 +401,65 @@ export default function AdminCheckin() {
             </tbody>
           </table>
         </div>
+
+        {/* Phân trang */}
+        {totalPages > 1 && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '1rem 1.25rem',
+            borderTop: '1px solid var(--card-border)',
+            fontSize: '0.85rem',
+            color: 'var(--text-muted)'
+          }}>
+            <div>
+              Hiển thị {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredCheckins.length)} / {filteredCheckins.length} mục
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn"
+                style={{
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: '6px',
+                  background: 'var(--box-secondary-bg)',
+                  border: '1px solid var(--card-border)',
+                  color: 'var(--text-main)',
+                  cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
+                  opacity: currentPage === 1 ? 0.5 : 1
+                }}
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="btn"
+                style={{
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: '6px',
+                  background: 'var(--box-secondary-bg)',
+                  border: '1px solid var(--card-border)',
+                  color: 'var(--text-main)',
+                  cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
+                  opacity: currentPage === totalPages ? 0.5 : 1
+                }}
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
+export default memo(AdminCheckin);

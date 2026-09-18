@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import Login from './Login';
-import DataManager from './components/DataManager';
 import AdminSidebar from './components/AdminSidebar';
 import AdminDashboard from './components/AdminDashboard';
-import AdminCheckin from './components/AdminCheckin';
+
+const AdminCheckin = lazy(() => import('./components/AdminCheckin'));
+const DataManager = lazy(() => import('./components/DataManager'));
 import {
   Menu,
   Layers,
@@ -273,24 +274,33 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
 
         {/* Dynamic Section Content Container */}
         <main className="admin-content-body">
-          {activeSection === 'dashboard' && (
-            <AdminDashboard onNavigateToSection={(sec) => setActiveSection(sec)} />
-          )}
+          <Suspense
+            fallback={
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '0.75rem', color: 'var(--text-muted)' }}>
+                <div className="status-dot" style={{ width: 12, height: 12, animation: 'spin 1s linear infinite' }} />
+                <span style={{ fontSize: '0.9rem' }}>Đang tải phân hệ...</span>
+              </div>
+            }
+          >
+            {activeSection === 'dashboard' && (
+              <AdminDashboard onNavigateToSection={(sec) => setActiveSection(sec)} />
+            )}
 
-          {activeSection === 'checkin' && (
-            <AdminCheckin />
-          )}
+            {activeSection === 'checkin' && (
+              <AdminCheckin />
+            )}
 
-          {activeSection === 'edit' && (
-            <DataManager
-              user={session.user}
-              onSignOut={handleSignOut}
-              onGoHome={onGoHome}
-              theme={theme}
-              onToggleTheme={onToggleTheme}
-              hideTopHeader={true}
-            />
-          )}
+            {activeSection === 'edit' && (
+              <DataManager
+                user={session.user}
+                onSignOut={handleSignOut}
+                onGoHome={onGoHome}
+                theme={theme}
+                onToggleTheme={onToggleTheme}
+                hideTopHeader={true}
+              />
+            )}
+          </Suspense>
         </main>
       </div>
     </div>

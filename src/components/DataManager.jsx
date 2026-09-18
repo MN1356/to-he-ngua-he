@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { supabase } from '../supabaseClient';
 import { TABLE_CONFIGS } from '../tableConfig';
 import EditModal from './EditModal';
@@ -24,7 +24,9 @@ import {
   Home,
   Sun,
   Moon,
-  Newspaper
+  Newspaper,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 
 const TAB_ICONS = {
@@ -35,7 +37,7 @@ const TAB_ICONS = {
   post: Newspaper
 };
 
-export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme, hideTopHeader = false }) {
+function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme, hideTopHeader = false }) {
   const [activeTab, setActiveTab] = useState('coupon');
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -43,6 +45,8 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 15;
 
   // Relation options for select fields
   const [relationOptions, setRelationOptions] = useState({
@@ -51,6 +55,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
     registration: [],
     payment: []
   });
+  const relationsLoadedRef = useRef(false);
 
   // Modal states
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -68,43 +73,44 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
 
   const currentConfig = TABLE_CONFIGS[activeTab];
 
-  // Fetch relations for dropdowns
-  const fetchRelationOptions = async () => {
+  // Fetch relations for dropdowns (chỉ gọi lại khi force = true hoặc chưa từng tải)
+  const fetchRelationOptions = async (force = false) => {
+    if (relationsLoadedRef.current && !force) return;
     try {
-      let [couponRes, planRes, regRes] = await Promise.all([
+      const [couponRes, planRes, regRes] = await Promise.allSettled([
         supabase.from('coupon').select('id, code, discount, remaining'),
         supabase.from('plan').select('id, name, price'),
         supabase.from('registration').select('id, name, phone')
       ]);
 
-      let coupons = couponRes.data || [];
-      let plans = planRes.data || [];
-      let registrations = regRes.data || [];
-
-      // Fallback lấy qua proxy nếu RLS chưa cho phép anon select
-      if (plans.length === 0) {
+      const parseSafe = async (res, endpoint) => {
+        if (res.status === 'fulfilled' && !res.value?.error && Array.isArray(res.value?.data)) {
+          return res.value.data;
+        }
         try {
-          const pRes = await fetch('/api/supabase/rest/v1/plan?select=id,name,price', {
+          const proxy = await fetch(`/api/supabase/rest/v1/${endpoint}`, {
             headers: { 'ngrok-skip-browser-warning': 'true' }
           });
-          if (pRes.ok) plans = await pRes.json();
+          if (proxy.ok) {
+            const json = await proxy.json();
+            if (Array.isArray(json)) return json;
+          }
         } catch (e) {}
-      }
+        return [];
+      };
 
-      if (coupons.length === 0) {
-        try {
-          const cRes = await fetch('/api/supabase/rest/v1/coupon?select=id,code,discount,remaining', {
-            headers: { 'ngrok-skip-browser-warning': 'true' }
-          });
-          if (cRes.ok) coupons = await cRes.json();
-        } catch (e) {}
-      }
+      const [coupons, plans, registrations] = await Promise.all([
+        parseSafe(couponRes, 'coupon?select=id,code,discount,remaining'),
+        parseSafe(planRes, 'plan?select=id,name,price'),
+        parseSafe(regRes, 'registration?select=id,name,phone')
+      ]);
 
       setRelationOptions({
-        coupon: coupons || [],
-        plan: plans || [],
-        registration: registrations || []
+        coupon: coupons,
+        plan: plans,
+        registration: registrations
       });
+      relationsLoadedRef.current = true;
     } catch (e) {
       console.warn('Lỗi tải relation options:', e);
     }
@@ -137,8 +143,8 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       }
 
       const { data: records, error } = await query;
-      if (error || !records || records.length === 0) {
-        // Lấy qua Vite backend proxy (an toàn server-side, bypass RLS)
+      if (error) {
+        // Lấy qua Vite backend proxy nếu Supabase gặp lỗi
         try {
           const proxyRes = await fetch(`/api/supabase/rest/v1/${activeTab}?select=*${column ? `&order=${column}.${ascending ? 'asc' : 'desc'}` : ''}`, {
             headers: {
@@ -148,13 +154,13 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
           });
           if (proxyRes.ok) {
             const proxyData = await proxyRes.json();
-            if (Array.isArray(proxyData) && proxyData.length > 0) {
+            if (Array.isArray(proxyData)) {
               setData(proxyData);
               return;
             }
           }
         } catch (pe) {}
-        if (error) throw error;
+        throw error;
       }
       setData(records || []);
     } catch (error) {
@@ -176,6 +182,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
 
   useEffect(() => {
     setSearchTerm('');
+    setCurrentPage(1);
     fetchData();
     fetchRelationOptions();
 
@@ -329,7 +336,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       setIsEditOpen(false);
       setEditItem(null);
       await fetchData();
-      fetchRelationOptions();
+      fetchRelationOptions(true);
 
       // Đồng bộ ngay lập tức sang Landing Page nếu đang chỉnh sửa bảng plan
       if (activeTab === 'plan') {
@@ -404,7 +411,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       setIsToggleCouponOpen(false);
       setToggleCouponItem(null);
       await fetchData();
-      fetchRelationOptions();
+      fetchRelationOptions(true);
     } catch (error) {
       console.error('Toggle coupon error:', error);
       showNotification(error.message || 'Lỗi cập nhật trạng thái coupon!', false);
@@ -447,7 +454,7 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       setIsDeleteOpen(false);
       setDeleteItem(null);
       await fetchData();
-      fetchRelationOptions();
+      fetchRelationOptions(true);
 
       // Đồng bộ ngay lập tức sang Landing Page nếu xóa gói ở bảng plan
       if (activeTab === 'plan') {
@@ -490,6 +497,13 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
       )
     );
   }, [data, searchTerm]);
+
+  // Phân trang
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
+  const paginatedData = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredData.slice(start, start + pageSize);
+  }, [filteredData, currentPage, pageSize]);
 
   // Lookup helper for relations
   const renderCellValue = (row, col) => {
@@ -747,7 +761,10 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
                 type="text"
                 placeholder="Tìm kiếm nhanh..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
 
@@ -831,17 +848,18 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
                   </td>
                 </tr>
               ) : (
-                filteredData.map((row, index) => {
+                paginatedData.map((row, index) => {
                   const isCouponExpired = Boolean(
                     row.active === false ||
                     (row.remaining !== null && row.remaining !== undefined && Number(row.remaining) <= 0) ||
                     (row.expiry_date && new Date(row.expiry_date) < new Date())
                   );
+                  const rowNumber = (currentPage - 1) * pageSize + index + 1;
 
                   return (
                     <tr key={row[currentConfig.primaryKey] || index}>
                       <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                        {index + 1}
+                        {rowNumber}
                       </td>
                       {currentConfig.columns
                         .filter((c) => !c.hideInTable)
@@ -900,6 +918,62 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
             </tbody>
           </table>
         </div>
+
+        {/* Phân trang */}
+        {totalPages > 1 && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '1rem 1.25rem',
+            borderTop: '1px solid var(--card-border)',
+            fontSize: '0.85rem',
+            color: 'var(--text-muted)'
+          }}>
+            <div>
+              Hiển thị {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, filteredData.length)} / {filteredData.length} bản ghi
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn"
+                style={{
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: '6px',
+                  background: 'var(--box-secondary-bg)',
+                  border: '1px solid var(--card-border)',
+                  color: 'var(--text-main)',
+                  cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
+                  opacity: currentPage === 1 ? 0.5 : 1
+                }}
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                {currentPage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="btn"
+                style={{
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: '6px',
+                  background: 'var(--box-secondary-bg)',
+                  border: '1px solid var(--card-border)',
+                  color: 'var(--text-main)',
+                  cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
+                  opacity: currentPage === totalPages ? 0.5 : 1
+                }}
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Popout Edit / Add Modal */}
@@ -959,3 +1033,5 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
     </div>
   );
 }
+
+export default memo(DataManager);

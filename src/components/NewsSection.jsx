@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Newspaper,
@@ -78,7 +78,7 @@ const DEFAULT_POSTS = [
   }
 ];
 
-export default function NewsSection({ session, onOpenLogin }) {
+function NewsSection({ session, onOpenLogin }) {
   // Posts state with localStorage persistence and auto-migration from external unsplash URLs
   const [posts, setPosts] = useState(() => {
     try {
@@ -219,37 +219,41 @@ export default function NewsSection({ session, onOpenLogin }) {
     }, 2000);
   };
 
+  const newsScrollTicking = useRef(false);
   const handleNewsScroll = () => {
-    if (newsGridRef.current) {
-      const container = newsGridRef.current;
-      updateScrollButtons(container);
+    if (!newsScrollTicking.current) {
+      window.requestAnimationFrame(() => {
+        if (newsGridRef.current) {
+          const container = newsGridRef.current;
+          updateScrollButtons(container);
 
-      const { scrollLeft, scrollWidth, clientWidth } = container;
-      if (scrollLeft <= 15) {
-        setActiveNewsIdx(0);
-        return;
-      }
-      if (scrollLeft >= scrollWidth - clientWidth - 15) {
-        setActiveNewsIdx(filteredPosts.length - 1);
-        return;
-      }
+          const { scrollLeft, scrollWidth, clientWidth } = container;
+          if (scrollLeft <= 15) {
+            setActiveNewsIdx(0);
+          } else if (scrollLeft >= scrollWidth - clientWidth - 15) {
+            setActiveNewsIdx(filteredPosts.length - 1);
+          } else {
+            const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
+            const children = Array.from(container.children);
+            let closestIdx = 0;
+            let minDistance = Infinity;
 
-      const containerCenter = container.getBoundingClientRect().left + container.clientWidth / 2;
-      const children = Array.from(container.children);
-      let closestIdx = 0;
-      let minDistance = Infinity;
+            children.forEach((child, idx) => {
+              const childRect = child.getBoundingClientRect();
+              const childCenter = childRect.left + childRect.width / 2;
+              const dist = Math.abs(containerCenter - childCenter);
+              if (dist < minDistance) {
+                minDistance = dist;
+                closestIdx = idx;
+              }
+            });
 
-      children.forEach((child, idx) => {
-        const childRect = child.getBoundingClientRect();
-        const childCenter = childRect.left + childRect.width / 2;
-        const dist = Math.abs(containerCenter - childCenter);
-        if (dist < minDistance) {
-          minDistance = dist;
-          closestIdx = idx;
+            setActiveNewsIdx(closestIdx);
+          }
         }
+        newsScrollTicking.current = false;
       });
-
-      setActiveNewsIdx(closestIdx);
+      newsScrollTicking.current = true;
     }
   };
 
@@ -274,6 +278,7 @@ export default function NewsSection({ session, onOpenLogin }) {
   // Auto-scroll loop for news on mobile (chỉ cuộn khi <= 768px giống features)
   useEffect(() => {
     const timer = setInterval(() => {
+      if (document.hidden) return;
       const container = newsGridRef.current;
       if (window.innerWidth <= 768 && !isNewsInteracting.current && container) {
         const rect = container.getBoundingClientRect();
@@ -704,3 +709,5 @@ export default function NewsSection({ session, onOpenLogin }) {
     </section>
   );
 }
+
+export default memo(NewsSection);
