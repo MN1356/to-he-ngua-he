@@ -35,7 +35,7 @@ const TAB_ICONS = {
   post: Newspaper
 };
 
-export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme }) {
+export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme, hideTopHeader = false }) {
   const [activeTab, setActiveTab] = useState('coupon');
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -610,89 +610,91 @@ export default function DataManager({ user, onSignOut, onGoHome, theme = 'dark',
   };
 
   return (
-    <div className="admin-container">
+    <div className="admin-container" style={hideTopHeader ? { padding: 0, gap: '1.25rem' } : {}}>
       {/* Top Navbar */}
-      <header className="admin-header">
-        <div className="admin-brand">
-          <div className="brand-logo">
-            <Layers size={22} color="#ffffff" />
+      {!hideTopHeader && (
+        <header className="admin-header">
+          <div className="admin-brand">
+            <div className="brand-logo">
+              <Layers size={22} color="#ffffff" />
+            </div>
+            <div>
+              <h1 className="brand-title">Tò He Ngựa Hé - Quản Trị</h1>
+              <p className="brand-subtitle">Hệ thống cơ sở dữ liệu Supabase Realtime</p>
+            </div>
           </div>
-          <div>
-            <h1 className="brand-title">Tò He Ngựa Hé - Quản Trị</h1>
-            <p className="brand-subtitle">Hệ thống cơ sở dữ liệu Supabase Realtime</p>
-          </div>
-        </div>
 
-        <div className="admin-user-info">
-          {onGoHome && (
-            <button 
-              type="button" 
-              className="btn btn-home" 
-              onClick={onGoHome} 
-              title="Quay về xem Landing Page"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
-                borderRadius: '8px',
-                background: 'var(--tag-bg)',
-                color: 'var(--text-main)',
-                border: '1px solid var(--tag-border)',
-                cursor: 'pointer',
-                fontSize: '0.82rem',
-                fontWeight: '600',
-                transition: 'all 0.2s'
-              }}
-            >
-              <Home size={15} style={{ color: 'var(--accent-gold)' }} />
-              <span className="hide-mobile">Trang Chủ</span>
+          <div className="admin-user-info">
+            {onGoHome && (
+              <button 
+                type="button" 
+                className="btn btn-home" 
+                onClick={onGoHome} 
+                title="Quay về xem Landing Page"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.45rem 0.85rem',
+                  borderRadius: '8px',
+                  background: 'var(--tag-bg)',
+                  color: 'var(--text-main)',
+                  border: '1px solid var(--tag-border)',
+                  cursor: 'pointer',
+                  fontSize: '0.82rem',
+                  fontWeight: '600',
+                  transition: 'all 0.2s'
+                }}
+              >
+                <Home size={15} style={{ color: 'var(--accent-gold)' }} />
+                <span className="hide-mobile">Trang Chủ</span>
+              </button>
+            )}
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="btn btn-theme-toggle"
+                onClick={onToggleTheme}
+                title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.45rem 0.85rem',
+                  borderRadius: '8px',
+                  background: 'var(--tag-bg)',
+                  color: 'var(--text-main)',
+                  border: '1px solid var(--tag-border)',
+                  cursor: 'pointer',
+                  fontSize: '0.82rem',
+                  fontWeight: '600',
+                  transition: 'all 0.2s'
+                }}
+              >
+                {theme === 'dark' ? (
+                  <>
+                    <Sun size={15} style={{ color: 'var(--accent-gold)' }} />
+                    <span className="hide-mobile">Sáng</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon size={15} style={{ color: 'var(--accent-teal)' }} />
+                    <span className="hide-mobile">Tối</span>
+                  </>
+                )}
+              </button>
+            )}
+            <div className="user-pill">
+              <div className="user-dot" />
+              <span className="user-email-text">{user?.email || 'Quản trị viên'}</span>
+            </div>
+            <button className="btn btn-logout" onClick={onSignOut} title="Đăng xuất">
+              <LogOut size={16} />
+              <span className="hide-mobile">Đăng xuất</span>
             </button>
-          )}
-          {onToggleTheme && (
-            <button
-              type="button"
-              className="btn btn-theme-toggle"
-              onClick={onToggleTheme}
-              title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.85rem',
-                borderRadius: '8px',
-                background: 'var(--tag-bg)',
-                color: 'var(--text-main)',
-                border: '1px solid var(--tag-border)',
-                cursor: 'pointer',
-                fontSize: '0.82rem',
-                fontWeight: '600',
-                transition: 'all 0.2s'
-              }}
-            >
-              {theme === 'dark' ? (
-                <>
-                  <Sun size={15} style={{ color: 'var(--accent-gold)' }} />
-                  <span className="hide-mobile">Sáng</span>
-                </>
-              ) : (
-                <>
-                  <Moon size={15} style={{ color: 'var(--accent-teal)' }} />
-                  <span className="hide-mobile">Tối</span>
-                </>
-              )}
-            </button>
-          )}
-          <div className="user-pill">
-            <div className="user-dot" />
-            <span className="user-email-text">{user?.email || 'Quản trị viên'}</span>
           </div>
-          <button className="btn btn-logout" onClick={onSignOut} title="Đăng xuất">
-            <LogOut size={16} />
-            <span className="hide-mobile">Đăng xuất</span>
-          </button>
-        </div>
-      </header>
+        </header>
+      )}
 
       {/* Global Alerts */}
       {errorMsg && (

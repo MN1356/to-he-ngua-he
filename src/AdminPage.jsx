@@ -1,12 +1,51 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import Login from './Login';
 import DataManager from './components/DataManager';
+import AdminSidebar from './components/AdminSidebar';
+import AdminDashboard from './components/AdminDashboard';
+import AdminCheckin from './components/AdminCheckin';
+import {
+  Menu,
+  Layers,
+  Home,
+  Sun,
+  Moon,
+  LogOut,
+  Sparkles,
+  LayoutDashboard,
+  UserCheck,
+  Sliders,
+  ChevronRight,
+  User
+} from 'lucide-react';
 import './index.css';
 
 export default function AdminPage({ onGoHome, theme = 'dark', onToggleTheme }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Active section: 'dashboard' | 'checkin' | 'edit'
+  const [activeSection, setActiveSection] = useState('dashboard');
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef(null);
+
+  // Đóng dropdown tài khoản khi click ra ngoài
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    if (userMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [userMenuOpen]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -110,16 +149,150 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
     );
   }
 
-  // Đã đăng nhập: Hiển thị bảng điều khiển quản trị (DataManager Dashboard)
+  // Section metadata tinh gọn
+  const sectionMeta = {
+    dashboard: {
+      title: 'Dashboard',
+      icon: LayoutDashboard
+    },
+    checkin: {
+      title: 'Check-in',
+      icon: UserCheck
+    },
+    edit: {
+      title: 'Chỉnh sửa',
+      icon: Sliders
+    }
+  };
+
+  const CurrentSectionIcon = sectionMeta[activeSection]?.icon || LayoutDashboard;
+
+  const toggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setMobileOpen((prev) => !prev);
+    } else {
+      setIsCollapsed((prev) => !prev);
+    }
+  };
+
+  // Đã đăng nhập
   return (
-    <main>
-      <DataManager
-        user={session.user}
-        onSignOut={handleSignOut}
-        onGoHome={onGoHome}
-        theme={theme}
-        onToggleTheme={onToggleTheme}
+    <div className={`admin-page-layout ${isCollapsed ? 'is-collapsed' : ''}`}>
+      {/* Left Sidebar luôn hiển thị, thu gọn chỉ còn icon khi ấn nút < / > */}
+      <AdminSidebar
+        activeSection={activeSection}
+        onSelectSection={(sec) => setActiveSection(sec)}
+        isCollapsed={isCollapsed}
+        onToggleCollapse={toggleSidebar}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
       />
-    </main>
+
+      {/* Main App Content Area */}
+      <div className={`admin-main-wrapper ${isCollapsed ? 'collapsed' : ''}`}>
+        {/* Top Navbar */}
+        <header className="admin-unified-navbar">
+          <div className="navbar-left-group">
+            {isCollapsed && (
+              <div className="admin-navbar-brand">
+                <span className="brand-main-name">Tò He Ngựa Hé</span>
+                <span className="brand-divider">/</span>
+              </div>
+            )}
+            <div className="current-section-crumb">
+              <CurrentSectionIcon size={16} style={{ color: 'var(--accent-gold)' }} />
+              <span className="crumb-text">{sectionMeta[activeSection]?.title}</span>
+            </div>
+          </div>
+
+          <div className="admin-unified-actions">
+            {/* 1 Icon chuyển đổi Theme */}
+            {onToggleTheme && (
+              <button
+                type="button"
+                className="admin-header-icon-btn"
+                onClick={onToggleTheme}
+                title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+                aria-label="Đổi giao diện Sáng/Tối"
+              >
+                {theme === 'dark' ? (
+                  <Sun size={19} style={{ color: 'var(--accent-gold)' }} />
+                ) : (
+                  <Moon size={19} style={{ color: 'var(--accent-teal)' }} />
+                )}
+              </button>
+            )}
+
+            {/* Nút icon User thu gọn kèm Popup hiển thị Email + Nút Đăng Xuất */}
+            <div className="admin-user-menu-wrapper" ref={userMenuRef}>
+              <button
+                type="button"
+                className={`admin-header-icon-btn admin-user-btn ${userMenuOpen ? 'active' : ''}`}
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                title={`Tài khoản: ${session.user?.email || 'Quản trị viên'}`}
+                aria-label="Menu tài khoản"
+              >
+                <User size={19} />
+              </button>
+
+              {userMenuOpen && (
+                <div className="admin-user-popup">
+                  <div className="user-popup-header">
+                    <div className="user-popup-avatar">
+                      {(session.user?.email?.[0] || 'A').toUpperCase()}
+                    </div>
+                    <div className="user-popup-info">
+                      <div className="user-popup-role">Quản Trị Viên</div>
+                      <div className="user-popup-email" title={session.user?.email}>
+                        {session.user?.email || 'admin@tohe.vn'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="user-popup-divider" />
+
+                  <div className="user-popup-actions">
+                    <button
+                      type="button"
+                      className="user-popup-logout-btn"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        handleSignOut();
+                      }}
+                      title="Đăng xuất khỏi trang quản trị"
+                    >
+                      <LogOut size={16} />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Dynamic Section Content Container */}
+        <main className="admin-content-body">
+          {activeSection === 'dashboard' && (
+            <AdminDashboard onNavigateToSection={(sec) => setActiveSection(sec)} />
+          )}
+
+          {activeSection === 'checkin' && (
+            <AdminCheckin />
+          )}
+
+          {activeSection === 'edit' && (
+            <DataManager
+              user={session.user}
+              onSignOut={handleSignOut}
+              onGoHome={onGoHome}
+              theme={theme}
+              onToggleTheme={onToggleTheme}
+              hideTopHeader={true}
+            />
+          )}
+        </main>
+      </div>
+    </div>
   );
 }

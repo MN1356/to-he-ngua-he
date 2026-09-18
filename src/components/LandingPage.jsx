@@ -128,16 +128,17 @@ export default function LandingPage({
 
   useEffect(() => {
     const handleScroll = () => {
-      const navOffset = 120;
+      // Kích hoạt sớm hơn khi tiêu đề phân mục tiếp theo tiến vào tầm nhìn (khoảng 45% chiều cao màn hình thay vì đợi chạm sát mép trên 120px)
+      const navOffset = Math.round(window.innerHeight * 0.45);
       const sections = ['about', 'plans', 'news', 'register', 'contact'];
 
       const scrollHeight = document.documentElement.scrollHeight;
       const scrollPosition = window.innerHeight + window.scrollY;
-      if (scrollHeight - scrollPosition <= 60) {
+      if (scrollHeight - scrollPosition <= 80) {
         setActiveSection('contact');
         return;
       }
-
+      
       let current = '';
       for (const sectionId of sections) {
         const el = document.getElementById(sectionId);
