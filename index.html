@@ -19,10 +19,15 @@
           var saved = localStorage.getItem('tohe_theme');
           var theme = saved || 'light';
           document.documentElement.setAttribute('data-theme', theme);
-          var isMobile = window.innerWidth <= 768;
+          if (localStorage.getItem('tohe_intro_loaded') === 'true') {
+            document.documentElement.classList.add('intro-already-loaded');
+          }
+          var w = window.innerWidth;
+          var isMobile = w <= 600;
+          var isTablet = w > 600 && w <= 1024;
           var bg = theme === 'dark'
-            ? (isMobile ? '/to-he-landing-bg-dark-mobile.jpg' : '/to-he-landing-bg-dark.jpg')
-            : (isMobile ? '/to-he-landing-bg-light-mobile.jpg' : '/to-he-landing-bg-light.jpg');
+            ? (isTablet ? '/to-he-landing-bg-dark-tablet.jpg' : (isMobile ? '/to-he-landing-bg-dark-mobile.jpg' : '/to-he-landing-bg-dark.jpg'))
+            : (isTablet ? '/to-he-landing-bg-light-tablet.jpg' : (isMobile ? '/to-he-landing-bg-light-mobile.jpg' : '/to-he-landing-bg-light.jpg'));
           var link = document.createElement('link');
           link.rel = 'preload';
           link.as = 'image';
@@ -40,6 +45,10 @@
       html[data-theme="dark"], html[data-theme="dark"] body {
         background-color: #131815 !important;
         color: #faf8f2;
+      }
+      /* Fast fade out on subsequent loads */
+      html.intro-already-loaded .initial-loader {
+        transition: opacity 0.35s ease, visibility 0.35s ease, transform 0.35s ease;
       }
     </style>
 
@@ -86,7 +95,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        margin-bottom: 1.25rem;
+        margin-bottom: 0;
       }
 
       /* Warm pulsing aura behind running mascot */
@@ -315,74 +324,6 @@
         }
       }
 
-      /* Text & Progress bar */
-      .loader-text-group {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.55rem;
-      }
-      .loader-title {
-        font-family: 'Inter', -apple-system, sans-serif;
-        font-size: 1.15rem;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        color: #a82518;
-      }
-      html[data-theme="dark"] .loader-title {
-        color: #f5ca56;
-      }
-      .loader-track {
-        width: 160px;
-        height: 5px;
-        background: rgba(168, 37, 24, 0.1);
-        border-radius: 10px;
-        overflow: hidden;
-        position: relative;
-      }
-      html[data-theme="dark"] .loader-track {
-        background: rgba(245, 202, 86, 0.12);
-      }
-      .loader-bar {
-        position: absolute;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        width: 0%;
-        background: linear-gradient(90deg, #a82518, #f5ca56, #d85a7a);
-        border-radius: 10px;
-        animation: fillFullProgress 2.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      }
-      html[data-theme="dark"] .loader-bar {
-        background: linear-gradient(90deg, #f5ca56, #d85a7a, #f5ca56);
-      }
-      @keyframes fillFullProgress {
-        0% {
-          width: 0%;
-        }
-        25% {
-          width: 38%;
-        }
-        60% {
-          width: 75%;
-        }
-        85% {
-          width: 92%;
-        }
-        100% {
-          width: 100%;
-        }
-      }
-      .loader-caption {
-        font-family: 'Inter', -apple-system, sans-serif;
-        font-size: 0.86rem;
-        color: #7a6e64;
-        font-weight: 500;
-        letter-spacing: 0.01em;
-      }
-      html[data-theme="dark"] .loader-caption {
-        color: #a39e93;
-      }
     </style>
   </head>
   <body>
@@ -409,14 +350,6 @@
             <span class="track-line l-2"></span>
             <span class="track-line l-3"></span>
           </div>
-        </div>
-
-        <div class="loader-text-group">
-          <div class="loader-title">Tò He Ngựa Hé</div>
-          <div class="loader-track">
-            <div class="loader-bar"></div>
-          </div>
-          <div class="loader-caption">Đang chuẩn bị không gian Tò He...</div>
         </div>
       </div>
     </div>

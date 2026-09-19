@@ -25,14 +25,6 @@ export default function LoadingScreen({ message = 'Đang chuẩn bị không gia
             <span className="track-line l-3" />
           </div>
         </div>
-
-        <div className="loader-text-group">
-          <div className="loader-title">Tò He Ngựa Hé</div>
-          <div className="loader-track">
-            <div className="loader-bar" />
-          </div>
-          <div className="loader-caption">{message}</div>
-        </div>
       </div>
     </div>
   );

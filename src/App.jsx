@@ -16,34 +16,45 @@ const checkIsAdminRoute = () => {
 export default function App() {
   const [isAdmin, setIsAdmin] = useState(checkIsAdminRoute);
 
-  // Let the initial loading animation play through its full sequence (~2.3s)
+  // Quản lý màn hình loading / intro:
+  // - Lần đầu tiên truy cập: Cho chạy trọn vẹn toàn bộ hoạt ảnh (~2.3s)
+  // - Các lần sau / refresh: Đã lưu cờ localStorage('tohe_intro_loaded') -> fade-out nhanh ngay khi app sẵn sàng (~200ms)
   useEffect(() => {
     const initialLoader = document.getElementById('initial-loader');
-    if (initialLoader) {
-      const caption = initialLoader.querySelector('.loader-caption');
-      
-      const finishTimer = setTimeout(() => {
-        if (caption) {
-          caption.textContent = '✨ Sẵn sàng trải nghiệm!';
-          caption.style.color = 'var(--primary, #a82518)';
-          caption.style.fontWeight = '600';
+    if (!initialLoader) return;
+
+    let hasLoadedBefore = false;
+    try {
+      hasLoadedBefore = localStorage.getItem('tohe_intro_loaded') === 'true';
+    } catch (e) {}
+
+    const removeLoader = () => {
+      initialLoader.classList.add('loader-fade-out');
+      setTimeout(() => {
+        if (initialLoader && initialLoader.parentNode) {
+          initialLoader.parentNode.removeChild(initialLoader);
         }
-      }, 1800);
+      }, hasLoadedBefore ? 380 : 650);
+    };
 
-      const fadeTimer = setTimeout(() => {
-        initialLoader.classList.add('loader-fade-out');
-        setTimeout(() => {
-          if (initialLoader.parentNode) {
-            initialLoader.parentNode.removeChild(initialLoader);
-          }
-        }, 650);
-      }, 2300);
-
-      return () => {
-        clearTimeout(finishTimer);
-        clearTimeout(fadeTimer);
-      };
+    if (hasLoadedBefore) {
+      // Đã từng chạy hoạt ảnh trước đó: chỉ giữ màn hình chốc lát chống chớp nháy rồi fade-out ngay
+      const fastTimer = setTimeout(removeLoader, 200);
+      return () => clearTimeout(fastTimer);
     }
+
+    // Lần đầu tiên: Cho chạy hết toàn bộ hoạt ảnh và lưu lại cờ vào localStorage
+    try {
+      localStorage.setItem('tohe_intro_loaded', 'true');
+    } catch (e) {}
+
+    const fadeTimer = setTimeout(() => {
+      removeLoader();
+    }, 2200);
+
+    return () => {
+      clearTimeout(fadeTimer);
+    };
   }, []);
 
   // Theme: 'dark' | 'light'

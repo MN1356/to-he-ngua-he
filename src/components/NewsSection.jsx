@@ -566,11 +566,10 @@ function NewsSection({ session, onOpenLogin }) {
                   className="news-drawer-back-btn"
                   onClick={() => setReadingPost(null)}
                   title="Quay lại danh sách"
+                  aria-label="Quay lại danh sách"
                 >
                   <ChevronLeft size={20} />
-                  <span>Quay lại</span>
                 </button>
-                <span className="news-drawer-cat-pill">{readingPost.category}</span>
               </div>
 
               <div className="news-drawer-header-actions">
@@ -579,6 +578,7 @@ function NewsSection({ session, onOpenLogin }) {
                   className="news-drawer-icon-btn"
                   onClick={handleShare}
                   title="Chia sẻ bài viết"
+                  aria-label="Chia sẻ bài viết"
                 >
                   {copiedLink ? <Check size={18} style={{ color: 'var(--success)' }} /> : <Share2 size={18} />}
                 </button>
@@ -587,6 +587,7 @@ function NewsSection({ session, onOpenLogin }) {
                   className="news-drawer-close-btn"
                   onClick={() => setReadingPost(null)}
                   title="Đóng ngăn kéo (ESC)"
+                  aria-label="Đóng ngăn kéo (ESC)"
                 >
                   <X size={20} />
                 </button>
@@ -610,6 +611,13 @@ function NewsSection({ session, onOpenLogin }) {
                   {readingPost.author}
                 </span>
               </div>
+
+              {/* Category Pill */}
+              {readingPost.category && (
+                <div className="news-drawer-category-wrap">
+                  <span className="news-drawer-cat-pill">{readingPost.category}</span>
+                </div>
+              )}
 
               {/* Title */}
               <h1 className="news-drawer-title">{readingPost.title}</h1>
