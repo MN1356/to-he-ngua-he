@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Sparkles, Image, Tag, User, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Sparkles, Image, Tag, User, FileText, AlertCircle } from 'lucide-react';
 
 const CATEGORIES = [
   'Sự kiện & Workshop',

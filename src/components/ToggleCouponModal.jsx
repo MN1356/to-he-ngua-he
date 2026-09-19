@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Ban, CheckCircle, X, Calendar } from 'lucide-react';
+import { Ban, CheckCircle } from 'lucide-react';
 
 export default function ToggleCouponModal({ isOpen, onClose, onConfirm, coupon, loading }) {
   const [newExpiry, setNewExpiry] = useState('');

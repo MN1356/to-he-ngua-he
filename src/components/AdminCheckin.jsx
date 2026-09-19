@@ -13,7 +13,6 @@ import {
   Clock,
   Shield,
   CheckCircle2,
-  Users,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';

@@ -10,12 +10,9 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertCircle,
-  Clock,
-  DollarSign,
   ArrowUpRight,
   Sparkles,
-  Sliders,
-  Calendar
+  Sliders
 } from 'lucide-react';
 
 function AdminDashboard({ onNavigateToSection }) {

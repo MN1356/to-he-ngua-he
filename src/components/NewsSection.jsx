@@ -1,16 +1,12 @@
 import React, { useState, useEffect, useRef, memo } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Newspaper,
   Calendar,
   Clock,
   User,
   ArrowRight,
-  ArrowLeft,
   X,
-  Plus,
   Share2,
-  Bookmark,
   Sparkles,
   ChevronLeft,
   ChevronRight,

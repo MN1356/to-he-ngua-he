@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { supabase } from './supabaseClient'
-import { Mail, Lock, LogIn, LogOut, CheckCircle2, AlertCircle, X, ArrowLeft } from 'lucide-react'
+import { Mail, Lock, LogIn, CheckCircle2, AlertCircle, X, ArrowLeft } from 'lucide-react'
 
 export default function Login({ onSuccess, onClose, onBack }) {
   const [email, setEmail] = useState('')

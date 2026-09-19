@@ -8,16 +8,13 @@ const AdminCheckin = lazy(() => import('./components/AdminCheckin'));
 const DataManager = lazy(() => import('./components/DataManager'));
 import {
   Menu,
-  Layers,
   Home,
   Sun,
   Moon,
   LogOut,
-  Sparkles,
   LayoutDashboard,
   UserCheck,
   Sliders,
-  ChevronRight,
   User
 } from 'lucide-react';
 import './index.css';
