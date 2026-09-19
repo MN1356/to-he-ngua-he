@@ -5,7 +5,9 @@ import {
   Sliders,
   Sparkles,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Home,
+  X
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -32,7 +34,8 @@ function AdminSidebar({
   isCollapsed,
   onToggleCollapse,
   mobileOpen,
-  onCloseMobile
+  onCloseMobile,
+  onGoHome
 }) {
 
   return (
@@ -52,10 +55,21 @@ function AdminSidebar({
             <div className="admin-sidebar-logo" title="Tò He Ngựa Hé">
               <Sparkles size={18} color="#f0cb5b" />
             </div>
-            {!isCollapsed && (
+            {(!isCollapsed || mobileOpen) && (
               <span className="admin-sidebar-title">Tò He Ngựa Hé</span>
             )}
           </div>
+
+          {/* Nút đóng sidebar chỉ hiển thị trên mobile */}
+          <button
+            type="button"
+            className="admin-sidebar-close-btn"
+            onClick={onCloseMobile}
+            title="Đóng menu"
+            aria-label="Đóng menu"
+          >
+            <X size={19} />
+          </button>
         </div>
 
         {/* Menu Items */}
@@ -79,14 +93,34 @@ function AdminSidebar({
                   <div className="admin-sidebar-item-icon">
                     <IconComp size={19} />
                   </div>
-                  {!isCollapsed && (
+                  {(!isCollapsed || mobileOpen) && (
                     <span className="admin-sidebar-item-label">{item.label}</span>
                   )}
                 </button>
               );
             })}
 
-            {/* Nút thứ 4: Thu hẹp / Mở rộng (< / >) */}
+            {/* Nút Về Trang Chủ */}
+            {onGoHome && (
+              <button
+                type="button"
+                className="admin-sidebar-item admin-sidebar-home-btn"
+                onClick={() => {
+                  if (onCloseMobile) onCloseMobile();
+                  onGoHome();
+                }}
+                title="Về Trang Chủ"
+              >
+                <div className="admin-sidebar-item-icon">
+                  <Home size={19} />
+                </div>
+                {(!isCollapsed || mobileOpen) && (
+                  <span className="admin-sidebar-item-label">Về Trang Chủ</span>
+                )}
+              </button>
+            )}
+
+            {/* Nút Thu hẹp / Mở rộng (< / >) trên Desktop */}
             <button
               type="button"
               className="admin-sidebar-item admin-sidebar-toggle-item"

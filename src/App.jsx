@@ -1,5 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import LandingPage from './components/LandingPage';
+import LoadingScreen from './components/LoadingScreen';
 import './index.css';
 
 const AdminPage = lazy(() => import('./AdminPage'));
@@ -15,12 +16,42 @@ const checkIsAdminRoute = () => {
 export default function App() {
   const [isAdmin, setIsAdmin] = useState(checkIsAdminRoute);
 
+  // Let the initial loading animation play through its full sequence (~2.3s)
+  useEffect(() => {
+    const initialLoader = document.getElementById('initial-loader');
+    if (initialLoader) {
+      const caption = initialLoader.querySelector('.loader-caption');
+      
+      const finishTimer = setTimeout(() => {
+        if (caption) {
+          caption.textContent = '✨ Sẵn sàng trải nghiệm!';
+          caption.style.color = 'var(--primary, #a82518)';
+          caption.style.fontWeight = '600';
+        }
+      }, 1800);
+
+      const fadeTimer = setTimeout(() => {
+        initialLoader.classList.add('loader-fade-out');
+        setTimeout(() => {
+          if (initialLoader.parentNode) {
+            initialLoader.parentNode.removeChild(initialLoader);
+          }
+        }, 650);
+      }, 2300);
+
+      return () => {
+        clearTimeout(finishTimer);
+        clearTimeout(fadeTimer);
+      };
+    }
+  }, []);
+
   // Theme: 'dark' | 'light'
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem('tohe_theme') || 'dark';
+      return localStorage.getItem('tohe_theme') || 'light';
     } catch (e) {
-      return 'dark';
+      return 'light';
     }
   });
 
@@ -64,14 +95,7 @@ export default function App() {
   // Trang Admin riêng biệt (AdminPage.jsx)
   if (isAdmin) {
     return (
-      <Suspense fallback={
-        <div className="login-wrapper">
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', color: 'var(--accent-gold)' }}>
-            <div className="status-dot" style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} />
-            <span>Đang tải trang quản trị...</span>
-          </div>
-        </div>
-      }>
+      <Suspense fallback={<LoadingScreen message="Đang nặn không gian quản trị..." />}>
         <AdminPage
           onGoHome={navigateToHome}
           theme={theme}

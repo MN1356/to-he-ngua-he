@@ -187,6 +187,7 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
         onToggleCollapse={toggleSidebar}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        onGoHome={onGoHome}
       />
 
       {/* Main App Content Area */}
@@ -194,8 +195,19 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
         {/* Top Navbar */}
         <header className="admin-unified-navbar">
           <div className="navbar-left-group">
+            {/* Nút Hamburger bật/tắt Sidebar Menu trên mobile */}
+            <button
+              type="button"
+              className="admin-hamburger-btn"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              title="Mở menu quản trị"
+              aria-label="Mở menu quản trị"
+            >
+              <Menu size={20} />
+            </button>
+
             {isCollapsed && (
-              <div className="admin-navbar-brand">
+              <div className="admin-navbar-brand hide-mobile">
                 <span className="brand-main-name">Tò He Ngựa Hé</span>
                 <span className="brand-divider">/</span>
               </div>
@@ -253,6 +265,20 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
                   <div className="user-popup-divider" />
 
                   <div className="user-popup-actions">
+                    {onGoHome && (
+                      <button
+                        type="button"
+                        className="user-popup-home-btn"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          onGoHome();
+                        }}
+                        title="Quay lại trang chủ"
+                      >
+                        <Home size={16} />
+                        <span>Về Trang Chủ</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="user-popup-logout-btn"

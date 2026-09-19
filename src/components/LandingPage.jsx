@@ -1349,16 +1349,20 @@ export default function LandingPage({
       {/* Hero Section */}
       <section className="hero-section">
         <div className="hero-content-wrapper">
+          {/* Cột chữ & Heading Thư pháp */}
           <div className="hero-text-col">
-            <div className="hero-pill">
-              <Sparkles size={16} />
-              <span>Workshop Sáng Tạo Nghệ Thuật Dân Gian</span>
+            <div className="hero-heading-block">
+              <h1 className="hero-art-title">
+                <img 
+                  src="/to-he-title-calligraphy.png" 
+                  alt="Tò He Ngựa Hé" 
+                  className="hero-calligraphy-img"
+                  width="480"
+                  height="320"
+                  fetchpriority="high"
+                />
+              </h1>
             </div>
-
-            <h1 className="hero-title">
-              Đánh thức nét đẹp dân gian cùng <br />
-              <span className="hero-title-highlight">Tò He Ngựa Hé</span>
-            </h1>
 
             <p className="hero-desc">
               Không gian workshop trải nghiệm nặn tò he truyền thống kết hợp tạo hình nghệ thuật hiện đại. 
@@ -1373,23 +1377,6 @@ export default function LandingPage({
               <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="btn-hero-secondary">
                 <span>Xem các gói trải nghiệm</span>
               </a>
-            </div>
-          </div>
-
-          <div className="hero-art-col">
-            <div className="hero-horse-container">
-              <div className="hero-horse-wrapper">
-                <img 
-                  src="/to-he-horse-transparent.png" 
-                  alt="Tò He Ngựa Hé Phi Nước Đại" 
-                  className="hero-horse-img"
-                  width="800"
-                  height="800"
-                  fetchpriority="high"
-                  decoding="async"
-                />
-                <div className="hero-horse-shadow"></div>
-              </div>
             </div>
           </div>
         </div>
@@ -1505,7 +1492,6 @@ export default function LandingPage({
               />
             ))}
           </div>
-          <span className="mobile-swipe-indicator-text">👈 Vuốt ngang để xem thêm 👉</span>
         </div>
       </div>
 
@@ -1554,7 +1540,7 @@ export default function LandingPage({
             gap: '1.25rem'
           }}>
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-              <div style={{ background: '#f59e0b', color: '#0f172a', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
+              <div style={{ background: 'var(--accent-gold)', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
                 <Clock size={20} />
               </div>
               <div>
@@ -1564,7 +1550,7 @@ export default function LandingPage({
             </div>
 
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-              <div style={{ background: '#10b981', color: '#0f172a', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
+              <div style={{ background: 'var(--accent-jade)', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
                 <ShieldCheck size={20} />
               </div>
               <div>
@@ -1574,7 +1560,7 @@ export default function LandingPage({
             </div>
 
             <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-              <div style={{ background: '#2d7a8c', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
+              <div style={{ background: 'var(--primary)', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
                 <Users size={20} />
               </div>
               <div>
@@ -1711,7 +1697,6 @@ export default function LandingPage({
                   />
                 ))}
               </div>
-              <span className="mobile-swipe-indicator-text">👈 Vuốt ngang để lướt các gói 👉</span>
             </div>
           )}
         </div>

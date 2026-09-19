@@ -533,7 +533,6 @@ function NewsSection({ session, onOpenLogin }) {
                 />
               ))}
             </div>
-            <span className="mobile-swipe-indicator-text">👈 Vuốt ngang để xem thêm 👉</span>
           </div>
         )}
       </div>
