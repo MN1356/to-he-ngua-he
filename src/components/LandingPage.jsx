@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Clock,
+  Calendar,
   ShieldCheck,
   Tag,
   CreditCard,
@@ -129,7 +130,7 @@ export default function LandingPage({
         window.requestAnimationFrame(() => {
           // Kích hoạt sớm hơn khi tiêu đề phân mục tiếp theo tiến vào tầm nhìn (khoảng 45% chiều cao màn hình)
           const navOffset = Math.round(window.innerHeight * 0.45);
-          const sections = ['about', 'plans', 'news', 'register', 'contact'];
+          const sections = ['about', 'features', 'story', 'plans', 'news', 'register', 'contact'];
 
           const scrollHeight = document.documentElement.scrollHeight;
           const scrollPosition = window.innerHeight + window.scrollY;
@@ -1151,17 +1152,18 @@ export default function LandingPage({
       {/* Top Navbar */}
       <nav className="landing-navbar">
         <div className="landing-brand" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <div className="landing-logo-icon">
-            <Sparkles size={24} />
-          </div>
-          <div>
-            <div className="landing-brand-title">Tò He Ngựa Hé</div>
-            <div className="landing-brand-tagline">Nghệ thuật & Workshop Dân Gian</div>
-          </div>
+          <img 
+            src="/to-he-title-horizontal.png" 
+            alt="Tò He Ngựa Hé" 
+            className="landing-brand-typo"
+            height="40"
+          />
         </div>
 
         <div className="landing-nav-links" ref={navLinksRef}>
           <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className={`landing-nav-link ${activeSection === 'about' ? 'active' : ''}`}>Giới thiệu</a>
+          <a href="#features" onClick={(e) => scrollToSection(e, 'features')} className={`landing-nav-link ${activeSection === 'features' ? 'active' : ''}`}>Hành trình</a>
+          <a href="#story" onClick={(e) => scrollToSection(e, 'story')} className={`landing-nav-link ${activeSection === 'story' ? 'active' : ''}`}>Câu chuyện</a>
           <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className={`landing-nav-link ${activeSection === 'plans' ? 'active' : ''}`}>Gói trải nghiệm</a>
           <a href="#news" onClick={(e) => scrollToSection(e, 'news')} className={`landing-nav-link ${activeSection === 'news' ? 'active' : ''}`}>Truyền thông</a>
           <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className={`landing-nav-link ${activeSection === 'register' ? 'active' : ''}`}>Đăng ký</a>
@@ -1229,13 +1231,12 @@ export default function LandingPage({
               window.scrollTo({ top: 0, behavior: 'smooth' }); 
             }}
           >
-            <div className="landing-logo-icon">
-              <Sparkles size={20} />
-            </div>
-            <div>
-              <div className="landing-brand-title">Tò He Ngựa Hé</div>
-              <div className="landing-brand-tagline">Nghệ thuật Dân Gian</div>
-            </div>
+            <img 
+              src="/to-he-title-horizontal.png" 
+              alt="Tò He Ngựa Hé" 
+              className="landing-brand-typo"
+              height="30"
+            />
           </div>
           <button
             type="button"
@@ -1257,6 +1258,28 @@ export default function LandingPage({
             className={`mobile-drawer-link ${activeSection === 'about' ? 'active' : ''}`}
           >
             <span className="drawer-link-title">Giới thiệu</span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+          <a 
+            href="#features" 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'features');
+            }} 
+            className={`mobile-drawer-link ${activeSection === 'features' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Hành trình 4 bước</span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+          <a 
+            href="#story" 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'story');
+            }} 
+            className={`mobile-drawer-link ${activeSection === 'story' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Câu chuyện di sản</span>
             <ArrowRight size={16} className="drawer-arrow" />
           </a>
           <a 
@@ -1359,18 +1382,38 @@ export default function LandingPage({
               </h1>
             </div>
 
-            <p className="hero-desc">
-              Không gian workshop trải nghiệm nặn tò he truyền thống kết hợp tạo hình nghệ thuật hiện đại. 
-              Thưởng thức đồ uống mát lành, tự tay tạo tác những sản phẩm mang dấu ấn cá nhân và gìn giữ tinh hoa văn hoá.
-            </p>
+            {/* Tagline Quotation */}
+            <div className="hero-tagline-quote">
+              “Di sản không ở đâu xa,<br className="br-mobile-952" /> di sản nằm trong tay ta.”
+            </div>
+
+            {/* Quick Event Info Highlights Strip - Icon -> Nội dung trực tiếp */}
+            <div className="hero-event-strip">
+              <div className="hero-strip-item" title="Hình thức tổ chức">
+                <Palette size={16} className="strip-icon" />
+                <span>Workshop thủ công</span>
+              </div>
+              <div className="hero-strip-item" title="Thời gian">
+                <Clock size={16} className="strip-icon" />
+                <span>14:00 - 17:00, 25/10/2026</span>
+              </div>
+              <div className="hero-strip-item" title="Địa điểm">
+                <MapPin size={16} className="strip-icon" />
+                <span>Hà Nội</span>
+              </div>
+              <div className="hero-strip-item" title="Quy mô">
+                <Users size={16} className="strip-icon" />
+                <span>40 - 50 người</span>
+              </div>
+            </div>
 
             <div className="hero-cta-group">
               <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="btn-hero-primary">
                 <span>Đăng ký tham gia ngay</span>
                 <ArrowRight size={18} className="btn-icon-arrow" />
               </a>
-              <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className="btn-hero-secondary">
-                <span>Xem các gói trải nghiệm</span>
+              <a href="#story" onClick={(e) => scrollToSection(e, 'story')} className="btn-hero-secondary">
+                <span>Khám phá câu chuyện</span>
               </a>
             </div>
           </div>
@@ -1378,8 +1421,8 @@ export default function LandingPage({
 
         {/* Mũi tên nhấp nháy cuộn xuống tiếp (Scroll Indicator) */}
         <a 
-          href="#features"
-          onClick={(e) => scrollToSection(e, 'features')}
+          href="#about"
+          onClick={(e) => scrollToSection(e, 'about')}
           className="hero-scroll-indicator"
           aria-label="Cuộn xuống khám phá tiếp"
           title="Cuộn xuống khám phá tiếp"
@@ -1388,190 +1431,274 @@ export default function LandingPage({
         </a>
       </section>
 
-      {/* Features Grid & Mobile Multitask Carousel */}
-      <div id="features" className="features-carousel-container core-features-container">
-        {/* Nút lướt sang trái < */}
-        <button
-          type="button"
-          className="carousel-nav-btn prev"
-          onClick={handleScrollFeaturesPrev}
-          disabled={!canScrollPrevFeatures}
-          aria-label="Đặc điểm trước"
-          title="Xem đặc điểm trước"
-        >
-          <ChevronLeft size={22} />
-        </button>
-
-        <div 
-          className="features-grid core-features-grid"
-          ref={featuresGridRef}
-          onScroll={handleFeaturesScroll}
-          onTouchStart={() => { isFeatureInteracting.current = true; }}
-          onTouchEnd={() => {
-            setTimeout(() => { isFeatureInteracting.current = false; }, 2500);
-          }}
-          onMouseEnter={() => { isFeatureInteracting.current = true; }}
-          onMouseLeave={() => handleMouseUpOrLeave()}
-          onMouseDown={(e) => handleMouseDown(e, featuresGridRef)}
-          onMouseMove={(e) => handleMouseMove(e, featuresGridRef)}
-          onMouseUp={handleMouseUpOrLeave}
-        >
-          <div 
-            className={`feature-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}
-            onClick={() => {
-              if (hasMouseDraggedRef.current) return;
-              scrollToFeatureIndex(0);
-            }}
-          >
-            <div className="feature-icon-box amber">
-              <ShieldCheck size={24} />
-            </div>
-            <h3>100% Tự Nhiên & An Toàn</h3>
-            <p>Bột nặn làm từ bột gạo nếp thơm dẻo, pha màu bằng rau củ quả tự nhiên, lành tính cho gia đình và trẻ nhỏ.</p>
-          </div>
-
-          <div 
-            className={`feature-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}
-            onClick={() => {
-              if (hasMouseDraggedRef.current) return;
-              scrollToFeatureIndex(1);
-            }}
-          >
-            <div className="feature-icon-box rose">
-              <Users size={24} />
-            </div>
-            <h3>Nghệ Nhân Kèm Cặp</h3>
-            <p>Được nghệ nhân làng nghề hướng dẫn từ kỹ thuật xoay, vê, gắn kết cơ bản đến tạo hình các linh vật yêu thích.</p>
-          </div>
-
-          <div 
-            className={`feature-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}
-            onClick={() => {
-              if (hasMouseDraggedRef.current) return;
-              scrollToFeatureIndex(2);
-            }}
-          >
-            <div className="feature-icon-box emerald">
-              <Coffee size={24} />
-            </div>
-            <h3>Thưởng Thức Đồ Uống</h3>
-            <p>Mỗi vé tham gia đi kèm đồ uống mát lành tự chọn trong không gian mộc mạc, thư thái ngập tràn âm nhạc.</p>
-          </div>
-
-          <div 
-            className={`feature-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}
-            onClick={() => {
-              if (hasMouseDraggedRef.current) return;
-              scrollToFeatureIndex(3);
-            }}
-          >
-            <div className="feature-icon-box indigo">
-              <Sparkles size={24} />
-            </div>
-            <h3>Tác Phẩm Độc Bản</h3>
-            <p>Tự hào mang về nhà những chú tò he ngộ nghĩnh do chính tay bạn tạo nên sau 90 phút trải nghiệm thú vị.</p>
-          </div>
-        </div>
-
-        {/* Nút lướt sang phải > */}
-        <button
-          type="button"
-          className="carousel-nav-btn next"
-          onClick={handleScrollFeaturesNext}
-          disabled={!canScrollNextFeatures}
-          aria-label="Đặc điểm tiếp theo"
-          title="Xem đặc điểm tiếp theo"
-        >
-          <ChevronRight size={22} />
-        </button>
-
-        {/* Mobile Swipe / Dots Indicator */}
-        <div className="mobile-features-controls" style={{ flexDirection: 'column', gap: '0.6rem', marginTop: '0.75rem' }}>
-          <div className="swipe-dots">
-            {[0, 1, 2, 3].map((idx) => (
-              <button
-                key={idx}
-                type="button"
-                aria-label={`Đặc điểm ${idx + 1}`}
-                className={`swipe-dot ${activeFeatureIdx === idx ? 'active' : ''}`}
-                onClick={() => scrollToFeatureIndex(idx)}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* About Section */}
-      <section id="about" className="landing-section" style={{ borderTop: '1px solid var(--card-border)' }}>
+      {/* About Section - Giới thiệu sự kiện & Tóm tắt sự kiện */}
+      <section id="about" className="landing-section">
         <div className="section-header">
-          <span className="section-badge">Câu chuyện văn hoá</span>
-          <h2 className="section-title">Nghệ thuật Tò He — Từ ký ức đến hơi thở hiện đại</h2>
+          <span className="section-badge">Giới thiệu sự kiện</span>
+          <h2 className="section-title">Tò He Ngựa Hé - Khoảng Dừng Chậm Rãi Chạm Vào Di Sản</h2>
+          <div className="section-divider-ornament" aria-hidden="true">
+            <span className="ornament-line" />
+            <span className="ornament-diamond">❖</span>
+            <span className="ornament-line" />
+          </div>
           <p className="section-desc">
-            Tò he không chỉ là món đồ chơi dân gian, mà còn là một tác phẩm điêu khắc nghệ thuật thu nhỏ đầy sức sống và sắc màu của người Việt.
+            “Di sản không ở đâu xa,<br className="br-mobile-952" /> di sản nằm trong tay ta.”
           </p>
         </div>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '2rem',
-          alignItems: 'center'
-        }}>
-          <div style={{
-            background: 'var(--card-bg)',
-            border: '1px solid var(--card-border)',
-            borderRadius: '20px',
-            padding: '2rem',
-            lineHeight: '1.7',
-            color: 'var(--text-main)'
-          }}>
-            <h3 style={{ fontSize: '1.25rem', color: 'var(--accent-gold)', marginBottom: '1rem', fontWeight: '700' }}>
-              🌟 Vì sao có tên "Tò He Ngựa Hé"?
-            </h3>
-            <p style={{ marginBottom: '1rem', color: 'var(--text-muted)' }}>
-              "Tò he" nguyên xưa còn được gọi là "con bánh chim cò" hay "tò te". Hình tượng <strong>chú ngựa phi nước đại</strong> luôn là biểu tượng của sự may mắn, tự do và sức sống mãnh liệt.
-            </p>
-            <p style={{ color: 'var(--text-muted)' }}>
-              Tại <strong>Tò He Ngựa Hé</strong>, chúng tôi kết nối truyền thống ngàn năm của làng nghề với tinh thần sáng tạo trẻ trung, nơi bất kỳ ai cũng có thể trở thành một nghệ nhân của riêng mình.
-            </p>
+        <div className="about-overview-grid">
+          {/* Cột 1: Giới thiệu sự kiện - Phong cách thư tịch cổ & thi văn di sản */}
+          <div className="about-intro-card">
+            {/* Họa tiết góc cổ phong */}
+            <div className="card-traditional-corner top-left" aria-hidden="true" />
+            <div className="card-traditional-corner top-right" aria-hidden="true" />
+            <div className="card-traditional-corner bottom-left" aria-hidden="true" />
+            <div className="card-traditional-corner bottom-right" aria-hidden="true" />
+
+            <div className="about-card-body">
+              <div className="about-heading-wrapper">
+                <div className="seal-tag" title="Triện ấn Tò He Ngựa Hé">
+                  <span>Hé</span>
+                </div>
+                <h3 className="about-card-heading">
+                  Hương Sắc Dân Gian Giữa Đời Sống Hiện Đại
+                </h3>
+              </div>
+
+              <div className="about-divider-ornament" aria-hidden="true">
+                <span className="ornament-line" />
+                <span className="ornament-diamond">❖</span>
+                <span className="ornament-line" />
+              </div>
+
+              <div className="about-article-content">
+                <p className="about-p with-dropcap">
+                  Trong nhịp sống hiện đại vội vã, những món đồ chơi dân gian như tò he tưởng chừng chỉ còn nằm lại trong ký ức tuổi thơ hay qua những trang sách, thước phim. Mấy ai trong chúng ta từng được tự tay nhào bột, pha màu hay lắng nghe ngọn nguồn câu chuyện đằng sau từng hình dáng dân gian mà nghề truyền thống này đang nỗ lực gìn giữ?
+                </p>
+                <p className="about-p">
+                  <strong>Tò He Ngựa Hé</strong> ra đời như một khoảng dừng chậm rãi, nơi bạn không chỉ được chiêm ngưỡng hay lắng nghe, mà còn trực tiếp <em>“chạm và cảm”</em>, tự tay tạo nên di sản cho riêng mình.
+                </p>
+                <p className="about-p">
+                  Lấy cảm hứng từ hình tượng chú ngựa tò he dân gian, sứ giả nối liền quá khứ và hiện tại, workshop mang đến hành trình văn hoá sống động, giúp người trẻ tìm lại niềm vui mộc mạc và sự kết nối bền chặt với cội nguồn.
+                </p>
+              </div>
+
+              {/* Dải liễn thư pháp (Calligraphic Scroll) */}
+              <div className="about-calligraphy-scroll">
+                <span className="scroll-quote-mark left">“</span>
+                <span className="scroll-quote-text">Một tiếng ngựa hí - Hé chuyện Việt xưa.</span>
+                <span className="scroll-quote-mark right">”</span>
+                <div className="scroll-seal-stamp" title="Triện ấn Di Sản">
+                  <span>Di Sản</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div style={{
-            background: 'var(--tag-bg)',
-            border: '1px solid var(--tag-border)',
-            borderRadius: '20px',
-            padding: '2rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.25rem'
-          }}>
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-              <div style={{ background: 'var(--accent-gold)', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
-                <Clock size={20} />
+
+        </div>
+      </section>
+
+      {/* Features Grid & Mobile Multitask Carousel - Hành Trình 4 Bước Trải Nghiệm */}
+      <section id="features" className="landing-section" style={{ paddingBottom: '1rem' }}>
+        <div className="section-header" style={{ marginBottom: '2.5rem' }}>
+          <span className="section-badge">Hành trình trải nghiệm</span>
+          <h2 className="section-title">Hành Trình 4 Bước Trải Nghiệm Trọn Vẹn</h2>
+          <div className="section-divider-ornament" aria-hidden="true">
+            <span className="ornament-line" />
+            <span className="ornament-diamond">❖</span>
+            <span className="ornament-line" />
+          </div>
+          <p className="section-desc">
+            Lấy cảm hứng từ hình tượng chú ngựa tò he dân gian - sứ giả nối liền quá khứ và hiện tại.
+          </p>
+        </div>
+
+        <div className="features-carousel-container core-features-container">
+          {/* Nút lướt sang trái < */}
+          <button
+            type="button"
+            className="carousel-nav-btn prev"
+            onClick={handleScrollFeaturesPrev}
+            disabled={!canScrollPrevFeatures}
+            aria-label="Đặc điểm trước"
+            title="Xem đặc điểm trước"
+          >
+            <ChevronLeft size={22} />
+          </button>
+
+          <div 
+            className="features-grid core-features-grid"
+            ref={featuresGridRef}
+            onScroll={handleFeaturesScroll}
+            onTouchStart={() => { isFeatureInteracting.current = true; }}
+            onTouchEnd={() => {
+              setTimeout(() => { isFeatureInteracting.current = false; }, 2500);
+            }}
+            onMouseEnter={() => { isFeatureInteracting.current = true; }}
+            onMouseLeave={() => handleMouseUpOrLeave()}
+            onMouseDown={(e) => handleMouseDown(e, featuresGridRef)}
+            onMouseMove={(e) => handleMouseMove(e, featuresGridRef)}
+            onMouseUp={handleMouseUpOrLeave}
+          >
+            <div 
+              className={`feature-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}
+              onClick={() => {
+                if (hasMouseDraggedRef.current) return;
+                scrollToFeatureIndex(0);
+              }}
+            >
+              <div className="journey-step-chip">Bước 1 • Nghe</div>
+              <div className="feature-icon-box amber">
+                <Coffee size={24} />
               </div>
-              <div>
-                <h4 style={{ fontWeight: '700', marginBottom: '0.25rem', color: 'var(--text-main)' }}>Thời lượng workshop</h4>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Mỗi buổi kéo dài 90 - 120 phút, thong thả sáng tạo không gò bó thời gian.</p>
-              </div>
+              <h3>Trầm Tích (Nghe)</h3>
+              <p>Đón khách thưởng trà, lắng nghe nghệ nhân "mở hộp ký ức" kể về nguồn gốc và giải mã ý nghĩa các hình tượng tò he cổ truyền.</p>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-              <div style={{ background: 'var(--accent-jade)', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
-                <ShieldCheck size={20} />
+            <div 
+              className={`feature-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}
+              onClick={() => {
+                if (hasMouseDraggedRef.current) return;
+                scrollToFeatureIndex(1);
+              }}
+            >
+              <div className="journey-step-chip">Bước 2 • Nhìn</div>
+              <div className="feature-icon-box rose">
+                <Palette size={24} />
               </div>
-              <div>
-                <h4 style={{ fontWeight: '700', marginBottom: '0.25rem', color: 'var(--text-main)' }}>Đầy đủ dụng cụ & vật liệu</h4>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Cung cấp sẵn que tre, lược tạo vân, bột nặn đủ 7 sắc màu cơ bản.</p>
-              </div>
+              <h3>Khởi Sắc (Nhìn)</h3>
+              <p>Khám phá bí mật của bột gạo, cách phối màu tự nhiên và tận mắt chiêm ngưỡng nghệ nhân thị phạm kỹ thuật nặn tò he điêu luyện.</p>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-              <div style={{ background: 'var(--primary)', color: '#ffffff', borderRadius: '10px', padding: '0.4rem', marginTop: 2 }}>
-                <Users size={20} />
+            <div 
+              className={`feature-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}
+              onClick={() => {
+                if (hasMouseDraggedRef.current) return;
+                scrollToFeatureIndex(2);
+              }}
+            >
+              <div className="journey-step-chip">Bước 3 • Chạm</div>
+              <div className="feature-icon-box emerald">
+                <Sparkles size={24} />
               </div>
-              <div>
-                <h4 style={{ fontWeight: '700', marginBottom: '0.25rem', color: 'var(--text-main)' }}>Phù hợp mọi đối tượng</h4>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Từ các em nhỏ khám phá xúc giác đến người lớn xả stress sau giờ làm.</p>
+              <h3>Tạc Hình (Chạm)</h3>
+              <p>Trực tiếp cầm bột, chọn màu và tự tay thả hồn tạo nên tác phẩm tò he mang đậm dấu ấn cá nhân dưới sự hướng dẫn tỉ mỉ của nghệ nhân.</p>
+            </div>
+
+            <div 
+              className={`feature-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}
+              onClick={() => {
+                if (hasMouseDraggedRef.current) return;
+                scrollToFeatureIndex(3);
+              }}
+            >
+              <div className="journey-step-chip">Bước 4 • Chia sẻ</div>
+              <div className="feature-icon-box indigo">
+                <Users size={24} />
+              </div>
+              <h3>Trưng Tích (Chia sẻ)</h3>
+              <p>Cùng nhau hội tụ thành một "phiên chợ tò he" thu nhỏ, viết nên câu chuyện cho tác phẩm, tham gia mini game Khai Hội nhận giải thưởng và gói tác phẩm cẩn thận mang về.</p>
+            </div>
+          </div>
+
+          {/* Nút lướt sang phải > */}
+          <button
+            type="button"
+            className="carousel-nav-btn next"
+            onClick={handleScrollFeaturesNext}
+            disabled={!canScrollNextFeatures}
+            aria-label="Đặc điểm tiếp theo"
+            title="Xem đặc điểm tiếp theo"
+          >
+            <ChevronRight size={22} />
+          </button>
+
+          {/* Mobile Swipe / Dots Indicator */}
+          <div className="mobile-features-controls" style={{ flexDirection: 'column', gap: '0.6rem', marginTop: '0.75rem' }}>
+            <div className="swipe-dots">
+              {[0, 1, 2, 3].map((idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-label={`Bước ${idx + 1}`}
+                  className={`swipe-dot ${activeFeatureIdx === idx ? 'active' : ''}`}
+                  onClick={() => scrollToFeatureIndex(idx)}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Story Section - Khi Tiếng Vó Ngựa Đánh Thức Ký Ức Xưa */}
+      <section id="story" className="landing-section story-section">
+        <div className="section-header">
+          <span className="section-badge">Câu chuyện di sản</span>
+          <h2 className="section-title">Khi Tiếng Vó Ngựa Đánh Thức Ký Ức Xưa</h2>
+          <div className="section-divider-ornament" aria-hidden="true">
+            <span className="ornament-line" />
+            <span className="ornament-diamond">❖</span>
+            <span className="ornament-line" />
+          </div>
+          <p className="section-desc">
+            “Một tiếng ngựa hí - Hé chuyện Việt xưa.”
+          </p>
+        </div>
+
+        <div className="story-container">
+          <div className="story-card">
+            {/* Họa tiết góc cổ phong */}
+            <div className="card-traditional-corner top-left" aria-hidden="true" />
+            <div className="card-traditional-corner top-right" aria-hidden="true" />
+            <div className="card-traditional-corner bottom-left" aria-hidden="true" />
+            <div className="card-traditional-corner bottom-right" aria-hidden="true" />
+
+            <div className="story-grid">
+              <div className="story-media-col">
+                <div className="story-mascot-wrapper">
+                  <img 
+                    src="/to-he-mascot-green.png" 
+                    alt="Linh vật Tò He Ngựa Hé" 
+                    className="story-mascot-img"
+                    loading="lazy"
+                  />
+                </div>
+              </div>
+
+              <div className="story-text-col">
+                <p className="story-p-lead with-dropcap">
+                  Thuở nhỏ, tò he là cả một khoảng trời kỳ diệu mỗi lần theo mẹ dạo chợ quê hay hội làng. Nhưng lớn lên, giữa nhịp sống hiện đại hối hả, khoảng cách giữa người trẻ và các giá trị thủ công truyền thống cứ ngày một dài thêm.
+                </p>
+
+                <blockquote className="story-quote-card">
+                  <div className="story-quote-icon">“</div>
+                  <p className="story-quote-text">
+                    Chúng mình tin rằng: Di sản không chỉ nằm yên trong tủ kính bảo tàng. Di sản chỉ thực sự sống khi nó tiếp tục được tiếp nối và hiện diện trong đời sống hôm nay.
+                  </p>
+                </blockquote>
+
+                <p className="story-p">
+                  <strong>“Một tiếng ngựa hí - Hé chuyện Việt xưa”</strong>. Hình tượng chú ngựa tò he với đôi bờ mây cuộn, sắc màu rực rỡ cất tiếng hí như một lời gọi đáp nhẹ nhàng từ quá khứ, đánh thức những giá trị dân gian đang ngủ yên.
+                </p>
+
+                <p className="story-p">
+                  Đến với workshop <strong>Tò He Ngựa Hé</strong>, bạn không chỉ là một người quan sát bên ngoài, mà chính bạn sẽ là người tiếp nối dòng chảy văn hóa ấy, để bảo tồn và gìn giữ những giá trị đẹp đẽ của nghề thủ công tò he hàng trăm năm tuổi.
+                </p>
+
+                <div className="story-highlight-footer">
+                  <div className="story-final-tagline">
+                    <span>Suy cho cùng: <strong>"Di sản không ở đâu xa, di sản nằm trong tay ta."</strong></span>
+                  </div>
+                  <a 
+                    href="#register" 
+                    onClick={(e) => scrollToSection(e, 'register')} 
+                    className="btn-hero-primary story-cta-btn"
+                  >
+                    <span>Tham gia cùng chúng mình</span>
+                    <ArrowRight size={17} />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
@@ -1583,6 +1710,11 @@ export default function LandingPage({
         <div className="section-header">
           <span className="section-badge">Bảng giá & Dịch vụ</span>
           <h2 className="section-title">Các Gói Trải Nghiệm Workshop</h2>
+          <div className="section-divider-ornament" aria-hidden="true">
+            <span className="ornament-line" />
+            <span className="ornament-diamond">❖</span>
+            <span className="ornament-line" />
+          </div>
           <p className="section-desc">
             Chọn gói trải nghiệm phù hợp với số lượng thành viên và nhu cầu của bạn.
           </p>
@@ -1720,10 +1852,15 @@ export default function LandingPage({
       </Suspense>
 
       {/* Registration Section - 3 Tabs Flow */}
-      <section id="register" className="landing-section" style={{ borderTop: '1px solid var(--card-border)' }}>
+      <section id="register" className="landing-section" style={{ borderTop: '1px solid var(--card-border)', paddingBottom: '2.5rem' }}>
         <div className="section-header">
           <span className="section-badge">Đặt chỗ trực tuyến</span>
           <h2 className="section-title">Đăng Ký Tham Gia Workshop</h2>
+          <div className="section-divider-ornament" aria-hidden="true">
+            <span className="ornament-line" />
+            <span className="ornament-diamond">❖</span>
+            <span className="ornament-line" />
+          </div>
           <p className="section-desc">
             Quy trình 3 bước đơn giản: Chọn gói, xác nhận thông tin và thanh toán quét mã SePay nhanh chóng.
           </p>
@@ -1734,12 +1871,12 @@ export default function LandingPage({
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          {/* Mobile Swipe Guide Hint */}
-          <div className="mobile-swipe-guide">
-            {currentTab === 1 && <span>💡 Mẹo trên điện thoại: Vuốt sang trái ← để sang bước kế tiếp</span>}
-            {currentTab === 2 && <span>💡 Mẹo: Vuốt phải → quay lại, vuốt trái ← xác nhận thanh toán</span>}
-            {currentTab === 3 && !paymentConfirmed && <span>💡 Mẹo: Vuốt sang phải → để quay lại đơn đặt</span>}
-          </div>
+          {/* Họa tiết góc cổ phong */}
+          <div className="card-traditional-corner top-left" aria-hidden="true" />
+          <div className="card-traditional-corner top-right" aria-hidden="true" />
+          <div className="card-traditional-corner bottom-left" aria-hidden="true" />
+          <div className="card-traditional-corner bottom-right" aria-hidden="true" />
+
           {/* Stepper Header */}
           <div className="reg-stepper">
             <button 
@@ -2344,121 +2481,77 @@ export default function LandingPage({
       <footer id="contact" className="landing-footer">
         <div className="footer-inner-4col">
           <div className="footer-col">
-            <div className="landing-brand" style={{ marginBottom: '1rem' }}>
-              <div className="landing-logo-icon" style={{ width: 36, height: 36 }}>
-                <Sparkles size={20} />
-              </div>
-              <div className="landing-brand-title">Tò He Ngựa Hé</div>
+            <div className="landing-brand" style={{ marginBottom: '0.45rem', cursor: 'pointer' }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              <img 
+                src="/to-he-title-horizontal.png" 
+                alt="Tò He Ngựa Hé" 
+                className="landing-brand-typo landing-brand-typo-footer"
+                height="42"
+              />
             </div>
             <p>
-              Không gian sáng tạo và trải nghiệm văn hoá nghệ thuật nặn tò he truyền thống Việt Nam. 
-              Mang nét đẹp dân gian đến gần hơn với cuộc sống hiện đại.
+              Workshop nặn tò he lấy cảm hứng từ di sản văn hóa Việt. <em>"Một tiếng ngựa hí - Hé chuyện Việt xưa"</em>. Di sản không ở đâu xa, di sản nằm trong tay ta.
             </p>
+            <div className="footer-lead-contacts">
+              <div className="footer-lead-item">
+                <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}
+                <a href="tel:0349081365" className="lead-phone">0349081365</a>{' '}
+                <span className="lead-name">(Ms. Trần Oanh)</span>
+              </div>
+              <div className="footer-lead-item">
+                <span className="lead-role">Trưởng Ban Truyền thông:</span>{' '}
+                <a href="tel:0393029010" className="lead-phone">0393029010</a>{' '}
+                <span className="lead-name">(Ms. Mai Trang)</span>
+              </div>
+            </div>
           </div>
 
-          <div className="footer-col">
-            <h4>Thông Tin Liên Hệ</h4>
-            <ul>
-              <li style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <Phone size={15} style={{ color: 'var(--accent-gold)' }} />
-                <span>Hotline: 0988.xxx.xxx</span>
-              </li>
-              <li style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <Mail size={15} style={{ color: 'var(--accent-gold)' }} />
-                <span>tohenguahe@gmail.com</span>
-              </li>
-              <li style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <MapPin size={15} style={{ color: 'var(--accent-gold)' }} />
-                <span>Hà Nội / TP. Hồ Chí Minh</span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="footer-col">
-            <h4>Liên Kết Nhanh</h4>
-            <ul>
-              <li><a href="#about" onClick={(e) => scrollToSection(e, 'about')}>Về chúng tôi</a></li>
-              <li><a href="#plans" onClick={(e) => scrollToSection(e, 'plans')}>Bảng giá dịch vụ</a></li>
-              <li><a href="#news" onClick={(e) => scrollToSection(e, 'news')}>Bản tin truyền thông</a></li>
-              <li><a href="#register" onClick={(e) => scrollToSection(e, 'register')}>Đăng ký trải nghiệm</a></li>
-              <li><a href="#contact" onClick={(e) => scrollToSection(e, 'contact')}>Thông tin liên hệ</a></li>
-              <li>
-                <button 
-                  type="button"
-                  className="footer-admin-link"
-                  onClick={onGoAdmin}
-                >
-                  <Lock size={13} />
-                  <span>Cổng Quản Trị Viên</span>
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div className="footer-col">
+          <div className="footer-col footer-col-social">
             <h4>Liên hệ</h4>
-            <div className="social-buttons-grid">
+            <div className="social-pill-list">
               <a 
                 href="https://facebook.com/tohenguahe" 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="social-btn facebook"
-                title="Theo dõi Fanpage Facebook"
-                aria-label="Facebook Fanpage"
+                className="social-pill-item facebook"
+                title="Theo dõi Facebook: Tò He Ngựa Hé"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-                </svg>
+                <span className="social-pill-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">Tò He Ngựa Hé</span>
               </a>
 
               <a 
                 href="https://www.tiktok.com/@t.he.nga.h" 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="social-btn tiktok"
-                title="Kênh TikTok Video Sáng Tạo"
-                aria-label="TikTok"
+                className="social-pill-item tiktok"
+                title="Theo dõi TikTok: @t.he.nga.h"
               >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>
-                </svg>
+                <span className="social-pill-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">@t.he.nga.h</span>
               </a>
 
               <a 
                 href="https://www.threads.com/@_tohenguahe_?hl=vi" 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="social-btn threads"
-                title="Theo dõi Threads Tò He Ngựa Hé"
-                aria-label="Threads"
+                className="social-pill-item threads"
+                title="Theo dõi Threads: @_tohenguahe_"
               >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/>
-                </svg>
-              </a>
-
-              <a 
-                href="https://zalo.me" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="social-btn zalo"
-                title="Tư vấn nhanh qua Zalo"
-                aria-label="Zalo"
-              >
-                <span style={{ fontWeight: '900', fontSize: '0.82rem', letterSpacing: '-0.02em' }}>Zalo</span>
-              </a>
-
-              <a 
-                href="https://youtube.com" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="social-btn youtube"
-                title="Kênh video YouTube"
-                aria-label="YouTube"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-                </svg>
+                <span className="social-pill-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">@_tohenguahe_</span>
               </a>
             </div>
           </div>
@@ -2466,16 +2559,6 @@ export default function LandingPage({
 
         <div className="footer-bottom">
           <div>© 2026 Tò He Ngựa Hé. Bản quyền thuộc về dự án.</div>
-          <div>
-            <button 
-              type="button"
-              className="footer-admin-link"
-              onClick={onGoAdmin}
-            >
-              <Lock size={14} />
-              <span>Đăng nhập Quản Trị</span>
-            </button>
-          </div>
         </div>
       </footer>
     </div>

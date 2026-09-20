@@ -63,7 +63,7 @@ const DEFAULT_POSTS = [
     title: 'Triển lãm mini: Khi linh vật dân gian gặp gỡ phong cách tạo hình hiện đại',
     category: 'Cộng đồng sáng tạo',
     author: 'CLB Sáng Tạo Tò He Trẻ',
-    image_url: '/to-he-ngua-he-concept.jpg',
+    image_url: '/to-he-mascot-run.webp',
     image_alt: 'Tác phẩm tò he tạo hình linh vật ngựa hé độc bản kết hợp tranh thủy mặc phong cảnh',
     image_caption: 'Linh vật Ngựa Hé - Biểu tượng sáng tạo kết nối giữa truyền thống dân gian và mỹ thuật đương đại',
     summary: 'Chiêm ngưỡng những tác phẩm tò he độc bản được các bạn học viên sáng tạo: từ 12 con giáp cách điệu đến các nhân vật truyện tranh ngộ nghĩnh.',
@@ -82,7 +82,7 @@ function NewsSection({ session, onOpenLogin }) {
       if (saved) {
         let parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const localImages = ['/news-workshop.jpg', '/news-artisan.jpg', '/news-cafe.jpg', '/to-he-ngua-he-concept.jpg'];
+          const localImages = ['/news-workshop.jpg', '/news-artisan.jpg', '/news-cafe.jpg', '/to-he-mascot-run.webp'];
           const defaultAlts = [
             'Không gian trải nghiệm tự tay nặn tò he hình ngựa hé và hoa sen tại workshop Tò He Ngựa Hé',
             'Nghệ nhân làng nghề Xuân La tỉ mỉ nặn tò he hình ngựa hé truyền thống trên que tre',
@@ -359,6 +359,11 @@ function NewsSection({ session, onOpenLogin }) {
       <div className="section-header">
         <span className="section-badge">Bản tin & Truyền thông</span>
         <h2 className="section-title">Dấu Ấn Tò He & Nhịp Đập Sự Kiện</h2>
+        <div className="section-divider-ornament" aria-hidden="true">
+          <span className="ornament-line" />
+          <span className="ornament-diamond">❖</span>
+          <span className="ornament-line" />
+        </div>
         <p className="section-desc">
           Cập nhật các hoạt động workshop, góc văn hoá dân gian, tin tức báo chí và câu chuyện sáng tạo từ Tò He Ngựa Hé.
         </p>

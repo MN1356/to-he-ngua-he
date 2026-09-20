@@ -22,8 +22,8 @@ const SUGGESTED_IMAGES = [
     title: 'Không gian trà & workshop ấm cúng'
   },
   {
-    url: '/to-he-ngua-he-concept.jpg',
-    title: 'Tác phẩm Tò He Ngựa Hé độc bản'
+    url: '/to-he-mascot-run.webp',
+    title: 'Linh vật Tò He Ngựa Hé độc bản'
   }
 ];
 
