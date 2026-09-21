@@ -30,6 +30,15 @@ export default function AdminPage({ onGoHome, theme = 'dark', onToggleTheme }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef(null);
 
+  // Cập nhật tiêu đề trang trên trình duyệt (tab title)
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = 'Quản trị | Workshop Tò He Ngựa Hé';
+    return () => {
+      document.title = prevTitle || 'Workshop Tò He Ngựa Hé';
+    };
+  }, []);
+
   // Đóng dropdown tài khoản khi click ra ngoài
   useEffect(() => {
     const handleClickOutside = (event) => {

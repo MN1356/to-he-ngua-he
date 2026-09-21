@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, memo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { supabase } from '../supabaseClient';
 import {
   Tag,
@@ -50,7 +50,7 @@ function AdminDashboard({ onNavigateToSection }) {
         supabase.from('registration').select('id, created_at'),
         supabase.from('payment').select('id, amount, coupon_id'),
         supabase.from('post').select('id, featured'),
-        supabase.from('checkin').select('id')
+        supabase.from('checkin').select('user_id')
       ]);
 
       // Helper an toàn lấy dữ liệu hoặc fallback khi có lỗi kết nối Supabase
@@ -75,7 +75,7 @@ function AdminDashboard({ onNavigateToSection }) {
         parseResult(regRes, 'registration?select=id,created_at'),
         parseResult(payRes, 'payment?select=id,amount,coupon_id'),
         parseResult(postRes, 'post?select=id,featured'),
-        parseResult(checkinRes, 'checkin?select=id')
+        parseResult(checkinRes, 'checkin?select=user_id')
       ]);
 
       // Posts: hỗ trợ fallback localStorage
@@ -240,15 +240,55 @@ function AdminDashboard({ onNavigateToSection }) {
     return { points, isDemo: false, maxVal };
   }, [registrations, chartRange]);
 
-  // SVG Chart Dimensions
-  const chartWidth = 720;
-  const chartHeight = 240;
-  const padLeft = 45;
-  const padRight = 25;
-  const padTop = 25;
-  const padBottom = 35;
-  const plotW = chartWidth - padLeft - padRight;
-  const plotH = chartHeight - padTop - padBottom;
+  // Responsive SVG Chart Dimensions
+  const chartWrapperRef = useRef(null);
+  const [containerWidth, setContainerWidth] = useState(720);
+
+  useEffect(() => {
+    if (!chartWrapperRef.current) return;
+    const updateWidth = () => {
+      if (chartWrapperRef.current) {
+        const w = chartWrapperRef.current.clientWidth;
+        if (w > 0) setContainerWidth(Math.round(w));
+      }
+    };
+    updateWidth();
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const w = entry.contentRect?.width || chartWrapperRef.current?.clientWidth;
+        if (w > 0) setContainerWidth(Math.round(w));
+      }
+    });
+    observer.observe(chartWrapperRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const chartWidth = containerWidth > 0 ? containerWidth : 720;
+  const isMobile = chartWidth < 600;
+  const chartHeight = isMobile ? 210 : 250;
+  const padLeft = isMobile ? 36 : 45;
+  const padRight = isMobile ? 18 : 25;
+  const padTop = isMobile ? 18 : 24;
+  const padBottom = isMobile ? 28 : 34;
+  const plotW = Math.max(chartWidth - padLeft - padRight, 10);
+  const plotH = Math.max(chartHeight - padTop - padBottom, 10);
+
+  // Hiển thị nhãn ngày thông minh tránh chồng chéo khi màn hình nhỏ
+  const showDateLabel = (idx, total) => {
+    if (total <= 6) return true;
+    if (isMobile) {
+      const step = Math.ceil(total / 4);
+      return idx === 0 || idx === total - 1 || idx % step === 0;
+    }
+    if (chartWidth < 850) {
+      const step = Math.ceil(total / 7);
+      return idx === 0 || idx === total - 1 || idx % step === 0;
+    }
+    if (total > 20) {
+      return idx === 0 || idx === total - 1 || idx % 2 === 0;
+    }
+    return true;
+  };
 
   const svgCoords = useMemo(() => {
     const { points, maxVal } = chartData;
@@ -261,17 +301,10 @@ function AdminDashboard({ onNavigateToSection }) {
       return { x, y, point: p };
     });
 
-    // Generate smooth or direct SVG path
+    // Generate straight line SVG path (các đoạn thẳng trực tiếp)
     let pathD = `M ${coords[0].x} ${coords[0].y}`;
     for (let i = 1; i < coords.length; i++) {
-      // Bézier curve smoothing
-      const prev = coords[i - 1];
-      const cur = coords[i];
-      const cx1 = prev.x + (cur.x - prev.x) / 2;
-      const cy1 = prev.y;
-      const cx2 = prev.x + (cur.x - prev.x) / 2;
-      const cy2 = cur.y;
-      pathD += ` C ${cx1} ${cy1}, ${cx2} ${cy2}, ${cur.x} ${cur.y}`;
+      pathD += ` L ${coords[i].x} ${coords[i].y}`;
     }
 
     // Area closed path
@@ -279,7 +312,7 @@ function AdminDashboard({ onNavigateToSection }) {
     const areaD = `${pathD} L ${last.x} ${padTop + plotH} L ${coords[0].x} ${padTop + plotH} Z`;
 
     return { pathD, areaD, circleCoords: coords };
-  }, [chartData]);
+  }, [chartData, plotW, plotH, padLeft, padTop]);
 
   return (
     <div className="admin-dashboard-wrapper">
@@ -318,12 +351,11 @@ function AdminDashboard({ onNavigateToSection }) {
             <div className="stat-icon-wrapper icon-gold">
               <Tag size={22} />
             </div>
-            <span className="stat-badge badge-active">
-              {stats.activeCoupons} Đã bật
-            </span>
+            <div className="stat-metric-group">
+              <span className="stat-value">{stats.totalCoupons}</span>
+              <span className="stat-label">Mã Giảm Giá</span>
+            </div>
           </div>
-          <div className="stat-value">{stats.totalCoupons}</div>
-          <div className="stat-label">Mã Giảm Giá</div>
           <div className="stat-sub-info">
             <span>Đã bật: <strong>{stats.activeCoupons}</strong></span>
             <span className="dot-sep">•</span>
@@ -339,12 +371,11 @@ function AdminDashboard({ onNavigateToSection }) {
             <div className="stat-icon-wrapper icon-teal">
               <Layers size={22} />
             </div>
-            <span className="stat-badge badge-neutral">
-              {stats.totalPlans} Gói
-            </span>
+            <div className="stat-metric-group">
+              <span className="stat-value">{stats.totalPlans}</span>
+              <span className="stat-label">Gói Dịch Vụ</span>
+            </div>
           </div>
-          <div className="stat-value">{stats.totalPlans}</div>
-          <div className="stat-label">Gói Dịch Vụ</div>
           <div className="stat-sub-info">
             {stats.totalPlans > 0 ? (
               <span>Từ <strong>{stats.minPrice.toLocaleString('vi-VN')}đ</strong> - <strong>{stats.maxPrice.toLocaleString('vi-VN')}đ</strong></span>
@@ -360,12 +391,11 @@ function AdminDashboard({ onNavigateToSection }) {
             <div className="stat-icon-wrapper icon-blue">
               <UserCheck size={22} />
             </div>
-            <span className="stat-badge badge-success">
-              {stats.totalRegistrations} Khách
-            </span>
+            <div className="stat-metric-group">
+              <span className="stat-value">{stats.totalRegistrations}</span>
+              <span className="stat-label">Người Đăng Ký</span>
+            </div>
           </div>
-          <div className="stat-value">{stats.totalRegistrations}</div>
-          <div className="stat-label">Người Đăng Ký</div>
           <div className="stat-sub-info">
             <span>Đã check-in: <strong>{stats.totalCheckins}</strong></span>
             <span className="dot-sep">•</span>
@@ -379,12 +409,11 @@ function AdminDashboard({ onNavigateToSection }) {
             <div className="stat-icon-wrapper icon-green">
               <CreditCard size={22} />
             </div>
-            <span className="stat-badge badge-success">
-              {stats.totalPayments} Đã thực hiện
-            </span>
+            <div className="stat-metric-group">
+              <span className="stat-value">{stats.totalPayments}</span>
+              <span className="stat-label">Giao Dịch Thanh Toán</span>
+            </div>
           </div>
-          <div className="stat-value">{stats.totalPayments}</div>
-          <div className="stat-label">Giao Dịch Thanh Toán</div>
           <div className="stat-sub-info">
             <span>Doanh thu: <strong>{stats.totalRevenue.toLocaleString('vi-VN')} đ</strong></span>
             <span className="dot-sep">•</span>
@@ -398,12 +427,11 @@ function AdminDashboard({ onNavigateToSection }) {
             <div className="stat-icon-wrapper icon-purple">
               <Newspaper size={22} />
             </div>
-            <span className="stat-badge badge-neutral">
-              {stats.featuredPosts} Nổi bật
-            </span>
+            <div className="stat-metric-group">
+              <span className="stat-value">{stats.totalPosts}</span>
+              <span className="stat-label">Bài Viết Truyền Thông</span>
+            </div>
           </div>
-          <div className="stat-value">{stats.totalPosts}</div>
-          <div className="stat-label">Bài Viết Truyền Thông</div>
           <div className="stat-sub-info">
             <span>Nổi bật: <strong>{stats.featuredPosts}</strong></span>
             <span className="dot-sep">•</span>
@@ -417,12 +445,11 @@ function AdminDashboard({ onNavigateToSection }) {
             <div className="stat-icon-wrapper icon-gold">
               <CheckCircle2 size={22} />
             </div>
-            <span className="stat-badge badge-gold">
-              {stats.checkinRate}% Có mặt
-            </span>
+            <div className="stat-metric-group">
+              <span className="stat-value">{stats.totalCheckins}</span>
+              <span className="stat-label">Khách Đã Check-in Thực Tế</span>
+            </div>
           </div>
-          <div className="stat-value">{stats.totalCheckins}</div>
-          <div className="stat-label">Khách Đã Check-in Thực Tế</div>
           <div className="stat-sub-info">
             <span>Trên tổng số: <strong>{stats.totalRegistrations} khách đăng ký</strong></span>
           </div>
@@ -477,10 +504,10 @@ function AdminDashboard({ onNavigateToSection }) {
             </div>
           )}
 
-          <div className="svg-wrapper" style={{ position: 'relative' }}>
+          <div className="svg-wrapper" ref={chartWrapperRef} style={{ position: 'relative', width: '100%' }}>
             <svg
               viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-              preserveAspectRatio="xMidYMid meet"
+              style={{ width: '100%', height: `${chartHeight}px`, display: 'block' }}
               className="growth-svg"
             >
               <defs>
@@ -506,11 +533,11 @@ function AdminDashboard({ onNavigateToSection }) {
                       strokeOpacity={0.4}
                     />
                     <text
-                      x={padLeft - 10}
+                      x={padLeft - 8}
                       y={y + 4}
                       textAnchor="end"
                       fill="var(--text-muted)"
-                      fontSize="11"
+                      fontSize={isMobile ? '10.5' : '11.5'}
                     >
                       {val}
                     </text>
@@ -529,7 +556,7 @@ function AdminDashboard({ onNavigateToSection }) {
                   d={svgCoords.pathD}
                   fill="none"
                   stroke="#3ba3b8"
-                  strokeWidth="3.5"
+                  strokeWidth={isMobile ? '2.5' : '3.2'}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   filter="url(#glow)"
@@ -554,27 +581,30 @@ function AdminDashboard({ onNavigateToSection }) {
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r="5"
+                    r={isMobile ? 4 : 5}
                     fill="var(--card-bg)"
                     stroke="#f0cb5b"
-                    strokeWidth="2.5"
+                    strokeWidth={isMobile ? 2 : 2.5}
                     className="chart-dot"
                     style={{ cursor: 'pointer' }}
                     onMouseEnter={() => setActiveTooltip(pt)}
                     onMouseLeave={() => setActiveTooltip(null)}
+                    onClick={() => setActiveTooltip((cur) => (cur?.point === pt.point ? null : pt))}
                   />
 
                   {/* Date label at bottom */}
-                  <text
-                    x={pt.x}
-                    y={chartHeight - 10}
-                    textAnchor="middle"
-                    fill="var(--text-muted)"
-                    fontSize="11"
-                    fontWeight="500"
-                  >
-                    {pt.point.date}
-                  </text>
+                  {showDateLabel(i, svgCoords.circleCoords.length) && (
+                    <text
+                      x={pt.x}
+                      y={chartHeight - (isMobile ? 7 : 9)}
+                      textAnchor="middle"
+                      fill="var(--text-muted)"
+                      fontSize={isMobile ? '10.5' : '11.5'}
+                      fontWeight="500"
+                    >
+                      {pt.point.date}
+                    </text>
+                  )}
                 </g>
               ))}
             </svg>
@@ -633,7 +663,7 @@ function AdminDashboard({ onNavigateToSection }) {
           </div>
           <div className="quick-link-content">
             <h4>Xem Danh Sách Check-in</h4>
-            <p>Kiểm tra danh sách {stats.totalCheckins} người đã check-in thực tế (chế độ chỉ xem).</p>
+            <p>Kiểm tra danh sách {stats.totalCheckins} người đã check-in tại sự kiện.</p>
           </div>
           <ArrowUpRight size={20} className="quick-link-arrow" />
         </div>
@@ -644,7 +674,7 @@ function AdminDashboard({ onNavigateToSection }) {
           </div>
           <div className="quick-link-content">
             <h4>Chỉnh Sửa & Quản Lý Dữ Liệu</h4>
-            <p>Quản lý chi tiết 5 bảng dữ liệu: Coupon, Gói dịch vụ, Đăng ký, Thanh toán, Bài viết.</p>
+            <p>Quản lý chi tiết Coupon, Gói dịch vụ, Đăng ký, Thanh toán, Bài viết.</p>
           </div>
           <ArrowUpRight size={20} className="quick-link-arrow" />
         </div>

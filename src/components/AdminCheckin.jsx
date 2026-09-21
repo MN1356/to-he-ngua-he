@@ -11,7 +11,6 @@ import {
   Layers,
   AlertCircle,
   Clock,
-  Shield,
   CheckCircle2,
   ChevronLeft,
   ChevronRight
@@ -36,7 +35,7 @@ function AdminCheckin() {
       const [cRes, rRes, pRes] = await Promise.allSettled([
         supabase
           .from('checkin')
-          .select('id, user_id, checkin_time, created_at')
+          .select('user_id, checkin_time')
           .order('checkin_time', { ascending: false }),
         supabase
           .from('registration')
@@ -61,7 +60,7 @@ function AdminCheckin() {
       };
 
       const [checkins, registrations, plans] = await Promise.all([
-        parseOrFallback(cRes, 'checkin?select=id,user_id,checkin_time,created_at&order=checkin_time.desc'),
+        parseOrFallback(cRes, 'checkin?select=user_id,checkin_time&order=checkin_time.desc'),
         parseOrFallback(rRes, 'registration?select=id,name,phone,email,plan_id'),
         parseOrFallback(pRes, 'plan?select=id,name,price')
       ]);
@@ -182,12 +181,47 @@ function AdminCheckin() {
   return (
     <div className="admin-checkin-wrapper">
       {/* Subpage Header */}
-      <div className="admin-subpage-header">
-        <div>
-          <h2 className="admin-subpage-title">Check-in (Chỉ xem)</h2>
+      <div className="admin-subpage-header checkin-unified-header">
+        <div className="checkin-header-left">
+          <div className="checkin-title-row">
+            <h2 className="admin-subpage-title" style={{ marginBottom: 0 }}>Danh sách Check-in</h2>
+          </div>
+
+          <div className="checkin-badges-bar">
+            <span className="checkin-mini-badge badge-count">
+              <UserCheck size={14} />
+              <span>Đã check-in: <strong>{checkinList.length}</strong></span>
+            </span>
+
+            <span className="checkin-mini-badge badge-sync">
+              <Clock size={14} />
+              <span>Đồng bộ: <strong>{lastSync ? lastSync.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'}</strong></span>
+            </span>
+          </div>
         </div>
 
         <div className="subpage-header-actions">
+          <div className="search-bar">
+            <Search size={16} className="search-icon" />
+            <input
+              type="text"
+              placeholder="Tìm theo tên, SĐT, email..."
+              value={searchTerm}
+              onChange={handleSearchChange}
+            />
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary-action"
+            onClick={handleExportCSV}
+            disabled={filteredCheckins.length === 0}
+            title="Tải danh sách check-in dưới dạng file CSV"
+          >
+            <Download size={15} />
+            <span className="hide-mobile">Xuất CSV</span>
+          </button>
+
           <button
             type="button"
             className={`btn-sync-refresh ${refreshing ? 'spinning' : ''}`}
@@ -208,78 +242,12 @@ function AdminCheckin() {
         </div>
       )}
 
-      {/* Overview Stat Cards */}
-      <div className="checkin-summary-cards">
-        <div className="checkin-stat-box">
-          <div className="checkin-stat-icon">
-            <UserCheck size={26} color="#34d399" />
-          </div>
-          <div>
-            <div className="checkin-stat-num">{checkinList.length}</div>
-            <div className="checkin-stat-title">Đã Check-in</div>
-          </div>
-        </div>
-
-        <div className="checkin-stat-box">
-          <div className="checkin-stat-icon">
-            <Clock size={26} color="#f0cb5b" />
-          </div>
-          <div>
-            <div className="checkin-stat-num">
-              {lastSync ? lastSync.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'}
-            </div>
-            <div className="checkin-stat-title">Đồng Bộ Lúc</div>
-          </div>
-        </div>
-
-        <div className="checkin-stat-box">
-          <div className="checkin-stat-icon">
-            <Shield size={26} color="#3ba3b8" />
-          </div>
-          <div>
-            <div className="checkin-stat-num">Realtime</div>
-            <div className="checkin-stat-title">Tự Động Cập Nhật</div>
-          </div>
-        </div>
-      </div>
-
       {/* Main Checkin Table Card */}
       <div className="admin-card">
-        <div className="table-card-toolbar">
-          <div className="toolbar-title-wrap">
-            <h3 className="toolbar-card-title">Danh Sách Khách Đã Check-in</h3>
-            <span className="count-badge">
-              {filteredCheckins.length} khách
-            </span>
-          </div>
-
-          <div className="toolbar-actions">
-            <div className="search-bar">
-              <Search size={16} className="search-icon" />
-              <input
-                type="text"
-                placeholder="Tìm theo tên, SĐT, email..."
-                value={searchTerm}
-                onChange={handleSearchChange}
-              />
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-export"
-              onClick={handleExportCSV}
-              disabled={filteredCheckins.length === 0}
-              title="Tải danh sách check-in dưới dạng file CSV"
-            >
-              <Download size={16} />
-              <span className="hide-mobile">Xuất CSV</span>
-            </button>
-          </div>
-        </div>
 
         {/* Checkin Table */}
-        <div className="table-wrapper">
-          <table className="admin-table">
+        <div className="data-table-wrapper">
+          <table className="custom-table">
             <thead>
               <tr>
                 <th style={{ width: '60px', textAlign: 'center' }}>STT</th>
@@ -294,8 +262,8 @@ function AdminCheckin() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="table-empty">
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', padding: '2rem 0' }}>
+                  <td colSpan={7} className="table-state-cell">
+                    <div className="loading-state">
                       <div className="status-dot" style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} />
                       <span>Đang kiểm tra dữ liệu từ bảng checkin...</span>
                     </div>
@@ -303,10 +271,12 @@ function AdminCheckin() {
                 </tr>
               ) : filteredCheckins.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="table-empty">
-                    <div style={{ padding: '2.5rem 1rem', textAlign: 'center' }}>
-                      <UserCheck size={38} style={{ opacity: 0.35, marginBottom: '0.75rem', color: 'var(--text-muted)' }} />
-                      <p style={{ fontWeight: 600, fontSize: '1rem', marginBottom: '0.35rem' }}>
+                  <td colSpan={7} className="table-state-cell">
+                    <div className="empty-state">
+                      <div className="empty-icon-circle">
+                        <UserCheck size={28} style={{ color: 'var(--text-muted)' }} />
+                      </div>
+                      <p style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--text-main)', marginTop: '0.25rem' }}>
                         {searchTerm ? 'Không tìm thấy kết quả phù hợp' : 'Chưa có người nào check-in'}
                       </p>
                       <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>

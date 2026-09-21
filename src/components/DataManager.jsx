@@ -37,6 +37,14 @@ const TAB_ICONS = {
   post: Newspaper
 };
 
+const TAB_SHORT_LABELS = {
+  coupon: 'Mã Giảm Giá',
+  plan: 'Gói Dịch Vụ',
+  registration: 'Đăng Ký',
+  payment: 'Thanh Toán',
+  post: 'Bài Viết'
+};
+
 function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme, hideTopHeader = false }) {
   const [activeTab, setActiveTab] = useState('coupon');
   const [data, setData] = useState([]);
@@ -630,7 +638,11 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
         <header className="admin-header">
           <div className="admin-brand">
             <div className="brand-logo">
-              <Layers size={22} color="#ffffff" />
+              <img
+                src="/to-he-mascot-run.webp"
+                alt="Tò He Ngựa Hé"
+                style={{ width: '28px', height: '28px', objectFit: 'contain' }}
+              />
             </div>
             <div>
               <h1 className="brand-title">Tò He Ngựa Hé - Quản Trị</h1>
@@ -733,11 +745,13 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
           return (
             <button
               key={cfg.id}
+              type="button"
               className={`nav-tab-btn ${isActive ? 'active' : ''}`}
               onClick={() => setActiveTab(cfg.id)}
+              title={cfg.label}
             >
-              <IconComp size={18} />
-              <span className="tab-label">{cfg.label}</span>
+              <IconComp size={16} />
+              <span className="tab-label">{TAB_SHORT_LABELS[cfg.id] || cfg.label}</span>
             </button>
           );
         })}
