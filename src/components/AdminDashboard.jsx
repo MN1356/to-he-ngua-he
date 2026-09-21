@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, memo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
 import { supabase } from '../supabaseClient';
 import {
   Tag,
@@ -314,6 +314,81 @@ function AdminDashboard({ onNavigateToSection }) {
     return { pathD, areaD, circleCoords: coords };
   }, [chartData, plotW, plotH, padLeft, padTop]);
 
+  // Touch / Mouse Scrubbing Handlers (Rê ngón tay hoặc chuột mượt mà trên biểu đồ)
+  const isPointerDownRef = useRef(false);
+
+  const handlePointerAction = useCallback((clientX) => {
+    if (!chartWrapperRef.current || !svgCoords.circleCoords || svgCoords.circleCoords.length === 0) return;
+    const rect = chartWrapperRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
+
+    const relX = clientX - rect.left;
+    const svgX = (relX / rect.width) * chartWidth;
+
+    let closest = svgCoords.circleCoords[0];
+    let minDist = Math.abs(closest.x - svgX);
+    for (let i = 1; i < svgCoords.circleCoords.length; i++) {
+      const dist = Math.abs(svgCoords.circleCoords[i].x - svgX);
+      if (dist < minDist) {
+        minDist = dist;
+        closest = svgCoords.circleCoords[i];
+      }
+    }
+    setActiveTooltip(closest);
+  }, [svgCoords.circleCoords, chartWidth]);
+
+  const onTouchStartChart = (e) => {
+    isPointerDownRef.current = true;
+    if (e.touches && e.touches[0]) {
+      handlePointerAction(e.touches[0].clientX);
+    }
+  };
+
+  const onTouchMoveChart = (e) => {
+    if (e.touches && e.touches[0]) {
+      handlePointerAction(e.touches[0].clientX);
+    }
+  };
+
+  const onTouchEndChart = () => {
+    isPointerDownRef.current = false;
+  };
+
+  const onPointerDownChart = (e) => {
+    isPointerDownRef.current = true;
+    handlePointerAction(e.clientX);
+  };
+
+  const onPointerMoveChart = (e) => {
+    if (e.pointerType === 'mouse' || isPointerDownRef.current) {
+      handlePointerAction(e.clientX);
+    }
+  };
+
+  const onPointerUpChart = () => {
+    isPointerDownRef.current = false;
+  };
+
+  const onPointerLeaveChart = (e) => {
+    isPointerDownRef.current = false;
+    if (e.pointerType === 'mouse') {
+      setActiveTooltip(null);
+    }
+  };
+
+  // Đóng tooltip khi bấm ra ngoài vùng biểu đồ
+  useEffect(() => {
+    const handleOutsidePointer = (e) => {
+      if (chartWrapperRef.current && !chartWrapperRef.current.contains(e.target)) {
+        setActiveTooltip(null);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointer);
+    };
+  }, []);
+
   return (
     <div className="admin-dashboard-wrapper">
       {/* Header Bar */}
@@ -511,6 +586,20 @@ function AdminDashboard({ onNavigateToSection }) {
               className="growth-svg"
             >
               <defs>
+                {/* Area Gradient under curve */}
+                <linearGradient id="chartAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#06b6d4" stopOpacity="0.28" />
+                  <stop offset="55%" stopColor="#14b8a6" stopOpacity="0.08" />
+                  <stop offset="100%" stopColor="#14b8a6" stopOpacity="0.0" />
+                </linearGradient>
+
+                {/* Main Stroke Line Gradient */}
+                <linearGradient id="chartLineGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#14b8a6" />
+                  <stop offset="50%" stopColor="#06b6d4" />
+                  <stop offset="100%" stopColor="#f59e0b" />
+                </linearGradient>
+
                 <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
                   <feGaussianBlur stdDeviation="3" result="blur" />
                   <feComposite in="SourceGraphic" in2="blur" operator="over" />
@@ -547,15 +636,15 @@ function AdminDashboard({ onNavigateToSection }) {
 
               {/* Filled Area under curve */}
               {svgCoords.areaD && (
-                <path d={svgCoords.areaD} fill="rgba(59, 163, 184, 0.16)" />
+                <path d={svgCoords.areaD} fill="url(#chartAreaGrad)" />
               )}
 
-              {/* Curve Line */}
+              {/* Curve Line with Gradient */}
               {svgCoords.pathD && (
                 <path
                   d={svgCoords.pathD}
                   fill="none"
-                  stroke="#3ba3b8"
+                  stroke="url(#chartLineGrad)"
                   strokeWidth={isMobile ? '2.5' : '3.2'}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -581,15 +670,11 @@ function AdminDashboard({ onNavigateToSection }) {
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isMobile ? 4 : 5}
+                    r={isMobile ? 3.5 : 4.5}
                     fill="var(--card-bg)"
                     stroke="#f0cb5b"
-                    strokeWidth={isMobile ? 2 : 2.5}
+                    strokeWidth={isMobile ? 1.8 : 2.2}
                     className="chart-dot"
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setActiveTooltip(pt)}
-                    onMouseLeave={() => setActiveTooltip(null)}
-                    onClick={() => setActiveTooltip((cur) => (cur?.point === pt.point ? null : pt))}
                   />
 
                   {/* Date label at bottom */}
@@ -607,30 +692,92 @@ function AdminDashboard({ onNavigateToSection }) {
                   )}
                 </g>
               ))}
+
+              {/* Active Scrubbing Indicator (Vertical Guide Line & Highlighted Dot) */}
+              {activeTooltip && (
+                <g className="chart-active-scrub-group" pointerEvents="none">
+                  {/* Vertical guide line from top to bottom of plot area */}
+                  <line
+                    x1={activeTooltip.x}
+                    y1={padTop}
+                    x2={activeTooltip.x}
+                    y2={padTop + plotH}
+                    stroke="#f0cb5b"
+                    strokeWidth={isMobile ? 1.5 : 2}
+                    strokeDasharray="3 3"
+                    opacity={0.9}
+                  />
+
+                  {/* Outer glowing ripple ring */}
+                  <circle
+                    cx={activeTooltip.x}
+                    cy={activeTooltip.y}
+                    r={isMobile ? 9 : 12}
+                    fill="rgba(240, 203, 91, 0.25)"
+                  />
+
+                  {/* Highlighted active circle */}
+                  <circle
+                    cx={activeTooltip.x}
+                    cy={activeTooltip.y}
+                    r={isMobile ? 5.5 : 7}
+                    fill="#f0cb5b"
+                    stroke="var(--card-bg)"
+                    strokeWidth={isMobile ? 2.5 : 3}
+                  />
+                </g>
+              )}
+
+              {/* Full Interactive Scrubbing Overlay Rect */}
+              <rect
+                x={0}
+                y={0}
+                width={chartWidth}
+                height={chartHeight}
+                fill="transparent"
+                style={{ cursor: 'crosshair', touchAction: 'none' }}
+                onPointerDown={onPointerDownChart}
+                onPointerMove={onPointerMoveChart}
+                onPointerUp={onPointerUpChart}
+                onPointerLeave={onPointerLeaveChart}
+                onPointerCancel={onPointerLeaveChart}
+                onTouchStart={onTouchStartChart}
+                onTouchMove={onTouchMoveChart}
+                onTouchEnd={onTouchEndChart}
+              />
             </svg>
 
             {/* Interactive Floating Tooltip */}
-            {activeTooltip && (
-              <div
-                className="chart-tooltip"
-                style={{
-                  position: 'absolute',
-                  left: `${(activeTooltip.x / chartWidth) * 100}%`,
-                  top: `${(activeTooltip.y / chartHeight) * 100}%`,
-                  transform: 'translate(-50%, -125%)'
-                }}
-              >
-                <div className="tooltip-title">Ngày: {activeTooltip.point.date}</div>
-                <div className="tooltip-value">
-                  Tổng tích lũy: <strong>{activeTooltip.point.count} khách</strong>
-                </div>
-                {activeTooltip.point.newCount > 0 && (
-                  <div className="tooltip-sub">
-                    +{activeTooltip.point.newCount} khách mới trong ngày
+            {activeTooltip && (() => {
+              const xPercent = (activeTooltip.x / chartWidth) * 100;
+              let translateX = '-50%';
+              if (xPercent < 22) translateX = '-12%';
+              else if (xPercent > 78) translateX = '-88%';
+
+              return (
+                <div
+                  className="chart-tooltip"
+                  style={{
+                    position: 'absolute',
+                    left: `${xPercent}%`,
+                    top: `${Math.max((activeTooltip.y / chartHeight) * 100, 15)}%`,
+                    transform: `translate(${translateX}, -125%)`,
+                    pointerEvents: 'none',
+                    transition: 'left 0.06s ease-out, top 0.06s ease-out'
+                  }}
+                >
+                  <div className="tooltip-title">Ngày: {activeTooltip.point.date}</div>
+                  <div className="tooltip-value">
+                    Tổng tích lũy: <strong>{activeTooltip.point.count} khách</strong>
                   </div>
-                )}
-              </div>
-            )}
+                  {activeTooltip.point.newCount > 0 && (
+                    <div className="tooltip-sub">
+                      +{activeTooltip.point.newCount} khách mới trong ngày
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
