@@ -24,7 +24,7 @@
 
 ---
 
-## ✨ Tính năng nổi bật
+## ✨ Tính năng nổi bật chính
 
 ### 🌟 1. Dành cho Khách hàng (Landing Page)
 - **Giao diện đậm chất văn hoá & hiện đại:** Thiết kế responsive chuẩn mực trên Mobile, Tablet và Desktop. Hỗ trợ chuyển đổi giao diện **Sáng / Tối (Dark / Light Mode)** linh hoạt lưu trữ theo trình duyệt.
