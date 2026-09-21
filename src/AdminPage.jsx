@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import Login from './Login';
 import AdminSidebar from './components/AdminSidebar';
 import AdminDashboard from './components/AdminDashboard';
+import LoadingScreen from './components/LoadingScreen';
 
 const AdminCheckin = lazy(() => import('./components/AdminCheckin'));
 const DataManager = lazy(() => import('./components/DataManager'));
@@ -60,23 +61,37 @@ export default function AdminPage({ onGoHome, theme = 'dark', onToggleTheme }) {
       return;
     }
 
+    const isTestLoading = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('test_loading');
+    const delay = isTestLoading ? 3500 : 0;
+
     // Check active session
     supabase.auth.getSession()
       .then(({ data: { session } = {} }) => {
-        setSession(session);
-        setLoading(false);
+        setTimeout(() => {
+          setSession(session);
+          setLoading(false);
+        }, delay);
       })
       .catch((err) => {
         console.error('Lỗi khi lấy phiên đăng nhập:', err);
-        setLoading(false);
+        setTimeout(() => {
+          setLoading(false);
+        }, delay);
       });
 
     // Listen for auth state changes
     const {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setLoading(false);
+      if (isTestLoading) {
+        setTimeout(() => {
+          setSession(session);
+          setLoading(false);
+        }, delay);
+      } else {
+        setSession(session);
+        setLoading(false);
+      }
     });
 
     return () => subscription?.unsubscribe?.();
@@ -89,14 +104,7 @@ export default function AdminPage({ onGoHome, theme = 'dark', onToggleTheme }) {
   };
 
   if (loading) {
-    return (
-      <main className="login-wrapper">
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', color: '#94a3b8' }}>
-          <div className="status-dot" style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} />
-          <span>Đang kết nối hệ thống quản trị...</span>
-        </div>
-      </main>
-    );
+    return <LoadingScreen message="Đang kết nối hệ thống quản trị..." />;
   }
 
   // Nếu chưa đăng nhập: Hiển thị trang đăng nhập quản trị viên

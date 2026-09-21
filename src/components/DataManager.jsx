@@ -4,6 +4,7 @@ import { TABLE_CONFIGS } from '../tableConfig';
 import EditModal from './EditModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import ToggleCouponModal from './ToggleCouponModal';
+import TogglePlanModal from './TogglePlanModal';
 import CreatePostModal from './CreatePostModal';
 import {
   Tag,
@@ -45,6 +46,31 @@ const TAB_SHORT_LABELS = {
   post: 'Bài Viết'
 };
 
+// Helper xác định một bản ghi có trạng thái đang hoạt động hay đã hủy
+export const checkRecordStatus = (tableId, row) => {
+  if (!row) return 'active';
+  if (tableId === 'coupon') {
+    const isAct = row.active !== false;
+    const notExpired = !row.expiry_date || new Date(row.expiry_date) > new Date();
+    const hasRemaining = row.remaining === null || row.remaining === undefined || Number(row.remaining) > 0;
+    return (isAct && notExpired && hasRemaining) ? 'active' : 'cancelled';
+  }
+  if ('active' in row) {
+    return row.active !== false ? 'active' : 'cancelled';
+  }
+  if ('is_active' in row) {
+    return row.is_active !== false ? 'active' : 'cancelled';
+  }
+  if ('status' in row) {
+    const s = String(row.status).toLowerCase();
+    if (['cancelled', 'canceled', 'huy', 'da_huy', 'inactive', 'disabled'].includes(s)) {
+      return 'cancelled';
+    }
+    return 'active';
+  }
+  return 'active';
+};
+
 function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme, hideTopHeader = false }) {
   const [activeTab, setActiveTab] = useState('coupon');
   const [data, setData] = useState([]);
@@ -55,6 +81,22 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
+
+  // Lọc theo trạng thái cho bảng tương ứng: 'active' (Đang hoạt động) | 'cancelled' (Đã hủy) | 'all' (Tất cả)
+  const [statusFilter, setStatusFilter] = useState('active');
+
+  // Tự động nhận diện giao diện mobile / màn hình hẹp (<= 768px) để biến bảng thành card
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Relation options for select fields
   const [relationOptions, setRelationOptions] = useState({
@@ -75,6 +117,10 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
   // Toggle coupon modal state
   const [isToggleCouponOpen, setIsToggleCouponOpen] = useState(false);
   const [toggleCouponItem, setToggleCouponItem] = useState(null);
+
+  // Toggle plan modal state
+  const [isTogglePlanOpen, setIsTogglePlanOpen] = useState(false);
+  const [togglePlanItem, setTogglePlanItem] = useState(null);
 
   // Create post modal state
   const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
@@ -191,6 +237,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
   useEffect(() => {
     setSearchTerm('');
     setCurrentPage(1);
+    setStatusFilter('active');
     fetchData();
     fetchRelationOptions();
 
@@ -428,6 +475,65 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
     }
   };
 
+  // Toggle plan status (Vô hiệu hóa hoặc Kích hoạt lại)
+  const handleTogglePlan = async (planId, nextActive) => {
+    try {
+      setActionLoading(true);
+      setErrorMsg('');
+
+      const { error } = await supabase
+        .from('plan')
+        .update({ active: nextActive })
+        .eq('id', planId);
+
+      if (error) {
+        const patchRes = await fetch(`/api/supabase/rest/v1/plan?id=eq.${planId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active: nextActive })
+        });
+        if (!patchRes.ok) throw error;
+      }
+
+      showNotification(
+        nextActive
+          ? 'Kích hoạt lại gói dịch vụ thành công!'
+          : 'Đã chuyển gói dịch vụ sang trạng thái Vô hiệu hóa!'
+      );
+      setIsTogglePlanOpen(false);
+      setTogglePlanItem(null);
+      await fetchData();
+      fetchRelationOptions(true);
+
+      // Đồng bộ ngay lập tức sang Landing Page và các tab khác
+      try {
+        const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
+          headers: { 'ngrok-skip-browser-warning': 'true' },
+          cache: 'no-store'
+        });
+        if (pRes.ok) {
+          const latestPlans = await pRes.json();
+          if (Array.isArray(latestPlans) && latestPlans.length > 0) {
+            localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans));
+            localStorage.setItem('tohe_plans_updated_at', String(Date.now()));
+          }
+        }
+      } catch (e) {}
+
+      window.dispatchEvent(new CustomEvent('plan-updated'));
+      try {
+        const bc = new BroadcastChannel('tohe_plan_sync');
+        bc.postMessage({ type: 'plan-updated', time: Date.now() });
+        bc.close();
+      } catch (e) {}
+    } catch (error) {
+      console.error('Toggle plan error:', error);
+      showNotification(error.message || 'Lỗi cập nhật trạng thái gói dịch vụ!', false);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   // Delete
   const handleDelete = async () => {
     if (!deleteItem) return;
@@ -495,16 +601,45 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
     }
   };
 
-  // Filtered rows
+  const hasStatusFilter = useMemo(() => {
+    return Boolean(
+      currentConfig?.hasStatusFilter ||
+      activeTab === 'coupon' ||
+      currentConfig?.columns?.some((c) => ['active', 'status', 'is_active'].includes(c.key))
+    );
+  }, [currentConfig, activeTab]);
+
+  // Thống kê số lượng Đang hoạt động / Đã hủy / Tất cả
+  const statusCounts = useMemo(() => {
+    if (!hasStatusFilter) {
+      return { active: data.length, cancelled: 0, all: data.length };
+    }
+    let active = 0;
+    let cancelled = 0;
+    data.forEach((row) => {
+      const s = checkRecordStatus(activeTab, row);
+      if (s === 'active') active++;
+      else cancelled++;
+    });
+    return { active, cancelled, all: data.length };
+  }, [data, activeTab, hasStatusFilter]);
+
+  // Lọc theo trạng thái trước
+  const statusFilteredData = useMemo(() => {
+    if (!hasStatusFilter || statusFilter === 'all') return data;
+    return data.filter((row) => checkRecordStatus(activeTab, row) === statusFilter);
+  }, [data, activeTab, hasStatusFilter, statusFilter]);
+
+  // Lọc tiếp theo từ khóa tìm kiếm
   const filteredData = useMemo(() => {
-    if (!searchTerm.trim()) return data;
+    if (!searchTerm.trim()) return statusFilteredData;
     const term = searchTerm.toLowerCase();
-    return data.filter((row) =>
+    return statusFilteredData.filter((row) =>
       Object.entries(row).some(([_, val]) =>
         val !== null && val !== undefined && String(val).toLowerCase().includes(term)
       )
     );
-  }, [data, searchTerm]);
+  }, [statusFilteredData, searchTerm]);
 
   // Phân trang
   const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
@@ -521,7 +656,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
     if (activeTab === 'coupon' && col.key === 'expiry_date') {
       if (!val) {
         return (
-          <span className="cell-badge cell-active" title="Mã không có hạn sử dụng, luôn có hiệu lực">
+          <span className="cell-date" title="Mã không có hạn sử dụng, luôn có hiệu lực">
             Vô thời hạn
           </span>
         );
@@ -541,9 +676,11 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
                 minute: '2-digit'
               })}
             </span>
-            <span className={`cell-badge ${isExpired ? 'cell-disabled' : 'cell-active'}`}>
-              {isExpired ? 'Đã vô hiệu hóa' : 'Đang hoạt động'}
-            </span>
+            {isExpired && (
+              <span className="cell-badge cell-disabled">
+                Hết hạn
+              </span>
+            )}
           </div>
         );
       } catch (e) {
@@ -596,7 +733,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
       const isActive = val !== false;
       return (
         <span className={`cell-badge ${isActive ? 'cell-relation' : 'cell-disabled'}`}>
-          {isActive ? '✓ Đang bật' : '✕ Đã khóa'}
+          {isActive ? '✓ Đang hoạt động' : '✕ Đã hủy'}
         </span>
       );
     }
@@ -624,7 +761,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
       return <span className="cell-code" title={val}>{val.slice(0, 8)}...</span>;
     }
 
-    if (col.key === 'code') {
+    if (col.key === 'code' || col.key === 'group_id') {
       return <span className="cell-badge cell-code-tag">{val}</span>;
     }
 
@@ -766,6 +903,53 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
             <span className="row-counter">
               {loading ? 'Đang tải...' : `${filteredData.length} bản ghi`}
             </span>
+
+            {/* Các nút tách Đang hoạt động / Đã hủy cho bảng tương ứng */}
+            {hasStatusFilter && (
+              <div className="status-subnav-group">
+                <button
+                  type="button"
+                  className={`status-subnav-btn tab-active ${statusFilter === 'active' ? 'active' : ''}`}
+                  onClick={() => {
+                    setStatusFilter('active');
+                    setCurrentPage(1);
+                  }}
+                  title={`Đang hoạt động (${statusCounts.active})`}
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Đang hoạt động</span>
+                  <span className="status-count-pill">{statusCounts.active}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`status-subnav-btn tab-cancelled ${statusFilter === 'cancelled' ? 'active' : ''}`}
+                  onClick={() => {
+                    setStatusFilter('cancelled');
+                    setCurrentPage(1);
+                  }}
+                  title={`Đã hủy (${statusCounts.cancelled})`}
+                >
+                  <Ban size={14} />
+                  <span>Đã hủy</span>
+                  <span className="status-count-pill">{statusCounts.cancelled}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`status-subnav-btn tab-all ${statusFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => {
+                    setStatusFilter('all');
+                    setCurrentPage(1);
+                  }}
+                  title={`Tất cả (${statusCounts.all})`}
+                >
+                  <Layers size={14} />
+                  <span>Tất cả</span>
+                  <span className="status-count-pill">{statusCounts.all}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="toolbar-actions">
@@ -805,133 +989,331 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
               title={activeTab === 'post' ? 'Đăng bài viết truyền thông mới' : `Thêm ${currentConfig.singular}`}
             >
               <Plus size={18} />
-              <span>{activeTab === 'post' ? 'Đăng bài mới' : `Thêm ${currentConfig.singular}`}</span>
+              <span className="hide-mobile">{activeTab === 'post' ? 'Đăng bài mới' : `Thêm ${currentConfig.singular}`}</span>
             </button>
           </div>
         </div>
 
-        {/* Data Table Container with Responsive Horizontal Scroll */}
-        <div className="data-table-wrapper">
-          <table className="custom-table">
-            <thead>
-              <tr>
-                <th style={{ width: '60px', textAlign: 'center' }}>STT</th>
-                {currentConfig.columns
-                  .filter((c) => !c.hideInTable)
-                  .map((col) => (
-                    <th key={col.key}>{col.label}</th>
-                  ))}
-                <th
-                  style={{
-                    width: activeTab === 'coupon' ? '220px' : '165px',
-                    minWidth: activeTab === 'coupon' ? '220px' : '165px',
-                    textAlign: 'center',
-                    whiteSpace: 'nowrap'
-                  }}
-                >
-                  Thao tác
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={currentConfig.columns.filter((c) => !c.hideInTable).length + 2}
-                    className="table-state-cell"
-                  >
-                    <div className="loading-state">
-                      <RefreshCw size={24} className="spin-icon" />
-                      <span>Đang tải dữ liệu từ Supabase...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : filteredData.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={currentConfig.columns.filter((c) => !c.hideInTable).length + 2}
-                    className="table-state-cell"
-                  >
-                    <div className="empty-state">
-                      <div className="empty-icon-circle">
-                        {React.createElement(TAB_ICONS[activeTab] || Layers, { size: 28 })}
-                      </div>
-                      <h4>Chưa có dữ liệu nào trong bảng {currentConfig.id}</h4>
-                      <p>Nhấn vào nút "Thêm {currentConfig.singular}" bên trên để tạo bản ghi đầu tiên.</p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                paginatedData.map((row, index) => {
-                  const isCouponExpired = Boolean(
-                    row.active === false ||
-                    (row.remaining !== null && row.remaining !== undefined && Number(row.remaining) <= 0) ||
-                    (row.expiry_date && new Date(row.expiry_date) < new Date())
-                  );
-                  const rowNumber = (currentPage - 1) * pageSize + index + 1;
+        {/* Tự động chuyển đổi sang dạng Card trên màn hình mobile / hẹp */}
+        {isMobile ? (
+          <div className="admin-cards-container">
+            {loading ? (
+              <div className="cards-loading-state">
+                <RefreshCw size={24} className="spin-icon" />
+                <span>Đang tải dữ liệu từ Supabase...</span>
+              </div>
+            ) : filteredData.length === 0 ? (
+              <div className="cards-empty-state">
+                <div className="empty-icon-circle">
+                  {hasStatusFilter && statusFilter === 'active' ? (
+                    <CheckCircle2 size={28} style={{ color: '#10b981' }} />
+                  ) : hasStatusFilter && statusFilter === 'cancelled' ? (
+                    <Ban size={28} style={{ color: '#ef4444' }} />
+                  ) : (
+                    React.createElement(TAB_ICONS[activeTab] || Layers, { size: 28 })
+                  )}
+                </div>
+                <h4>
+                  {hasStatusFilter && statusFilter === 'active'
+                    ? `Không có ${currentConfig.singular.toLowerCase()} nào đang hoạt động`
+                    : hasStatusFilter && statusFilter === 'cancelled'
+                    ? `Không có ${currentConfig.singular.toLowerCase()} nào đã bị hủy`
+                    : `Chưa có dữ liệu nào trong bảng ${currentConfig.id}`}
+                </h4>
+                <p>
+                  {hasStatusFilter && statusFilter === 'active'
+                    ? `Các ${currentConfig.singular.toLowerCase()} có thể đã hết hạn, hết lượt dùng hoặc đang ở mục "Đã hủy".`
+                    : hasStatusFilter && statusFilter === 'cancelled'
+                    ? `Tất cả các ${currentConfig.singular.toLowerCase()} hiện đều đang trong trạng thái hoạt động tốt.`
+                    : `Nhấn vào nút "Thêm ${currentConfig.singular}" bên trên để tạo bản ghi đầu tiên.`}
+                </p>
+              </div>
+            ) : (
+              paginatedData.map((row, index) => {
+                const isCouponExpired = Boolean(
+                  row.active === false ||
+                  (row.remaining !== null && row.remaining !== undefined && Number(row.remaining) <= 0) ||
+                  (row.expiry_date && new Date(row.expiry_date) < new Date())
+                );
+                const isPlanDisabled = Boolean(row.active === false);
+                const isItemDisabled = activeTab === 'coupon' ? isCouponExpired : (activeTab === 'plan' ? isPlanDisabled : false);
+                const rowNumber = (currentPage - 1) * pageSize + index + 1;
 
-                  return (
-                    <tr key={row[currentConfig.primaryKey] || index}>
-                      <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                        {rowNumber}
-                      </td>
-                      {currentConfig.columns
-                        .filter((c) => !c.hideInTable)
-                        .map((col) => (
-                          <td key={col.key}>{renderCellValue(row, col)}</td>
-                        ))}
-                      <td style={{ textAlign: 'center' }}>
-                        <div className="action-buttons-group">
-                          <button
-                            className="action-btn edit-btn"
-                            title="Chỉnh sửa bản ghi"
-                            onClick={() => {
-                              setEditItem(row);
-                              setIsEditOpen(true);
-                            }}
-                          >
-                            <Edit2 size={15} />
-                            <span className="btn-text">Sửa</span>
-                          </button>
-
-                          {activeTab === 'coupon' ? (
-                            /* Riêng bảng coupon: Nút Vô hiệu hóa / Kích hoạt lại tránh lỗi khóa ngoại */
-                            <button
-                              className={`action-btn ${isCouponExpired ? 'activate-btn' : 'deactivate-btn'}`}
-                              title={isCouponExpired ? 'Kích hoạt lại mã coupon' : 'Vô hiệu hóa mã coupon'}
-                              onClick={() => {
-                                setToggleCouponItem(row);
-                                setIsToggleCouponOpen(true);
-                              }}
-                            >
-                              {isCouponExpired ? <CheckCircle size={15} /> : <Ban size={15} />}
-                              <span className="btn-text">
-                                {isCouponExpired ? 'Kích hoạt' : 'Vô hiệu'}
-                              </span>
-                            </button>
-                          ) : (
-                            /* Các bảng khác: Nút Xóa thông thường */
-                            <button
-                              className="action-btn delete-btn"
-                              title="Xóa bản ghi"
-                              onClick={() => {
-                                setDeleteItem(row);
-                                setIsDeleteOpen(true);
-                              }}
-                            >
-                              <Trash2 size={15} />
-                              <span className="btn-text">Xóa</span>
-                            </button>
+                return (
+                  <div className="admin-data-card" key={row[currentConfig.primaryKey] || index}>
+                    {/* Header Card: STT, Mã/Tên, Giá/Trạng thái */}
+                    <div className="data-card-header">
+                      <div className="data-card-header-left">
+                        <span className="data-card-stt">#{rowNumber}</span>
+                        <div className="data-card-main-title">
+                          {activeTab === 'coupon' && (
+                            <span className="cell-badge cell-code-tag" style={{ fontSize: '0.9rem', padding: '0.22rem 0.6rem' }}>
+                              {row.code || 'MÃ COUPON'}
+                            </span>
+                          )}
+                          {activeTab === 'plan' && (
+                            <strong className="data-card-title-text">{row.name || 'Gói dịch vụ'}</strong>
+                          )}
+                          {activeTab === 'registration' && (
+                            <strong className="data-card-title-text">{row.name || 'Khách đăng ký'}</strong>
+                          )}
+                          {activeTab === 'payment' && (
+                            <strong className="data-card-title-text">{row.buyer_name || 'Khách thanh toán'}</strong>
+                          )}
+                          {activeTab === 'post' && (
+                            <strong className="data-card-title-text">{row.title || 'Bài viết'}</strong>
                           )}
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                      </div>
+
+                      <div className="data-card-header-right">
+                        {activeTab === 'coupon' && (
+                          <span className={`cell-badge ${isCouponExpired ? 'cell-disabled' : 'cell-active'}`} style={{ fontSize: '0.76rem' }}>
+                            {isCouponExpired ? '✕ Đã hủy' : '✓ Hoạt động'}
+                          </span>
+                        )}
+                        {activeTab === 'plan' && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            <span className={`cell-badge ${isPlanDisabled ? 'cell-disabled' : 'cell-active'}`} style={{ fontSize: '0.76rem' }}>
+                              {isPlanDisabled ? '✕ Đã hủy' : '✓ Hoạt động'}
+                            </span>
+                            {row.price && (
+                              <span className="cell-badge cell-price" style={{ fontSize: '0.82rem' }}>
+                                {Number(row.price).toLocaleString('vi-VN')} đ
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {activeTab === 'payment' && row.amount !== undefined && (
+                          <span className="cell-badge cell-price" style={{ fontSize: '0.82rem' }}>
+                            {Number(row.amount).toLocaleString('vi-VN')} đ
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Danh sách các trường dữ liệu hiển thị gọn gàng */}
+                    <div className="data-card-fields-grid">
+                      {currentConfig.columns
+                        .filter((c) => !c.hideInTable && !(activeTab === 'coupon' && c.key === 'code'))
+                        .map((col) => (
+                          <div className="data-card-field-row" key={col.key}>
+                            <span className="data-card-field-key">{col.label}:</span>
+                            <span className="data-card-field-val">{renderCellValue(row, col)}</span>
+                          </div>
+                        ))}
+                    </div>
+
+                    {/* Nút hành động to, dễ ấn trên cảm ứng điện thoại */}
+                    <div className="data-card-actions">
+                      <button
+                        type="button"
+                        className="data-card-action-btn card-edit-btn"
+                        title="Chỉnh sửa bản ghi"
+                        onClick={() => {
+                          setEditItem(row);
+                          setIsEditOpen(true);
+                        }}
+                      >
+                        <Edit2 size={16} />
+                        <span>Chỉnh sửa</span>
+                      </button>
+
+                      {activeTab === 'coupon' || activeTab === 'plan' ? (
+                        <button
+                          type="button"
+                          className={`data-card-action-btn ${isItemDisabled ? 'card-activate-btn' : 'card-deactivate-btn'}`}
+                          title={
+                            isItemDisabled
+                              ? (activeTab === 'coupon' ? 'Kích hoạt lại mã coupon' : 'Kích hoạt lại gói dịch vụ')
+                              : (activeTab === 'coupon' ? 'Vô hiệu hóa mã coupon' : 'Vô hiệu hóa gói dịch vụ')
+                          }
+                          onClick={() => {
+                            if (activeTab === 'coupon') {
+                              setToggleCouponItem(row);
+                              setIsToggleCouponOpen(true);
+                            } else {
+                              setTogglePlanItem(row);
+                              setIsTogglePlanOpen(true);
+                            }
+                          }}
+                        >
+                          {isItemDisabled ? <CheckCircle size={16} /> : <Ban size={16} />}
+                          <span>{isItemDisabled ? 'Kích hoạt' : 'Vô hiệu'}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="data-card-action-btn card-delete-btn"
+                          title="Xóa bản ghi"
+                          onClick={() => {
+                            setDeleteItem(row);
+                            setIsDeleteOpen(true);
+                          }}
+                        >
+                          <Trash2 size={16} />
+                          <span>Xóa</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          /* Chế độ xem dạng Bảng truyền thống (Desktop / Màn hình rộng) */
+          <div className="data-table-wrapper">
+            <table className="custom-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '60px', textAlign: 'center' }}>STT</th>
+                  {currentConfig.columns
+                    .filter((c) => !c.hideInTable)
+                    .map((col) => (
+                      <th key={col.key}>{col.label}</th>
+                    ))}
+                  <th
+                    style={{
+                      width: activeTab === 'coupon' ? '220px' : '165px',
+                      minWidth: activeTab === 'coupon' ? '220px' : '165px',
+                      textAlign: 'center',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan={currentConfig.columns.filter((c) => !c.hideInTable).length + 2}
+                      className="table-state-cell"
+                    >
+                      <div className="loading-state">
+                        <RefreshCw size={24} className="spin-icon" />
+                        <span>Đang tải dữ liệu từ Supabase...</span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : filteredData.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={currentConfig.columns.filter((c) => !c.hideInTable).length + 2}
+                      className="table-state-cell"
+                    >
+                      <div className="empty-state">
+                        <div className="empty-icon-circle">
+                          {hasStatusFilter && statusFilter === 'active' ? (
+                            <CheckCircle2 size={28} style={{ color: '#10b981' }} />
+                          ) : hasStatusFilter && statusFilter === 'cancelled' ? (
+                            <Ban size={28} style={{ color: '#ef4444' }} />
+                          ) : (
+                            React.createElement(TAB_ICONS[activeTab] || Layers, { size: 28 })
+                          )}
+                        </div>
+                        <h4>
+                          {hasStatusFilter && statusFilter === 'active'
+                            ? `Không có ${currentConfig.singular.toLowerCase()} nào đang hoạt động`
+                            : hasStatusFilter && statusFilter === 'cancelled'
+                            ? `Không có ${currentConfig.singular.toLowerCase()} nào đã bị hủy`
+                            : `Chưa có dữ liệu nào trong bảng ${currentConfig.id}`}
+                        </h4>
+                        <p>
+                          {hasStatusFilter && statusFilter === 'active'
+                            ? `Các ${currentConfig.singular.toLowerCase()} có thể đã hết hạn, hết lượt dùng hoặc đang ở mục "Đã hủy".`
+                            : hasStatusFilter && statusFilter === 'cancelled'
+                            ? `Tất cả các ${currentConfig.singular.toLowerCase()} hiện đều đang trong trạng thái hoạt động tốt.`
+                            : `Nhấn vào nút "Thêm ${currentConfig.singular}" bên trên để tạo bản ghi đầu tiên.`}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedData.map((row, index) => {
+                    const isCouponExpired = Boolean(
+                      row.active === false ||
+                      (row.remaining !== null && row.remaining !== undefined && Number(row.remaining) <= 0) ||
+                      (row.expiry_date && new Date(row.expiry_date) < new Date())
+                    );
+                    const isPlanDisabled = Boolean(row.active === false);
+                    const isItemDisabled = activeTab === 'coupon' ? isCouponExpired : (activeTab === 'plan' ? isPlanDisabled : false);
+                    const rowNumber = (currentPage - 1) * pageSize + index + 1;
+
+                    return (
+                      <tr key={row[currentConfig.primaryKey] || index}>
+                        <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                          {rowNumber}
+                        </td>
+                        {currentConfig.columns
+                          .filter((c) => !c.hideInTable)
+                          .map((col) => (
+                            <td key={col.key}>{renderCellValue(row, col)}</td>
+                          ))}
+                        <td style={{ textAlign: 'center' }}>
+                          <div className="action-buttons-group">
+                            <button
+                              className="action-btn edit-btn"
+                              title="Chỉnh sửa bản ghi"
+                              onClick={() => {
+                                setEditItem(row);
+                                setIsEditOpen(true);
+                              }}
+                            >
+                              <Edit2 size={15} />
+                              <span className="btn-text">Sửa</span>
+                            </button>
+
+                            {activeTab === 'coupon' || activeTab === 'plan' ? (
+                              /* Riêng bảng coupon và plan: Nút Vô hiệu hóa / Kích hoạt lại tránh lỗi khóa ngoại */
+                              <button
+                                className={`action-btn ${isItemDisabled ? 'activate-btn' : 'deactivate-btn'}`}
+                                title={
+                                  isItemDisabled
+                                    ? (activeTab === 'coupon' ? 'Kích hoạt lại mã coupon' : 'Kích hoạt lại gói dịch vụ')
+                                    : (activeTab === 'coupon' ? 'Vô hiệu hóa mã coupon' : 'Vô hiệu hóa gói dịch vụ')
+                                }
+                                onClick={() => {
+                                  if (activeTab === 'coupon') {
+                                    setToggleCouponItem(row);
+                                    setIsToggleCouponOpen(true);
+                                  } else {
+                                    setTogglePlanItem(row);
+                                    setIsTogglePlanOpen(true);
+                                  }
+                                }}
+                              >
+                                {isItemDisabled ? <CheckCircle size={15} /> : <Ban size={15} />}
+                                <span className="btn-text">
+                                  {isItemDisabled ? 'Kích hoạt' : 'Vô hiệu'}
+                                </span>
+                              </button>
+                            ) : (
+                              /* Các bảng khác: Nút Xóa thông thường */
+                              <button
+                                className="action-btn delete-btn"
+                                title="Xóa bản ghi"
+                                onClick={() => {
+                                  setDeleteItem(row);
+                                  setIsDeleteOpen(true);
+                                }}
+                              >
+                                <Trash2 size={15} />
+                                <span className="btn-text">Xóa</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* Phân trang */}
         {totalPages > 1 && (
@@ -1013,6 +1395,18 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
         }}
         onConfirm={handleToggleCoupon}
         coupon={toggleCouponItem}
+        loading={actionLoading}
+      />
+
+      {/* Toggle Plan Modal (Vô hiệu hóa / Kích hoạt lại) */}
+      <TogglePlanModal
+        isOpen={isTogglePlanOpen}
+        onClose={() => {
+          setIsTogglePlanOpen(false);
+          setTogglePlanItem(null);
+        }}
+        onConfirm={handleTogglePlan}
+        plan={togglePlanItem}
         loading={actionLoading}
       />
 

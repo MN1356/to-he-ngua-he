@@ -25,6 +25,11 @@ export default function LoadingScreen({ message = 'Đang chuẩn bị không gia
             <span className="track-line l-3" />
           </div>
         </div>
+        {message && (
+          <div className="loader-text-group">
+            <div className="loader-caption">{message}</div>
+          </div>
+        )}
       </div>
     </div>
   );

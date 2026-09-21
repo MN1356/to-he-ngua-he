@@ -4,6 +4,7 @@ export const TABLE_CONFIGS = {
     label: 'Mã Giảm Giá',
     singular: 'Mã giảm giá',
     primaryKey: 'id',
+    hasStatusFilter: true,
     defaultSort: { column: 'created_at', ascending: false },
     columns: [
       { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
@@ -20,6 +21,7 @@ export const TABLE_CONFIGS = {
     label: 'Gói Dịch Vụ',
     singular: 'Gói dịch vụ',
     primaryKey: 'id',
+    hasStatusFilter: true,
     defaultSort: { column: 'price', ascending: true },
     columns: [
       { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
@@ -28,7 +30,8 @@ export const TABLE_CONFIGS = {
       { key: 'people', label: 'Số người', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
       { key: 'drink', label: 'Số nước uống', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
       { key: 'tohe', label: 'Số tò he', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
-      { key: 'description', label: 'Mô tả chi tiết', type: 'textarea', required: false, placeholder: 'Mô tả quyền lợi gói...' }
+      { key: 'description', label: 'Mô tả chi tiết', type: 'textarea', required: false, placeholder: 'Mô tả quyền lợi gói...' },
+      { key: 'active', label: 'Kích hoạt', type: 'boolean', required: false }
     ]
   },
   registration: {
@@ -43,7 +46,7 @@ export const TABLE_CONFIGS = {
       { key: 'phone', label: 'Số điện thoại', type: 'tel', required: true, placeholder: 'VD: 0912345678' },
       { key: 'email', label: 'Email', type: 'email', required: true, placeholder: 'VD: a@gmail.com' },
       { key: 'plan_id', label: 'Gói đăng ký', type: 'relation', relationTable: 'plan', relationDisplay: 'name', placeholder: 'Chọn gói...' },
-      { key: 'payment_id', label: 'Mã giao dịch', type: 'text', placeholder: 'ID thanh toán tùy chọn' },
+      { key: 'group_id', label: 'Mã nhóm', type: 'text', placeholder: 'VD: THNH, NHOM01...' },
       { key: 'created_at', label: 'Thời gian đăng ký', type: 'datetime', readOnly: true, autoGen: true }
     ]
   },

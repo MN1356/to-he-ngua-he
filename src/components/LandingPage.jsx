@@ -588,7 +588,9 @@ export default function LandingPage({
       } catch (e) {}
     }
 
-    const finalPlans = loadedPlans && loadedPlans.length > 0 ? loadedPlans : DEFAULT_PLANS;
+    // Chỉ hiển thị các gói đang kích hoạt (active !== false) lên Landing Page
+    const activePlans = loadedPlans && loadedPlans.length > 0 ? loadedPlans.filter(p => p.active !== false) : [];
+    const finalPlans = activePlans.length > 0 ? activePlans : DEFAULT_PLANS;
     setPlans(finalPlans);
     setSelectedPlanId(prev => (prev && finalPlans.some(p => p.id === prev) ? prev : finalPlans[0].id));
   };
@@ -1409,7 +1411,7 @@ export default function LandingPage({
 
             <div className="hero-cta-group">
               <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="btn-hero-primary">
-                <span>Đăng ký tham gia ngay</span>
+                <span>Đăng ký tham gia</span>
                 <ArrowRight size={18} className="btn-icon-arrow" />
               </a>
               <a href="#story" onClick={(e) => scrollToSection(e, 'story')} className="btn-hero-secondary">
