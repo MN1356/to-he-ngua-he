@@ -2525,11 +2525,11 @@ export default function LandingPage({
               </a>
 
               <a 
-                href="https://www.tiktok.com/@t.he.nga.h" 
+                href="https://www.tiktok.com/@tohenguahe" 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="social-pill-item tiktok"
-                title="Theo dõi TikTok: @t.he.nga.h"
+                title="Theo dõi TikTok: @tohenguahe"
               >
                 <span className="social-pill-icon">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
