@@ -137,8 +137,9 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
           </div>
         ) : (
           <Login
-            onSuccess={(userSession) => {
-              if (userSession) setSession(userSession);
+            onSuccess={(authData) => {
+              if (!authData) return;
+              setSession(authData.user ? authData : { user: authData });
             }}
             onBack={onGoHome}
           />

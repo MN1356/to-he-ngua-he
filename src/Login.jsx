@@ -44,7 +44,7 @@ export default function Login({ onSuccess, onClose, onBack }) {
       if (error) throw error
       setSuccessMsg('Đăng nhập thành công!')
       if (onSuccess) {
-        setTimeout(() => onSuccess(data?.user), 400);
+        setTimeout(() => onSuccess(data?.session || data), 400);
       }
     } catch (error) {
       let msg = error.message || 'Đăng nhập thất bại!';
@@ -120,7 +120,7 @@ export default function Login({ onSuccess, onClose, onBack }) {
         <div className="logo-badge">
           <LogIn size={26} />
         </div>
-        <h1>Đăng nhập Quản Trị</h1>
+        <h1>Đăng nhập</h1>
         <p>Hệ thống quản lý dữ liệu Tò He Ngựa Hé</p>
       </div>
 
@@ -178,8 +178,7 @@ export default function Login({ onSuccess, onClose, onBack }) {
       </form>
 
       <div className="env-status-badge">
-        <span className="status-dot"></span>
-        <span>Kết nối Supabase qua .env</span>
+        <span>Vui lòng liên hệ quản trị viên nếu gặp vấn đề về tài khoản</span>
       </div>
     </div>
   )
