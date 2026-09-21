@@ -750,9 +750,13 @@ function AdminDashboard({ onNavigateToSection }) {
             {/* Interactive Floating Tooltip */}
             {activeTooltip && (() => {
               const xPercent = (activeTooltip.x / chartWidth) * 100;
+              const isUpperHalf = activeTooltip.y < (chartHeight * 0.45);
+
               let translateX = '-50%';
-              if (xPercent < 22) translateX = '-12%';
-              else if (xPercent > 78) translateX = '-88%';
+              if (xPercent < 22) translateX = '-8%';
+              else if (xPercent > 78) translateX = '-92%';
+
+              const translateY = isUpperHalf ? '14px' : 'calc(-100% - 14px)';
 
               return (
                 <div
@@ -760,10 +764,11 @@ function AdminDashboard({ onNavigateToSection }) {
                   style={{
                     position: 'absolute',
                     left: `${xPercent}%`,
-                    top: `${Math.max((activeTooltip.y / chartHeight) * 100, 15)}%`,
-                    transform: `translate(${translateX}, -125%)`,
+                    top: `${activeTooltip.y}px`,
+                    transform: `translate(${translateX}, ${translateY})`,
                     pointerEvents: 'none',
-                    transition: 'left 0.06s ease-out, top 0.06s ease-out'
+                    transition: 'left 0.06s ease-out, top 0.06s ease-out',
+                    zIndex: 60
                   }}
                 >
                   <div className="tooltip-title">Ngày: {activeTooltip.point.date}</div>
