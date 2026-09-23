@@ -82,7 +82,20 @@ export default function EditModal({
       }
     }
 
-    // 3. Prepare payload
+    // 3. Validate phone fields (buyer_phone, phone: đúng 10 chữ số, chỉ gồm 0-9)
+    for (const col of config.columns) {
+      if (col.key === 'buyer_phone' || col.key === 'phone') {
+        const valStr = String(formData[col.key] ?? '').trim();
+        if (valStr !== '') {
+          if (!/^[0-9]{10}$/.test(valStr)) {
+            setErrorMsg(`Trường "${col.label}" phải gồm đúng 10 chữ số (0-9), không chứa khoảng trắng hay ký tự lạ!`);
+            return;
+          }
+        }
+      }
+    }
+
+    // 4. Prepare payload
     const payload = {};
     config.columns.forEach((col) => {
       if (col.autoGen && !isEdit) return; // skip auto generated columns for new rows

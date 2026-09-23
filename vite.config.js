@@ -46,8 +46,8 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api\/supabase/, ''),
           headers: {
-            apikey: apiKey,
-            Authorization: `Bearer ${apiKey}`
+            apikey: anonKey,
+            Authorization: `Bearer ${anonKey}`
           }
         }
       } : undefined

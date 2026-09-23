@@ -305,8 +305,9 @@ export default function RegistrationForm({
       setRegError('Vui lòng nhập họ và tên của bạn!');
       return;
     }
-    if (!phone.trim() || phone.trim().length < 9) {
-      setRegError('Vui lòng nhập số điện thoại hợp lệ (tối thiểu 9 chữ số)!');
+    const cleanPhone = phone.trim().replace(/\D/g, '');
+    if (!cleanPhone || cleanPhone.length !== 10) {
+      setRegError('Vui lòng nhập số điện thoại hợp lệ gồm đúng 10 chữ số (VD: 0987654321)!');
       return;
     }
 
@@ -343,8 +344,11 @@ export default function RegistrationForm({
       const genCode = orderCode || 'THNH' + Math.floor(1000 + Math.random() * 9000);
       setOrderCode(genCode);
 
-      const cleanPhone = phone.trim();
-      const validEmail = email.trim() || `${cleanPhone.replace(/\D/g, '') || 'khach'}@tohenguahe.vn`;
+      const cleanPhone = phone.trim().replace(/\D/g, '');
+      if (!cleanPhone || cleanPhone.length !== 10) {
+        throw new Error('Số điện thoại không hợp lệ! Vui lòng nhập đúng 10 chữ số (VD: 0987654321).');
+      }
+      const validEmail = email.trim() || `${cleanPhone || 'khach'}@tohenguahe.vn`;
       const validPlanId = currentPlan && !String(currentPlan.id).startsWith('default') ? currentPlan.id : null;
 
       // 1. Thêm bản ghi vào bảng `payment` trước với paid = false
@@ -598,10 +602,10 @@ export default function RegistrationForm({
       if (deltaX < 0) {
         // Vuốt sang Trái: Tiến bước
         if (currentTab === 1) {
-          if (name.trim() && phone.trim().length >= 9) {
+          if (name.trim() && phone.trim().replace(/\D/g, '').length === 10) {
             handleProceedToConfirm(e);
           } else {
-            setRegError('Vui lòng điền đủ Họ tên và SĐT trước khi tiếp tục!');
+            setRegError('Vui lòng điền đủ Họ tên và SĐT (đúng 10 chữ số) trước khi tiếp tục!');
           }
         } else if (currentTab === 2) {
           handleConfirmAndPay();
@@ -749,10 +753,14 @@ export default function RegistrationForm({
                     <input
                       type="tel"
                       required
-                      placeholder="VD: 0987 654 321"
+                      placeholder="VD: 0987654321"
+                      maxLength={10}
                       className="form-input"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+                        setPhone(digitsOnly);
+                      }}
                     />
                   </div>
                 </div>
