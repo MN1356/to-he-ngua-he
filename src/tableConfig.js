@@ -46,6 +46,7 @@ export const TABLE_CONFIGS = {
       { key: 'phone', label: 'Số điện thoại', type: 'tel', required: true, placeholder: 'VD: 0912345678' },
       { key: 'email', label: 'Email', type: 'email', required: true, placeholder: 'VD: a@gmail.com' },
       { key: 'plan_id', label: 'Gói đăng ký', type: 'relation', relationTable: 'plan', relationDisplay: 'name', placeholder: 'Chọn gói...' },
+      { key: 'payment_id', label: 'Giao dịch thanh toán', type: 'relation', relationTable: 'payment', relationDisplay: 'id', placeholder: 'Chọn giao dịch...' },
       { key: 'group_id', label: 'Mã nhóm', type: 'text', placeholder: 'VD: THNH, NHOM01...' },
       { key: 'created_at', label: 'Thời gian đăng ký', type: 'datetime', readOnly: true, autoGen: true }
     ]
@@ -62,6 +63,7 @@ export const TABLE_CONFIGS = {
       { key: 'buyer_phone', label: 'Số điện thoại', type: 'tel', required: true, placeholder: 'VD: 0912345678' },
       { key: 'buyer_email', label: 'Email', type: 'email', required: false, placeholder: 'VD: a@gmail.com' },
       { key: 'amount', label: 'Số tiền thanh toán VNĐ', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 250000 (số nguyên)' },
+      { key: 'paid', label: 'Đã thanh toán', type: 'boolean', required: false },
       { key: 'coupon_id', label: 'Mã giảm giá đã áp dụng', type: 'relation', relationTable: 'coupon', relationDisplay: 'code', placeholder: 'Chọn mã coupon tùy chọn...' },
       { key: 'created_at', label: 'Thời gian thanh toán', type: 'datetime', readOnly: true, autoGen: true }
     ]

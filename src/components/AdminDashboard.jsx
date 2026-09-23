@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
 import { supabase } from '../supabaseClient';
+import { triggerAutoCleanupThrottled } from '../utils/orderCleanup';
 import {
   Tag,
   CreditCard,
@@ -48,7 +49,7 @@ function AdminDashboard({ onNavigateToSection }) {
         supabase.from('coupon').select('id, active, expiry_date, remaining'),
         supabase.from('plan').select('id, price'),
         supabase.from('registration').select('id, created_at'),
-        supabase.from('payment').select('id, amount, coupon_id'),
+        supabase.from('payment').select('id, amount, coupon_id, paid'),
         supabase.from('post').select('id, featured'),
         supabase.from('checkin').select('user_id')
       ]);
@@ -73,7 +74,7 @@ function AdminDashboard({ onNavigateToSection }) {
         parseResult(couponRes, 'coupon?select=id,active,expiry_date,remaining'),
         parseResult(planRes, 'plan?select=id,price'),
         parseResult(regRes, 'registration?select=id,created_at'),
-        parseResult(payRes, 'payment?select=id,amount,coupon_id'),
+        parseResult(payRes, 'payment?select=id,amount,coupon_id,paid'),
         parseResult(postRes, 'post?select=id,featured'),
         parseResult(checkinRes, 'checkin?select=user_id')
       ]);
@@ -107,6 +108,7 @@ function AdminDashboard({ onNavigateToSection }) {
 
   useEffect(() => {
     fetchAllStats();
+    triggerAutoCleanupThrottled(15);
   }, []);
 
   const handleRefresh = async () => {
@@ -139,7 +141,12 @@ function AdminDashboard({ onNavigateToSection }) {
 
     // 4. Payments
     const totalPayments = payments.length;
-    const totalRevenue = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const paidPayments = payments.filter((p) => p.paid === true);
+    const pendingPayments = payments.filter((p) => p.paid === false);
+    // Doanh thu chỉ tính các đơn đã thanh toán thành công (hoặc toàn bộ nếu chưa có phân biệt cũ)
+    const totalRevenue = paidPayments.length > 0
+      ? paidPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+      : payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
     const paymentsWithCoupon = payments.filter((p) => Boolean(p.coupon_id)).length;
 
     // 5. Media Posts

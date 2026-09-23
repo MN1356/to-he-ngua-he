@@ -6,6 +6,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const supabaseHost = env.SUPABASE_HOST || env.VITE_SUPABASE_URL || ''
   const anonKey = env.SUPABASE_ANON_PUBLIC_KEY || env.VITE_SUPABASE_ANON_KEY || ''
+  const apiKey = env.SUPABASE_API_KEY || anonKey || ''
 
   return {
     envPrefix: ['VITE_', 'SUPABASE_'],
@@ -45,8 +46,8 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api\/supabase/, ''),
           headers: {
-            apikey: anonKey,
-            Authorization: `Bearer ${anonKey}`
+            apikey: apiKey,
+            Authorization: `Bearer ${apiKey}`
           }
         }
       } : undefined

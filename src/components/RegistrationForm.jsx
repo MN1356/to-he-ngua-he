@@ -1,0 +1,1294 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { supabase, isSupabaseConfigured } from '../supabaseClient';
+import { triggerAutoCleanupThrottled } from '../utils/orderCleanup';
+import {
+  Users,
+  Check,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  ShieldCheck,
+  Tag,
+  CreditCard,
+  Copy,
+  RefreshCw,
+  Zap,
+  Palette,
+  Coffee,
+  Sparkles
+} from 'lucide-react';
+
+const DRAFT_STORAGE_KEY = 'tohe_registration_draft';
+const PENDING_ORDER_KEY = 'tohe_pending_order';
+
+export default function RegistrationForm({
+  plans = [],
+  selectedPlanId = '',
+  onSelectPlan,
+  scrollToSection
+}) {
+  // 1. Phục hồi thông tin nháp từ localStorage (nếu khách đã điền trước đó)
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [currentPlanId, setCurrentPlanId] = useState(selectedPlanId || '');
+  const [couponInput, setCouponInput] = useState('');
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [appliedCoupon, setAppliedCoupon] = useState('');
+  const [appliedCouponId, setAppliedCouponId] = useState(null);
+  const [couponMsg, setCouponMsg] = useState({ text: '', type: '' });
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+
+  // Stepper: 1 (Điền thông tin & Gói) | 2 (Xác nhận) | 3 (Thanh toán SePay)
+  const [currentTab, setCurrentTab] = useState(1);
+
+  // Trạng thái đơn hàng đang chờ (pending) trong database
+  const [pendingOrder, setPendingOrder] = useState(() => {
+    try {
+      const saved = localStorage.getItem(PENDING_ORDER_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch (e) {
+      return null;
+    }
+  });
+
+  const [orderCode, setOrderCode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(PENDING_ORDER_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.orderCode) return parsed.orderCode;
+      }
+    } catch (e) {}
+    return '';
+  });
+
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
+  const [cancelingOrder, setCancelingOrder] = useState(false);
+  const [regError, setRegError] = useState('');
+  const [copiedField, setCopiedField] = useState('');
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [sepayReceived, setSepayReceived] = useState(false);
+
+  // Khởi tạo và nạp dữ liệu bản nháp từ localStorage một lần khi mount
+  useEffect(() => {
+    try {
+      const savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft);
+        if (parsed.name) setName(parsed.name);
+        if (parsed.phone) setPhone(parsed.phone);
+        if (parsed.email) setEmail(parsed.email);
+        if (parsed.currentPlanId) setCurrentPlanId(parsed.currentPlanId);
+        if (parsed.couponInput) setCouponInput(parsed.couponInput);
+        if (parsed.appliedCoupon) setAppliedCoupon(parsed.appliedCoupon);
+        if (parsed.appliedCouponId) setAppliedCouponId(parsed.appliedCouponId);
+        if (parsed.couponDiscount) setCouponDiscount(Number(parsed.couponDiscount) || 0);
+      }
+    } catch (e) {
+      console.warn('Lỗi đọc form draft từ localStorage:', e);
+    } finally {
+      setDraftLoaded(true);
+    }
+
+    // Tự động kiểm tra và dọn dẹp các đơn chưa thanh toán quá 24h
+    triggerAutoCleanupThrottled(15);
+  }, []);
+
+  // Đồng bộ selectedPlanId từ bên ngoài (khi khách click "Đăng ký ngay" từ mục các gói)
+  useEffect(() => {
+    if (selectedPlanId) {
+      setCurrentPlanId(selectedPlanId);
+    }
+  }, [selectedPlanId]);
+
+  // Tự động lưu form draft vào localStorage mỗi khi khách thay đổi thông tin
+  useEffect(() => {
+    if (!draftLoaded || paymentConfirmed) return;
+    try {
+      const draftData = {
+        name,
+        phone,
+        email,
+        currentPlanId,
+        couponInput,
+        appliedCoupon,
+        appliedCouponId,
+        couponDiscount
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draftData));
+    } catch (e) {
+      console.warn('Lỗi lưu form draft vào localStorage:', e);
+    }
+  }, [
+    draftLoaded,
+    name,
+    phone,
+    email,
+    currentPlanId,
+    couponInput,
+    appliedCoupon,
+    appliedCouponId,
+    couponDiscount,
+    paymentConfirmed
+  ]);
+
+  // Lắng nghe tín hiệu thanh toán từ SePay (Webhook Supabase Realtime)
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    let payChannel = null;
+    try {
+      payChannel = supabase
+        .channel('realtime:registration-sepay-detector')
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'payment' },
+          (payload) => {
+            console.log('[SePay Webhook] Đã phát hiện giao dịch thanh toán mới:', payload);
+            setSepayReceived(true);
+          }
+        )
+        .subscribe();
+    } catch (e) {
+      console.warn('Realtime sepay note:', e);
+    }
+
+    const handleSepayEvent = () => setSepayReceived(true);
+    window.addEventListener('sepay-payment-received', handleSepayEvent);
+
+    return () => {
+      if (payChannel) supabase.removeChannel(payChannel);
+      window.removeEventListener('sepay-payment-received', handleSepayEvent);
+    };
+  }, []);
+
+  // Gói dịch vụ hiện tại
+  const currentPlan =
+    plans.find((p) => p.id === currentPlanId) ||
+    plans[0] || {
+      id: 'default',
+      name: 'Gói Trải Nghiệm',
+      price: 50000,
+      people: 1,
+      drink: 1,
+      tohe: 1,
+      description: 'Trải nghiệm làm quen với nghệ thuật tò he dân gian.'
+    };
+
+  const planPrice = Number(currentPlan.price) || 0;
+  const finalPrice = Math.max(0, planPrice - couponDiscount);
+
+  // Xử lý áp dụng mã coupon
+  const handleApplyCoupon = async () => {
+    const rawCode = couponInput.trim();
+    if (!rawCode) {
+      setCouponMsg({ text: 'Vui lòng nhập mã ưu đãi!', type: 'error' });
+      return;
+    }
+
+    const code = rawCode.toUpperCase();
+    setCheckingCoupon(true);
+    setCouponMsg({ text: '', type: '' });
+
+    try {
+      let couponData = null;
+
+      if (isSupabaseConfigured) {
+        try {
+          const { data, error } = await supabase
+            .from('coupon')
+            .select('*')
+            .ilike('code', code)
+            .maybeSingle();
+
+          if (!error && data) {
+            couponData = data;
+          }
+        } catch (clientErr) {
+          console.warn('Lỗi Supabase client khi kiểm tra coupon:', clientErr);
+        }
+      }
+
+      if (!couponData) {
+        try {
+          const res = await fetch(`/api/supabase/rest/v1/coupon?select=*&code=ilike.${encodeURIComponent(code)}`);
+          if (res.ok) {
+            const list = await res.json();
+            if (Array.isArray(list) && list.length > 0) {
+              couponData = list[0];
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (couponData) {
+        if (
+          couponData.active === false ||
+          (couponData.remaining !== null && couponData.remaining !== undefined && Number(couponData.remaining) <= 0)
+        ) {
+          setCouponMsg({ text: `Mã ${code} đã hết lượt sử dụng!`, type: 'error' });
+          setCouponDiscount(0);
+          setAppliedCoupon('');
+          setAppliedCouponId(null);
+          return;
+        }
+
+        if (couponData.expiry_date && new Date(couponData.expiry_date) < new Date()) {
+          setCouponMsg({ text: `Mã ưu đãi "${code}" đã hết hạn sử dụng!`, type: 'error' });
+          setCouponDiscount(0);
+          setAppliedCoupon('');
+          setAppliedCouponId(null);
+          return;
+        }
+
+        const discountAmount = Number(couponData.discount) || 0;
+        if (discountAmount > 0) {
+          setCouponDiscount(discountAmount);
+          setAppliedCoupon(couponData.code || code);
+          setAppliedCouponId(couponData.id || null);
+          setCouponMsg({
+            text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
+            type: 'success'
+          });
+          return;
+        }
+      }
+
+      setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại trên hệ thống!`, type: 'error' });
+      setCouponDiscount(0);
+      setAppliedCoupon('');
+      setAppliedCouponId(null);
+    } catch (err) {
+      console.warn('Lỗi kiểm tra coupon:', err);
+      setCouponMsg({ text: `Không thể kết nối cơ sở dữ liệu để kiểm tra mã ưu đãi "${code}"!`, type: 'error' });
+      setCouponDiscount(0);
+      setAppliedCoupon('');
+      setAppliedCouponId(null);
+    } finally {
+      setCheckingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setCouponInput('');
+    setCouponDiscount(0);
+    setAppliedCoupon('');
+    setAppliedCouponId(null);
+    setCouponMsg({ text: '', type: '' });
+  };
+
+  // Bước 1 -> Bước 2: Kiểm tra dữ liệu hợp lệ
+  const handleProceedToConfirm = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setRegError('');
+
+    if (!name.trim()) {
+      setRegError('Vui lòng nhập họ và tên của bạn!');
+      return;
+    }
+    if (!phone.trim() || phone.trim().length < 9) {
+      setRegError('Vui lòng nhập số điện thoại hợp lệ (tối thiểu 9 chữ số)!');
+      return;
+    }
+
+    if (!orderCode) {
+      const randomCode = 'THNH' + Math.floor(1000 + Math.random() * 9000);
+      setOrderCode(randomCode);
+    }
+
+    setCurrentTab(2);
+    if (scrollToSection) scrollToSection(null, 'register');
+  };
+
+  // Bước 2 -> Bước 3: Đăng ký thì THÊM LUÔN THÔNG TIN VÀO CẢ 2 BẢNG (payment, registration)
+  const handleConfirmAndPay = async () => {
+    try {
+      setSubmitting(true);
+      setRegError('');
+
+      const genCode = orderCode || 'THNH' + Math.floor(1000 + Math.random() * 9000);
+      setOrderCode(genCode);
+
+      const cleanPhone = phone.trim();
+      const validEmail = email.trim() || `${cleanPhone.replace(/\D/g, '') || 'khach'}@tohenguahe.vn`;
+      const validPlanId = currentPlan && !String(currentPlan.id).startsWith('default') ? currentPlan.id : null;
+
+      // 1. Thêm bản ghi vào bảng `payment` trước với paid = false
+      const paymentPayload = {
+        buyer_name: name.trim(),
+        buyer_phone: cleanPhone,
+        buyer_email: validEmail,
+        amount: finalPrice,
+        coupon_id: appliedCouponId || null,
+        paid: false,
+        group_id: genCode
+      };
+
+      const { data: createdPaymentList, error: payError } = await supabase
+        .from('payment')
+        .insert([paymentPayload])
+        .select();
+
+      if (payError || !createdPaymentList || createdPaymentList.length === 0) {
+        throw new Error(payError?.message || 'Không thể tạo bản ghi thanh toán trong cơ sở dữ liệu!');
+      }
+
+      const createdPayment = createdPaymentList[0];
+      const createdPaymentId = createdPayment.id;
+
+      // 2. Thêm bản ghi vào bảng `registration` với payment_id trỏ tới payment vừa tạo
+      const regPayload = {
+        name: name.trim(),
+        phone: cleanPhone,
+        email: validEmail,
+        plan_id: validPlanId,
+        payment_id: createdPaymentId,
+        group_id: genCode
+      };
+
+      const { data: createdRegList, error: regErrorObj } = await supabase
+        .from('registration')
+        .insert([regPayload])
+        .select();
+
+      if (regErrorObj || !createdRegList || createdRegList.length === 0) {
+        // Rollback payment nếu lưu registration lỗi
+        await supabase.from('payment').delete().eq('id', createdPaymentId);
+        throw new Error(regErrorObj?.message || 'Không thể tạo bản ghi đăng ký trong cơ sở dữ liệu!');
+      }
+
+      const createdReg = createdRegList[0];
+      const createdRegId = createdReg.id;
+
+      // 3. Lưu thông tin đơn chờ vào state và localStorage
+      const pendingData = {
+        paymentId: createdPaymentId,
+        registrationId: createdRegId,
+        orderCode: genCode,
+        createdAt: new Date().toISOString()
+      };
+      setPendingOrder(pendingData);
+      try {
+        localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(pendingData));
+      } catch (e) {}
+
+      // 4. Phát sự kiện cập nhật để DataManager/Admin realtime
+      window.dispatchEvent(new CustomEvent('registration-updated'));
+      window.dispatchEvent(new CustomEvent('payment-updated'));
+
+      setSepayReceived(false);
+      setCurrentTab(3);
+      if (scrollToSection) scrollToSection(null, 'register');
+    } catch (err) {
+      console.error('Lỗi khi đăng ký và tạo đơn thanh toán:', err);
+      setRegError(err.message || 'Có lỗi xảy ra khi lưu thông tin đơn đăng ký. Vui lòng thử lại!');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Bước 3 -> Khi chuẩn bị thanh toán cần sửa thông tin thì XÓA ĐI trong DB
+  // nhưng web vẫn lưu lại trong localStorage để khách có thể điền tiếp
+  const handleCancelAndEditInfo = async () => {
+    try {
+      setCancelingOrder(true);
+      setRegError('');
+
+      if (pendingOrder) {
+        const { paymentId, registrationId } = pendingOrder;
+
+        // Xóa registration đã tạo
+        if (registrationId) {
+          try {
+            await supabase.from('registration').delete().eq('id', registrationId);
+          } catch (e) {
+            console.warn('Lỗi xóa registration pending:', e);
+          }
+        }
+
+        // Xóa payment đã tạo
+        if (paymentId) {
+          try {
+            await supabase.from('payment').delete().eq('id', paymentId);
+          } catch (e) {
+            console.warn('Lỗi xóa payment pending:', e);
+          }
+        }
+
+        // Bắn event để màn hình admin cập nhật
+        window.dispatchEvent(new CustomEvent('registration-updated'));
+        window.dispatchEvent(new CustomEvent('payment-updated'));
+      }
+
+      // Xóa thông tin đơn pending khỏi state và localStorage
+      setPendingOrder(null);
+      try {
+        localStorage.removeItem(PENDING_ORDER_KEY);
+      } catch (e) {}
+
+      // Quay lại Bước 1 để khách sửa thông tin
+      // Toàn bộ form input (name, phone, email, coupon, plan) vẫn giữ nguyên trong state và tohe_registration_draft
+      setCurrentTab(1);
+      if (scrollToSection) scrollToSection(null, 'register');
+    } catch (err) {
+      console.error('Lỗi khi hủy đơn để sửa thông tin:', err);
+      // Vẫn cho khách quay lại sửa thông tin
+      setCurrentTab(1);
+    } finally {
+      setCancelingOrder(false);
+    }
+  };
+
+  // Bước 3 -> Khách bấm "Hoàn tất" -> Cập nhật payment.paid = true
+  const handlePaymentSuccessConfirm = async () => {
+    try {
+      setConfirmingPayment(true);
+      setRegError('');
+
+      const paymentId = pendingOrder?.paymentId;
+      if (!paymentId) {
+        throw new Error('Không tìm thấy mã giao dịch thanh toán để cập nhật!');
+      }
+
+      // 1. Cập nhật payment.paid = true
+      const { error: updatePayErr } = await supabase
+        .from('payment')
+        .update({ paid: true })
+        .eq('id', paymentId);
+
+      if (updatePayErr) {
+        throw new Error(`Không thể cập nhật trạng thái thanh toán: ${updatePayErr.message}`);
+      }
+
+      // 2. Trừ lượt coupon nếu có áp dụng
+      if (appliedCouponId || appliedCoupon) {
+        try {
+          const q = appliedCouponId
+            ? supabase.from('coupon').select('*').eq('id', appliedCouponId)
+            : supabase.from('coupon').select('*').ilike('code', appliedCoupon);
+
+          const { data: couponData } = await q.maybeSingle();
+
+          if (couponData) {
+            const currentRem = Number(couponData.remaining ?? 0);
+            const newRemaining = Math.max(0, currentRem - 1);
+            const shouldBeActive = newRemaining > 0;
+
+            await supabase
+              .from('coupon')
+              .update({ remaining: newRemaining, active: shouldBeActive })
+              .eq('id', couponData.id);
+
+            window.dispatchEvent(
+              new CustomEvent('coupon-updated', {
+                detail: { id: couponData.id, remaining: newRemaining, active: shouldBeActive }
+              })
+            );
+          }
+        } catch (couponErr) {
+          console.warn('Lỗi trừ coupon khi thanh toán hoàn tất:', couponErr);
+        }
+      }
+
+      // 3. Đã thanh toán thành công -> Xóa draft và pending order trong localStorage
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+        localStorage.removeItem(PENDING_ORDER_KEY);
+      } catch (e) {}
+
+      // 4. Phát sự kiện để màn hình Admin đồng bộ dữ liệu
+      window.dispatchEvent(new CustomEvent('payment-updated'));
+      window.dispatchEvent(new CustomEvent('registration-updated'));
+
+      // 5. Hiển thị vé thành công
+      setPaymentConfirmed(true);
+    } catch (err) {
+      console.error('Lỗi khi xác nhận thanh toán hoàn tất:', err);
+      setRegError(err.message || 'Có lỗi xảy ra khi xác nhận thanh toán. Vui lòng thử lại!');
+    } finally {
+      setConfirmingPayment(false);
+    }
+  };
+
+  // Copy helper
+  const handleCopy = (text, fieldName) => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+    }
+    setCopiedField(fieldName);
+    setTimeout(() => setCopiedField(''), 2500);
+  };
+
+  // Reset khi đặt vé mới sau khi đã thanh toán thành công
+  const handleResetForm = () => {
+    setCurrentTab(1);
+    setName('');
+    setPhone('');
+    setEmail('');
+    setCouponInput('');
+    setCouponDiscount(0);
+    setAppliedCoupon('');
+    setAppliedCouponId(null);
+    setCouponMsg({ text: '', type: '' });
+    setOrderCode('');
+    setPendingOrder(null);
+    setPaymentConfirmed(false);
+    setConfirmingPayment(false);
+    setSepayReceived(false);
+    setRegError('');
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      localStorage.removeItem(PENDING_ORDER_KEY);
+    } catch (e) {}
+  };
+
+  // Xử lý vuốt mobile
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+
+  const handleTouchStart = (e) => {
+    if (e.touches && e.touches.length === 1) {
+      touchStartX.current = e.touches[0].clientX;
+      touchStartY.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!e.changedTouches || e.changedTouches.length === 0) return;
+    const endX = e.changedTouches[0].clientX;
+    const endY = e.changedTouches[0].clientY;
+    const deltaX = endX - touchStartX.current;
+    const deltaY = endY - touchStartY.current;
+
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 48) {
+      if (deltaX < 0) {
+        // Vuốt sang Trái: Tiến bước
+        if (currentTab === 1) {
+          if (name.trim() && phone.trim().length >= 9) {
+            handleProceedToConfirm(e);
+          } else {
+            setRegError('Vui lòng điền đủ Họ tên và SĐT trước khi tiếp tục!');
+          }
+        } else if (currentTab === 2) {
+          handleConfirmAndPay();
+        }
+      } else {
+        // Vuốt sang Phải: Quay lại
+        if (currentTab === 2) {
+          setCurrentTab(1);
+          setRegError('');
+        } else if (currentTab === 3 && !paymentConfirmed) {
+          handleCancelAndEditInfo();
+        }
+      }
+    }
+  };
+
+  return (
+    <section id="register" className="landing-section" style={{ borderTop: '1px solid var(--card-border)', paddingBottom: '2.5rem' }}>
+      <div className="section-header">
+        <span className="section-badge">Đặt chỗ trực tuyến</span>
+        <h2 className="section-title">Đăng Ký Tham Gia Workshop</h2>
+        <div className="section-divider-ornament" aria-hidden="true">
+          <span className="ornament-line" />
+          <span className="ornament-diamond">❖</span>
+          <span className="ornament-line" />
+        </div>
+        <p className="section-desc">
+          Quy trình 3 bước đơn giản: Chọn gói, xác nhận thông tin và thanh toán quét mã SePay nhanh chóng.
+        </p>
+      </div>
+
+      <div
+        className="registration-container"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        {/* Họa tiết góc cổ phong */}
+        <div className="card-traditional-corner top-left" aria-hidden="true" />
+        <div className="card-traditional-corner top-right" aria-hidden="true" />
+        <div className="card-traditional-corner bottom-left" aria-hidden="true" />
+        <div className="card-traditional-corner bottom-right" aria-hidden="true" />
+
+        {/* Stepper Header */}
+        <div className="reg-stepper">
+          <button
+            type="button"
+            className={`step-item ${currentTab === 1 ? 'active' : ''} ${currentTab > 1 ? 'completed' : ''}`}
+            onClick={() => {
+              if (currentTab === 3 && !paymentConfirmed) {
+                handleCancelAndEditInfo();
+              } else if (!paymentConfirmed) {
+                setCurrentTab(1);
+              }
+            }}
+          >
+            <div className="step-bubble">
+              {currentTab > 1 ? <Check size={18} /> : 1}
+            </div>
+            <span className="step-title">
+              <span className="step-title-full">1. Thông tin</span>
+              <span className="step-title-short">1. Thông tin</span>
+            </span>
+          </button>
+
+          <div className={`step-connector-line ${currentTab >= 2 ? 'active' : ''}`} />
+
+          <button
+            type="button"
+            className={`step-item ${currentTab === 2 ? 'active' : ''} ${currentTab > 2 ? 'completed' : ''}`}
+            onClick={() => {
+              if (name && phone && !paymentConfirmed && currentTab === 1) {
+                setCurrentTab(2);
+              }
+            }}
+          >
+            <div className="step-bubble">
+              {currentTab > 2 ? <Check size={18} /> : 2}
+            </div>
+            <span className="step-title">
+              <span className="step-title-full">2. Xác nhận</span>
+              <span className="step-title-short">2. Xác nhận</span>
+            </span>
+          </button>
+
+          <div className={`step-connector-line ${currentTab >= 3 ? 'active' : ''}`} />
+
+          <button
+            type="button"
+            className={`step-item ${currentTab === 3 ? 'active' : ''} ${paymentConfirmed ? 'completed' : ''}`}
+          >
+            <div className="step-bubble">
+              {paymentConfirmed ? <Check size={18} /> : 3}
+            </div>
+            <span className="step-title">
+              <span className="step-title-full">3. Thanh toán</span>
+              <span className="step-title-short">3. Thanh toán</span>
+            </span>
+          </button>
+        </div>
+
+        {regError && (
+          <div className="alert alert-error" style={{ marginBottom: '1.5rem' }}>
+            <AlertCircle size={20} />
+            <span>{regError}</span>
+          </div>
+        )}
+
+        {/* ================= TAB 1: THÔNG TIN & GÓI ================= */}
+        {currentTab === 1 && (
+          <form className="tab-pane-fade" onSubmit={handleProceedToConfirm}>
+            {/* 2-Column Split: Trái (Họ tên, SĐT, Email) - Phải (Gói & Quyền lợi) */}
+            <div className="tab1-split-grid">
+              {/* Cột 1 (Bên trái): Thông tin người đặt */}
+              <div className="tab1-col-left">
+                <h4 className="tab1-col-title">
+                  <Users size={16} />
+                  <span>1. Thông tin người đặt</span>
+                </h4>
+
+                <div className="form-group">
+                  <label>Họ và tên *</label>
+                  <div className="input-wrapper">
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: Nguyễn Văn An"
+                      className="form-input"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Số điện thoại liên hệ *</label>
+                  <div className="input-wrapper">
+                    <input
+                      type="tel"
+                      required
+                      placeholder="VD: 0987 654 321"
+                      className="form-input"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Địa chỉ Email (tùy chọn nhận vé điện tử)</label>
+                  <div className="input-wrapper">
+                    <input
+                      type="email"
+                      placeholder="VD: an.nguyen@gmail.com"
+                      className="form-input"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Cột 2 (Bên phải): Gói mong muốn & Quyền lợi chi tiết */}
+              <div className="tab1-col-right">
+                <h4 className="tab1-col-title">
+                  <Palette size={16} />
+                  <span>2. Gói trải nghiệm & Quyền lợi</span>
+                </h4>
+
+                <div className="form-group">
+                  <label>Gói trải nghiệm mong muốn *</label>
+                  <div className="input-wrapper">
+                    <select
+                      className="form-input"
+                      value={currentPlanId}
+                      onChange={(e) => {
+                        setCurrentPlanId(e.target.value);
+                        if (onSelectPlan) onSelectPlan(e.target.value);
+                      }}
+                      style={{ background: 'var(--input-bg)', color: 'var(--text-main)', fontWeight: '600' }}
+                    >
+                      {plans.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} — {Number(p.price).toLocaleString('vi-VN')} đ
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Khung quyền lợi gói */}
+                <div className="plan-perks-box">
+                  <div className="plan-perks-header">
+                    <span className="plan-perks-badge">Chi tiết quyền lợi</span>
+                    <span className="plan-perks-price">{planPrice.toLocaleString('vi-VN')} đ</span>
+                  </div>
+
+                  <p className="plan-perks-desc">
+                    {currentPlan.description || 'Gói trải nghiệm workshop nặn tò he truyền thống cùng nghệ nhân làng nghề.'}
+                  </p>
+
+                  <div className="plan-perks-list">
+                    <div className="plan-perk-item">
+                      <Users size={15} style={{ color: '#60a5fa' }} />
+                      <span>
+                        <strong>{currentPlan.people || 1}</strong> người tham gia
+                      </span>
+                    </div>
+                    <div className="plan-perk-item">
+                      <Coffee size={15} style={{ color: '#34d399' }} />
+                      <span>
+                        <strong>{currentPlan.drink || 1}</strong> ly nước thơm mát
+                      </span>
+                    </div>
+                    <div className="plan-perk-item">
+                      <Palette size={15} style={{ color: '#f43f5e' }} />
+                      <span>
+                        <strong>{currentPlan.tohe || 1}</strong> tò he mang về
+                      </span>
+                    </div>
+                    <div className="plan-perk-item">
+                      <Sparkles size={15} style={{ color: 'var(--accent-gold)' }} />
+                      <span>Nghệ nhân kèm cặp tận tay</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Phần ưu đãi Coupon (Full-width bên dưới) */}
+            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+              <label>Mã ưu đãi / Giảm giá (Coupon)</label>
+              <div style={{ display: 'flex', gap: '0.6rem' }}>
+                <div className="input-wrapper" style={{ flex: 1 }}>
+                  <Tag size={16} className="input-icon" />
+                  <input
+                    type="text"
+                    placeholder="VD: TEST, TET2026, HE2026..."
+                    className="form-input"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleApplyCoupon();
+                      }
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleApplyCoupon}
+                  disabled={checkingCoupon}
+                  style={{ padding: '0 1.25rem', borderRadius: '10px', fontSize: '0.88rem', whiteSpace: 'nowrap' }}
+                >
+                  {checkingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
+                </button>
+              </div>
+
+              {couponMsg.text && (
+                <div
+                  style={{
+                    marginTop: '0.5rem',
+                    fontSize: '0.85rem',
+                    color: couponMsg.type === 'success' ? '#10b981' : '#ef4444',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    {couponMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+                    <span>{couponMsg.text}</span>
+                  </div>
+                  {couponMsg.type === 'success' && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--text-muted)',
+                        fontSize: '0.8rem',
+                        textDecoration: 'underline',
+                        cursor: 'pointer',
+                        padding: '0.1rem 0.3rem'
+                      }}
+                    >
+                      Gỡ bỏ mã
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Price Estimation Row */}
+            <div className="tab1-price-estimate-box">
+              <div className="tab1-price-label-col">
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Số tiền thanh toán dự kiến:</div>
+                {couponDiscount > 0 && (
+                  <div style={{ fontSize: '0.78rem', color: '#10b981' }}>
+                    Đã áp dụng mã {appliedCoupon} (-{couponDiscount.toLocaleString('vi-VN')} đ)
+                  </div>
+                )}
+              </div>
+              <div style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--accent-gold)' }}>
+                {finalPrice.toLocaleString('vi-VN')} <span style={{ fontSize: '0.9rem', fontWeight: '500' }}>VNĐ</span>
+              </div>
+            </div>
+
+            <div>
+              <button type="submit" className="btn-submit-reg">
+                <span>Tiếp tục</span>
+                <ArrowRight size={18} className="btn-icon-arrow" />
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================= TAB 2: XÁC NHẬN THÔNG TIN ================= */}
+        {currentTab === 2 && (
+          <div className="tab-pane-fade">
+            <div className="confirm-box">
+              <div className="confirm-section-title">
+                <Users size={18} />
+                <span>1. Thông tin khách hàng</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Họ và tên:</span>
+                <span className="confirm-value">{name}</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Số điện thoại:</span>
+                <span className="confirm-value">{phone}</span>
+              </div>
+              {email && (
+                <div className="confirm-row">
+                  <span className="confirm-label">Email:</span>
+                  <span className="confirm-value">{email}</span>
+                </div>
+              )}
+
+              <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
+                <Palette size={18} />
+                <span>2. Chi tiết gói workshop đã chọn</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Tên gói:</span>
+                <span className="confirm-value">{currentPlan.name}</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Số người tham gia:</span>
+                <span className="confirm-value">{currentPlan.people || 1} người</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Đồ uống kèm theo:</span>
+                <span className="confirm-value">{currentPlan.drink || 1} phần</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Tác phẩm tò he mang về:</span>
+                <span className="confirm-value">{currentPlan.tohe || 1} tác phẩm</span>
+              </div>
+
+              <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
+                <CreditCard size={18} />
+                <span>3. Chi tiết chi phí</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Đơn giá gói:</span>
+                <span className="confirm-value">{planPrice.toLocaleString('vi-VN')} đ</span>
+              </div>
+              {couponDiscount > 0 && (
+                <div className="confirm-row">
+                  <span className="confirm-label">Ưu đãi giảm giá ({appliedCoupon}):</span>
+                  <span className="confirm-value" style={{ color: '#10b981' }}>
+                    -{couponDiscount.toLocaleString('vi-VN')} đ
+                  </span>
+                </div>
+              )}
+              <div className="confirm-total-row">
+                <span style={{ fontWeight: '700', fontSize: '1.1rem' }}>Tổng tiền thanh toán:</span>
+                <span className="confirm-total-amount">{finalPrice.toLocaleString('vi-VN')} đ</span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: 'rgba(59, 130, 246, 0.08)',
+                border: '1px solid rgba(59, 130, 246, 0.2)',
+                borderRadius: '12px',
+                padding: '0.85rem 1rem',
+                marginBottom: '1.75rem',
+                fontSize: '0.85rem',
+                color: '#93c5fd',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem'
+              }}
+            >
+              <ShieldCheck size={18} style={{ flexShrink: 0 }} />
+              <span>
+                Bấm "Xác nhận & Sang thanh toán" để hệ thống tạo đơn và sinh mã QR chuyển khoản SePay dành riêng cho bạn.
+              </span>
+            </div>
+
+            <div className="reg-nav-buttons">
+              <button
+                type="button"
+                className="btn-reg-back"
+                onClick={() => setCurrentTab(1)}
+                disabled={submitting}
+              >
+                <ArrowLeft size={16} />
+                <span>Quay lại</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-submit-reg"
+                style={{ flex: 1 }}
+                onClick={handleConfirmAndPay}
+                disabled={submitting}
+              >
+                <CreditCard size={18} />
+                <span>{submitting ? 'Đang tạo đơn...' : 'Xác nhận & Sang thanh toán'}</span>
+                <ArrowRight size={18} className="btn-icon-arrow" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ================= TAB 3: THANH TOÁN SEPAY ================= */}
+        {currentTab === 3 && (
+          <div className="tab-pane-fade">
+            {!paymentConfirmed ? (
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem',
+                    marginBottom: '1.25rem'
+                  }}
+                >
+                  <div className={`sepay-badge-status ${sepayReceived ? 'success' : ''}`}>
+                    <div className="pulse-dot" />
+                    <span>{sepayReceived ? 'SePay: Đã nhận thanh toán thành công!' : 'Đang chờ thanh toán tự động qua SePay'}</span>
+                  </div>
+
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                    Mã đơn hàng: <strong style={{ color: 'var(--accent-gold)', fontSize: '0.95rem' }}>{orderCode}</strong>
+                  </div>
+                </div>
+
+                <div className="sepay-wrapper">
+                  {/* VietQR Code Box */}
+                  <div className="qr-box">
+                    <div className="qr-image-frame">
+                      <div className="qr-scan-line" />
+                      <img
+                        src={`https://img.vietqr.io/image/MB-0388888888-compact2.png?amount=${finalPrice}&addInfo=${orderCode}&accountName=TO%20HE%20NGUA%20HE`}
+                        alt="VietQR SePay Thanh Toán Tò He Ngựa Hé"
+                        className="qr-img"
+                        loading="lazy"
+                        decoding="async"
+                        width="260"
+                        height="260"
+                      />
+                    </div>
+                    <div className="qr-instruction">
+                      Quét mã QR bằng App Ngân hàng hoặc Ví MoMo/ZaloPay để tự động điền đúng số tiền và nội dung
+                    </div>
+                  </div>
+
+                  {/* Bank Transfer Details Table */}
+                  <div className="bank-detail-card">
+                    <h4
+                      style={{
+                        fontSize: '1.05rem',
+                        fontWeight: '700',
+                        marginBottom: '1rem',
+                        color: 'var(--text-main)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem'
+                      }}
+                    >
+                      <CreditCard size={18} style={{ color: 'var(--accent-gold)' }} />
+                      <span>Thông tin chuyển khoản thủ công</span>
+                    </h4>
+
+                    <div className="bank-item-row">
+                      <span className="bank-item-label">Ngân hàng:</span>
+                      <span className="bank-item-val">MB Bank (Quân Đội)</span>
+                    </div>
+
+                    <div className="bank-item-row">
+                      <span className="bank-item-label">Chủ tài khoản:</span>
+                      <span className="bank-item-val">TO HE NGUA HE</span>
+                    </div>
+
+                    <div className="bank-item-row">
+                      <span className="bank-item-label">Số tài khoản:</span>
+                      <div className="bank-item-val-group">
+                        <span className="bank-item-val">0388888888</span>
+                        <button
+                          type="button"
+                          className="btn-copy-chip"
+                          onClick={() => handleCopy('0388888888', 'account')}
+                        >
+                          <Copy size={12} />
+                          <span>{copiedField === 'account' ? 'Đã chép' : 'Sao chép'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="bank-item-row">
+                      <span className="bank-item-label">Số tiền:</span>
+                      <div className="bank-item-val-group">
+                        <span className="bank-item-val" style={{ color: 'var(--accent-gold)', fontSize: '1.1rem' }}>
+                          {finalPrice.toLocaleString('vi-VN')} đ
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-copy-chip"
+                          onClick={() => handleCopy(String(finalPrice), 'amount')}
+                        >
+                          <Copy size={12} />
+                          <span>{copiedField === 'amount' ? 'Đã chép' : 'Sao chép'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      className="bank-item-row"
+                      style={{
+                        background: 'var(--tag-bg)',
+                        margin: '0.5rem -0.5rem 0',
+                        padding: '0.75rem 0.5rem',
+                        borderRadius: '8px',
+                        border: '1px solid var(--tag-border)'
+                      }}
+                    >
+                      <span className="bank-item-label" style={{ color: 'var(--accent-gold)', fontWeight: '700' }}>
+                        Nội dung CK:
+                      </span>
+                      <div className="bank-item-val-group">
+                        <span className="bank-item-val" style={{ color: 'var(--accent-gold)', letterSpacing: '0.05em' }}>
+                          {orderCode}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-copy-chip"
+                          onClick={() => handleCopy(orderCode, 'content')}
+                        >
+                          <Copy size={12} />
+                          <span>{copiedField === 'content' ? 'Đã chép' : 'Sao chép'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="sepay-tip-box">
+                      ⚠️ <strong>Lưu ý quan trọng:</strong> Giữ nguyên nội dung chuyển khoản <strong>{orderCode}</strong> để hệ thống SePay tự động ghi nhận thanh toán trong 3 - 5 giây.
+                    </div>
+
+                    {/* Nút hoàn tất thanh toán (payment.paid = true) */}
+                    {sepayReceived ? (
+                      <button
+                        type="button"
+                        className="btn-sepay-ready"
+                        onClick={handlePaymentSuccessConfirm}
+                        disabled={confirmingPayment}
+                      >
+                        <CheckCircle2 size={19} />
+                        <span>{confirmingPayment ? 'Đang cập nhật...' : 'Hoàn tất thanh toán'}</span>
+                        <ArrowRight size={18} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-sepay-ready"
+                        onClick={handlePaymentSuccessConfirm}
+                        disabled={confirmingPayment}
+                        style={{ marginTop: '0.75rem' }}
+                      >
+                        <CheckCircle2 size={18} />
+                        <span>{confirmingPayment ? 'Đang xác nhận...' : 'Tôi đã chuyển khoản thành công'}</span>
+                      </button>
+                    )}
+
+                    {/* Chế độ giả lập test cho SePay Webhook */}
+                    <div className="sepay-dev-box">
+                      <span className="sepay-dev-text">
+                        <Zap size={14} />
+                        <span>Thử nghiệm:</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-sepay-simulate"
+                        onClick={() => setSepayReceived((prev) => !prev)}
+                      >
+                        {sepayReceived ? '🔄 Chờ chuyển tiền' : '⚡ Giả lập thanh toán'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* NÚT QUAY LẠI SỬA THÔNG TIN: Xóa đơn pending trong database nhưng giữ nguyên form draft */}
+                <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
+                  <button
+                    type="button"
+                    className="btn-reg-back"
+                    style={{ display: 'inline-flex', padding: '0.65rem 1.25rem' }}
+                    onClick={handleCancelAndEditInfo}
+                    disabled={cancelingOrder}
+                  >
+                    <ArrowLeft size={16} />
+                    <span>{cancelingOrder ? 'Đang hủy đơn cũ...' : 'Sửa lại thông tin đặt chỗ'}</span>
+                  </button>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
+                    (Hệ thống sẽ hủy giao dịch tạm này và giữ nguyên thông tin bạn đã điền để chỉnh sửa tiếp)
+                  </p>
+                </div>
+              </div>
+            ) : (
+              /* Payment Success Ticket */
+              <div
+                style={{
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  borderRadius: '20px',
+                  padding: '2.5rem 2rem',
+                  textAlign: 'center'
+                }}
+              >
+                <div
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '50%',
+                    background: '#10b981',
+                    color: '#ffffff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: '1.25rem',
+                    boxShadow: '0 0 24px rgba(16, 185, 129, 0.5)'
+                  }}
+                >
+                  <CheckCircle2 size={36} />
+                </div>
+
+                <h3 style={{ fontSize: '1.6rem', fontWeight: '800', marginBottom: '0.5rem', color: 'var(--text-main)' }}>
+                  Đăng Ký & Thanh Toán Thành Công!
+                </h3>
+                <p
+                  style={{
+                    color: 'var(--text-muted)',
+                    fontSize: '0.95rem',
+                    maxWidth: '520px',
+                    margin: '0 auto 1.75rem',
+                    lineHeight: '1.6'
+                  }}
+                >
+                  Cảm ơn bạn <strong>{name}</strong>! Tò He Ngựa Hé đã ghi nhận đơn đăng ký cho gói{' '}
+                  <strong>{currentPlan.name}</strong>. Nghệ nhân và đội ngũ đã chuẩn bị sẵn sàng nguyên liệu để chào đón bạn.
+                </p>
+
+                <div
+                  style={{
+                    display: 'inline-block',
+                    background: 'var(--box-secondary-bg)',
+                    border: '1px dashed var(--tag-border)',
+                    borderRadius: '12px',
+                    padding: '1rem 2rem',
+                    marginBottom: '2rem'
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '0.8rem',
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.08em'
+                    }}
+                  >
+                    Mã phiếu trải nghiệm workshop
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '1.8rem',
+                      fontWeight: '900',
+                      color: 'var(--accent-gold)',
+                      letterSpacing: '0.05em',
+                      marginTop: '0.25rem'
+                    }}
+                  >
+                    {orderCode}
+                  </div>
+                </div>
+
+                <div>
+                  <button type="button" className="btn btn-hero-secondary" onClick={handleResetForm}>
+                    <RefreshCw size={16} />
+                    <span>Đặt vé mới</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
