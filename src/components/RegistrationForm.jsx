@@ -17,7 +17,11 @@ import {
   Zap,
   Palette,
   Coffee,
-  Sparkles
+  Sparkles,
+  Plus,
+  Trash2,
+  Edit3,
+  RotateCcw
 } from 'lucide-react';
 
 const DRAFT_STORAGE_KEY = 'tohe_registration_draft';
@@ -42,6 +46,20 @@ export default function RegistrationForm({
   const [appliedCouponId, setAppliedCouponId] = useState(null);
   const [couponMsg, setCouponMsg] = useState({ text: '', type: '' });
   const [checkingCoupon, setCheckingCoupon] = useState(false);
+
+  // Quản lý danh sách thành viên (khi mua vé nhiều người)
+  const [members, setMembers] = useState([]);
+  const [memberModal, setMemberModal] = useState({
+    isOpen: false,
+    mode: 'add', // 'add' | 'edit'
+    editIndex: null
+  });
+  const [memberForm, setMemberForm] = useState({
+    name: '',
+    phone: '',
+    email: ''
+  });
+  const [memberFormError, setMemberFormError] = useState('');
 
   // Đồng bộ selectedPlanId từ ngoài truyền vào (ví dụ chọn gói từ URL hoặc trang chủ)
   useEffect(() => {
@@ -102,6 +120,7 @@ export default function RegistrationForm({
         if (parsed.appliedCoupon) setAppliedCoupon(parsed.appliedCoupon);
         if (parsed.appliedCouponId) setAppliedCouponId(parsed.appliedCouponId);
         if (parsed.couponDiscount) setCouponDiscount(Number(parsed.couponDiscount) || 0);
+        if (Array.isArray(parsed.members)) setMembers(parsed.members);
       }
     } catch (e) {
       console.warn('Lỗi đọc form draft từ localStorage:', e);
@@ -132,7 +151,8 @@ export default function RegistrationForm({
         couponInput,
         appliedCoupon,
         appliedCouponId,
-        couponDiscount
+        couponDiscount,
+        members
       };
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draftData));
     } catch (e) {
@@ -148,8 +168,151 @@ export default function RegistrationForm({
     appliedCoupon,
     appliedCouponId,
     couponDiscount,
+    members,
     paymentConfirmed
   ]);
+
+  // Xóa toàn bộ form và đặt lại bản nháp trong localStorage
+  const handleClearWholeForm = () => {
+    if (window.confirm('Bạn có chắc chắn muốn xóa toàn bộ thông tin đã nhập trên form và đặt lại từ đầu không?')) {
+      setName('');
+      setPhone('');
+      setEmail('');
+      setCouponInput('');
+      setCouponDiscount(0);
+      setAppliedCoupon('');
+      setAppliedCouponId(null);
+      setCouponMsg({ text: '', type: '' });
+      setMembers([]);
+      setRegError('');
+      setOrderCode('');
+      setCurrentTab(1);
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch (e) {}
+    }
+  };
+
+  // Copy / Gán nhanh thông tin người mua vào danh sách thành viên (ở Bước 2)
+  const handleCopyBuyerToMembers = () => {
+    if (!name.trim()) {
+      setRegError('Vui lòng điền họ và tên người mua ở bước 1 trước!');
+      return;
+    }
+    const cleanPhone = phone.trim().replace(/\D/g, '');
+    const buyerObj = {
+      id: 'mem-' + Date.now(),
+      name: name.trim(),
+      phone: cleanPhone,
+      email: email.trim() || ''
+    };
+
+    setMembers((prev) => {
+      if (prev.length === 0) {
+        return [buyerObj];
+      }
+      // Ghi đè vào dòng đầu tiên (người mua đi cùng)
+      const next = [...prev];
+      next[0] = { ...next[0], ...buyerObj };
+      return next;
+    });
+    setRegError('');
+  };
+
+  // Mở modal thêm thành viên mới
+  const handleOpenAddMember = () => {
+    const maxPeople = Number(currentPlan?.people) || 1;
+    if (members.length >= maxPeople) {
+      setRegError(`Gói này tối đa ${maxPeople} người tham gia!`);
+      return;
+    }
+    setMemberForm({
+      name: '',
+      phone: '',
+      email: ''
+    });
+    setMemberFormError('');
+    setMemberModal({
+      isOpen: true,
+      mode: 'add',
+      editIndex: null
+    });
+  };
+
+  // Mở modal sửa thông tin thành viên
+  const handleOpenEditMember = (index) => {
+    const target = members[index];
+    if (!target) return;
+    setMemberForm({
+      name: target.name || '',
+      phone: target.phone || '',
+      email: target.email || ''
+    });
+    setMemberFormError('');
+    setMemberModal({
+      isOpen: true,
+      mode: 'edit',
+      editIndex: index
+    });
+  };
+
+  // Đóng modal
+  const handleCloseMemberModal = () => {
+    setMemberModal({ isOpen: false, mode: 'add', editIndex: null });
+    setMemberFormError('');
+  };
+
+  // Dán nhanh thông tin người mua vào modal form
+  const handlePasteBuyerToForm = () => {
+    setMemberForm({
+      name: name.trim(),
+      phone: phone.trim().replace(/\D/g, ''),
+      email: email.trim() || ''
+    });
+    setMemberFormError('');
+  };
+
+  // Lưu thành viên từ modal (thêm mới hoặc sửa)
+  const handleSaveMember = () => {
+    if (!memberForm.name.trim()) {
+      setMemberFormError('Vui lòng nhập họ và tên của thành viên!');
+      return;
+    }
+    const cleanP = (memberForm.phone || '').trim().replace(/\D/g, '');
+    if (!cleanP || cleanP.length !== 10) {
+      setMemberFormError('Vui lòng nhập số điện thoại gồm đúng 10 chữ số!');
+      return;
+    }
+
+    const memberData = {
+      id: memberModal.editIndex !== null && members[memberModal.editIndex]?.id
+        ? members[memberModal.editIndex].id
+        : 'mem-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      name: memberForm.name.trim(),
+      phone: cleanP,
+      email: memberForm.email.trim()
+    };
+
+    if (memberModal.mode === 'add') {
+      const maxPeople = Number(currentPlan?.people) || 1;
+      if (members.length >= maxPeople) {
+        setMemberFormError(`Đã đủ số lượng tối đa ${maxPeople} người của gói!`);
+        return;
+      }
+      setMembers([...members, memberData]);
+    } else if (memberModal.mode === 'edit' && memberModal.editIndex !== null) {
+      const next = [...members];
+      next[memberModal.editIndex] = memberData;
+      setMembers(next);
+    }
+
+    handleCloseMemberModal();
+  };
+
+  // Xóa thành viên khỏi danh sách
+  const handleDeleteMember = (index) => {
+    setMembers((prev) => prev.filter((_, i) => i !== index));
+  };
 
   // Lắng nghe tín hiệu thanh toán từ SePay (Webhook Supabase Realtime)
   useEffect(() => {
@@ -316,6 +479,20 @@ export default function RegistrationForm({
       setOrderCode(randomCode);
     }
 
+    // Nếu là gói nhiều người và chưa có thành viên nào trong danh sách,
+    // tự động lấy thông tin người mua đưa vào thành viên 1 để người mua không phải gõ lại
+    const maxPeople = Number(currentPlan?.people) || 1;
+    if (maxPeople > 1 && members.length === 0) {
+      setMembers([
+        {
+          id: 'mem-' + Date.now(),
+          name: name.trim(),
+          phone: cleanPhone,
+          email: email.trim() || ''
+        }
+      ]);
+    }
+
     setCurrentTab(2);
     scrollToFormTop();
   };
@@ -351,6 +528,26 @@ export default function RegistrationForm({
       const validEmail = email.trim() || `${cleanPhone || 'khach'}@tohenguahe.vn`;
       const validPlanId = currentPlan && !String(currentPlan.id).startsWith('default') ? currentPlan.id : null;
 
+      const maxPeople = Number(currentPlan?.people) || 1;
+      const isMulti = maxPeople > 1;
+
+      // Kiểm tra danh sách thành viên nếu là gói nhiều người
+      if (isMulti) {
+        if (members.length === 0) {
+          throw new Error('Vui lòng thêm thông tin thành viên tham gia hoặc bấm "Copy thông tin người mua"!');
+        }
+        for (let i = 0; i < members.length; i++) {
+          const mem = members[i];
+          if (!mem.name || !mem.name.trim()) {
+            throw new Error(`Thành viên thứ ${i + 1} chưa có họ và tên!`);
+          }
+          const memPhone = (mem.phone || '').trim().replace(/\D/g, '');
+          if (!memPhone || memPhone.length !== 10) {
+            throw new Error(`Số điện thoại của thành viên thứ ${i + 1} (${mem.name}) chưa hợp lệ (cần đúng 10 chữ số)!`);
+          }
+        }
+      }
+
       // 1. Thêm bản ghi vào bảng `payment` trước với paid = false
       const paymentPayload = {
         buyer_name: name.trim(),
@@ -374,19 +571,35 @@ export default function RegistrationForm({
       const createdPayment = createdPaymentList[0];
       const createdPaymentId = createdPayment.id;
 
-      // 2. Thêm bản ghi vào bảng `registration` với payment_id trỏ tới payment vừa tạo
-      const regPayload = {
-        name: name.trim(),
-        phone: cleanPhone,
-        email: validEmail,
-        plan_id: validPlanId,
-        payment_id: createdPaymentId,
-        group_id: genCode
-      };
+      // 2. Thêm bản ghi vào bảng `registration` (LƯU Ý: bảng registration KHÔNG có payment_id)
+      let regPayloads = [];
+      if (isMulti && members.length > 0) {
+        regPayloads = members.map((mem) => {
+          const mPhone = mem.phone.trim().replace(/\D/g, '');
+          const mEmail = mem.email?.trim() || `${mPhone || 'khach'}@tohenguahe.vn`;
+          return {
+            name: mem.name.trim(),
+            phone: mPhone,
+            email: mEmail,
+            plan_id: validPlanId,
+            group_id: genCode
+          };
+        });
+      } else {
+        regPayloads = [
+          {
+            name: name.trim(),
+            phone: cleanPhone,
+            email: validEmail,
+            plan_id: validPlanId,
+            group_id: genCode
+          }
+        ];
+      }
 
       const { data: createdRegList, error: regErrorObj } = await supabase
         .from('registration')
-        .insert([regPayload])
+        .insert(regPayloads)
         .select();
 
       if (regErrorObj || !createdRegList || createdRegList.length === 0) {
@@ -395,13 +608,9 @@ export default function RegistrationForm({
         throw new Error(regErrorObj?.message || 'Không thể tạo bản ghi đăng ký trong cơ sở dữ liệu!');
       }
 
-      const createdReg = createdRegList[0];
-      const createdRegId = createdReg.id;
-
       // 3. Lưu thông tin đơn chờ vào state và localStorage
       const pendingData = {
         paymentId: createdPaymentId,
-        registrationId: createdRegId,
         orderCode: genCode,
         createdAt: new Date().toISOString()
       };
@@ -433,14 +642,15 @@ export default function RegistrationForm({
       setRegError('');
 
       if (pendingOrder) {
-        const { paymentId, registrationId } = pendingOrder;
+        const { paymentId, orderCode: codeToClean } = pendingOrder;
+        const targetGroup = codeToClean || orderCode;
 
-        // Xóa registration đã tạo
-        if (registrationId) {
+        // Xóa registration đã tạo theo group_id
+        if (targetGroup) {
           try {
-            await supabase.from('registration').delete().eq('id', registrationId);
+            await supabase.from('registration').delete().eq('group_id', targetGroup);
           } catch (e) {
-            console.warn('Lỗi xóa registration pending:', e);
+            console.warn('Lỗi xóa registration pending theo group_id:', e);
           }
         }
 
@@ -465,7 +675,7 @@ export default function RegistrationForm({
       } catch (e) {}
 
       // Quay lại Bước 1 để khách sửa thông tin
-      // Toàn bộ form input (name, phone, email, coupon, plan) vẫn giữ nguyên trong state và tohe_registration_draft
+      // Toàn bộ form input (name, phone, email, coupon, plan, members) vẫn giữ nguyên trong state và tohe_registration_draft
       setCurrentTab(1);
       scrollToFormTop();
     } catch (err) {
@@ -568,6 +778,7 @@ export default function RegistrationForm({
     setAppliedCoupon('');
     setAppliedCouponId(null);
     setCouponMsg({ text: '', type: '' });
+    setMembers([]);
     setOrderCode('');
     setPendingOrder(null);
     setPaymentConfirmed(false);
@@ -713,6 +924,21 @@ export default function RegistrationForm({
             </span>
           </button>
         </div>
+
+        {/* Thanh công cụ phụ: Nút Xóa toàn bộ form (chỉ hiện khi chưa thanh toán thành công) */}
+        {!paymentConfirmed && (
+          <div className="form-clear-bar">
+            <button
+              type="button"
+              className="btn-clear-entire-form"
+              onClick={handleClearWholeForm}
+              title="Xóa toàn bộ dữ liệu đã nhập trên form và đặt lại từ đầu"
+            >
+              <RotateCcw size={13} />
+              <span>Xóa toàn bộ form</span>
+            </button>
+          </div>
+        )}
 
         {regError && (
           <div className="alert alert-error" style={{ marginBottom: '1.5rem' }}>
@@ -945,7 +1171,7 @@ export default function RegistrationForm({
             <div className="confirm-box">
               <div className="confirm-section-title">
                 <Users size={18} />
-                <span>1. Thông tin khách hàng</span>
+                <span>1. Thông tin người đặt</span>
               </div>
               <div className="confirm-row">
                 <span className="confirm-label">Họ và tên:</span>
@@ -983,9 +1209,120 @@ export default function RegistrationForm({
                 <span className="confirm-value">{currentPlan.tohe || 1} tác phẩm</span>
               </div>
 
+              {/* BƯỚC 2: KIỂM TRA VÉ NHIỀU NGƯỜI (currentPlan.people > 1) */}
+              {(Number(currentPlan?.people) || 1) > 1 && (
+                <div className="members-confirm-panel" style={{ marginTop: '1.75rem' }}>
+                  <div className="members-panel-header">
+                    <div className="members-title-group">
+                      <Users size={18} className="members-header-icon" />
+                      <span className="confirm-section-title" style={{ margin: 0 }}>
+                        3. Danh sách thành viên tham gia
+                      </span>
+                      <span className={`members-count-pill ${members.length === (Number(currentPlan?.people) || 1) ? 'full' : 'pending'}`}>
+                        {members.length}/{Number(currentPlan?.people) || 1} người
+                      </span>
+                    </div>
+
+                    <div className="members-header-btn-group">
+                      <button
+                        type="button"
+                        className="btn-member-tool copy-buyer"
+                        onClick={handleCopyBuyerToMembers}
+                        title="Sao chép thông tin người mua đưa vào danh sách người tham gia"
+                      >
+                        <Copy size={13} />
+                        <span>Copy thông tin người mua</span>
+                      </button>
+
+                      {members.length < (Number(currentPlan?.people) || 1) && (
+                        <button
+                          type="button"
+                          className="btn-member-tool add-member"
+                          onClick={handleOpenAddMember}
+                          title="Thêm thành viên mới vào danh sách"
+                        >
+                          <Plus size={13} />
+                          <span>Thêm thành viên</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="members-table-wrapper">
+                    <table className="members-table">
+                      <thead>
+                        <tr>
+                          <th style={{ width: '45px', textAlign: 'center' }}>STT</th>
+                          <th>Họ và tên</th>
+                          <th>Số điện thoại</th>
+                          <th>Email</th>
+                          <th style={{ width: '90px', textAlign: 'center' }}>Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {members.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                              Chưa có thông tin thành viên nào. Bấm <strong>"Copy thông tin người mua"</strong> hoặc <strong>"Thêm thành viên"</strong> để nhập thông tin người đi!
+                            </td>
+                          </tr>
+                        ) : (
+                          members.map((mem, idx) => {
+                            const isBuyerRow =
+                              mem.phone === phone.replace(/\D/g, '') &&
+                              mem.name.trim().toLowerCase() === name.trim().toLowerCase();
+                            return (
+                              <tr key={mem.id || idx}>
+                                <td style={{ textAlign: 'center', fontWeight: '700', color: 'var(--accent-gold)' }}>
+                                  {idx + 1}
+                                </td>
+                                <td style={{ fontWeight: '600' }}>
+                                  <span>{mem.name}</span>
+                                  {isBuyerRow && <span className="buyer-mini-tag">Người mua</span>}
+                                </td>
+                                <td>{mem.phone}</td>
+                                <td style={{ color: mem.email ? 'inherit' : 'var(--text-muted)' }}>
+                                  {mem.email || '—'}
+                                </td>
+                                <td style={{ textAlign: 'center' }}>
+                                  <div className="member-action-cell">
+                                    <button
+                                      type="button"
+                                      className="btn-member-action edit"
+                                      onClick={() => handleOpenEditMember(idx)}
+                                      title="Sửa thông tin thành viên này"
+                                    >
+                                      <Edit3 size={14} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn-member-action delete"
+                                      onClick={() => handleDeleteMember(idx)}
+                                      title="Xóa thành viên này"
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {members.length < (Number(currentPlan?.people) || 1) && (
+                    <div className="members-note-alert">
+                      ℹ️ Gói <strong>{currentPlan.name}</strong> gồm <strong>{Number(currentPlan?.people) || 1} người</strong>. Hãy nhập đủ thông tin thành viên trước khi sang bước thanh toán.
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
                 <CreditCard size={18} />
-                <span>3. Chi tiết chi phí</span>
+                <span>{(Number(currentPlan?.people) || 1) > 1 ? '4' : '3'}. Chi tiết chi phí</span>
               </div>
               <div className="confirm-row">
                 <span className="confirm-label">Đơn giá gói:</span>
@@ -1004,6 +1341,105 @@ export default function RegistrationForm({
                 <span className="confirm-total-amount">{finalPrice.toLocaleString('vi-VN')} đ</span>
               </div>
             </div>
+
+            {/* Modal Thêm / Sửa thành viên */}
+            {memberModal.isOpen && (
+              <div className="member-modal-backdrop" onClick={handleCloseMemberModal}>
+                <div className="member-modal-content" onClick={(e) => e.stopPropagation()}>
+                  <div className="member-modal-head">
+                    <h4 className="member-modal-heading">
+                      {memberModal.mode === 'add' ? 'Thêm thành viên tham gia' : 'Chỉnh sửa thông tin thành viên'}
+                    </h4>
+                    <button
+                      type="button"
+                      className="btn-close-modal"
+                      onClick={handleCloseMemberModal}
+                      title="Đóng"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div className="member-modal-body">
+                    {/* Nút dán nhanh thông tin người mua */}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.85rem' }}>
+                      <button
+                        type="button"
+                        className="btn-paste-buyer-info"
+                        onClick={handlePasteBuyerToForm}
+                        title="Điền nhanh thông tin từ người mua ở Bước 1"
+                      >
+                        <Copy size={13} />
+                        <span>Dán thông tin người mua</span>
+                      </button>
+                    </div>
+
+                    {memberFormError && (
+                      <div className="alert alert-error" style={{ marginBottom: '1rem', padding: '0.6rem 0.8rem', fontSize: '0.85rem' }}>
+                        <AlertCircle size={16} />
+                        <span>{memberFormError}</span>
+                      </div>
+                    )}
+
+                    <div className="form-group" style={{ marginBottom: '0.85rem' }}>
+                      <label>Họ và tên thành viên *</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="VD: Nguyễn Văn B"
+                        value={memberForm.name}
+                        onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
+                        autoFocus
+                      />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: '0.85rem' }}>
+                      <label>Số điện thoại * (10 chữ số)</label>
+                      <input
+                        type="tel"
+                        className="form-input"
+                        placeholder="VD: 0987654321"
+                        maxLength={10}
+                        value={memberForm.phone}
+                        onChange={(e) => {
+                          const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+                          setMemberForm({ ...memberForm, phone: digitsOnly });
+                        }}
+                      />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: '0.5rem' }}>
+                      <label>Email (tùy chọn)</label>
+                      <input
+                        type="email"
+                        className="form-input"
+                        placeholder="VD: b.nguyen@gmail.com"
+                        value={memberForm.email}
+                        onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="member-modal-foot">
+                    <button
+                      type="button"
+                      className="btn-modal-back"
+                      onClick={handleCloseMemberModal}
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ padding: '0.65rem 1.4rem', borderRadius: '10px' }}
+                      onClick={handleSaveMember}
+                    >
+                      {memberModal.mode === 'add' ? 'Thêm vào danh sách' : 'Lưu thay đổi'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div
               style={{

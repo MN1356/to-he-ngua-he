@@ -46,7 +46,6 @@ export const TABLE_CONFIGS = {
       { key: 'phone', label: 'Số điện thoại', type: 'tel', required: true, placeholder: 'VD: 0912345678' },
       { key: 'email', label: 'Email', type: 'email', required: true, placeholder: 'VD: a@gmail.com' },
       { key: 'plan_id', label: 'Gói đăng ký', type: 'relation', relationTable: 'plan', relationDisplay: 'name', placeholder: 'Chọn gói...' },
-      { key: 'payment_id', label: 'Giao dịch thanh toán', type: 'relation', relationTable: 'payment', relationDisplay: 'id', placeholder: 'Chọn giao dịch...' },
       { key: 'group_id', label: 'Mã nhóm', type: 'text', placeholder: 'VD: THNH, NHOM01...' },
       { key: 'created_at', label: 'Thời gian đăng ký', type: 'datetime', readOnly: true, autoGen: true }
     ]
