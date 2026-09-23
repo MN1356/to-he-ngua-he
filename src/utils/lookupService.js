@@ -1,42 +1,166 @@
-import { supabase } from '../supabaseClient';
+import { supabase } from '../supabaseClient.js';
 
 export const CACHE_KEY = 'cached_payment_lookup';
 
 /**
+ * Kiểm tra định dạng số điện thoại Việt Nam hợp lệ
+ * (Chấp nhận 10 chữ số, đầu 03, 05, 07, 08, 09 hoặc +84)
+ */
+export function isValidPhone(phone) {
+  if (!phone) return false;
+  const clean = phone.trim().replace(/[\s.-]/g, '');
+  return /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(clean) || /^0[0-9]{9}$/.test(clean);
+}
+
+/**
+ * Kiểm tra định dạng mã code THNH-XXXX-XXXX
+ * (Bắt đầu bằng THNH-, theo sau 4 ký tự, gạch nối, 4 ký tự)
+ */
+export function isValidOrderCode(code) {
+  if (!code) return false;
+  const clean = code.trim().toUpperCase();
+  return /^THNH-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(clean);
+}
+
+/**
+ * Kiểm tra định dạng phần đuôi mã XXXX-XXXX (khi tiền tố THNH- đã cố định)
+ */
+export function isValidOrderSuffix(suffix) {
+  if (!suffix) return false;
+  const clean = suffix.trim().toUpperCase();
+  return /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(clean);
+}
+
+/**
+ * Tách lấy phần đuôi mã (bỏ THNH hoặc THNH- nếu có)
+ */
+export function extractOrderSuffix(code) {
+  if (!code) return '';
+  let clean = code.trim().toUpperCase().replace(/[^A-Za-z0-9-]/g, '');
+  if (clean.startsWith('THNH-')) {
+    return clean.slice(5);
+  }
+  if (clean.startsWith('THNH')) {
+    return clean.slice(4);
+  }
+  return clean;
+}
+
+/**
+ * Tự động định dạng phần đuôi mã thành XXXX-XXXX khi người dùng gõ hoặc dán
+ * Tự động loại bỏ THNH hoặc THNH- nếu người dùng dán cả mã đầy đủ
+ */
+export function formatOrderSuffixInput(val) {
+  if (!val) return '';
+  let clean = val.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+
+  // Nếu người dùng dán cả cụm có chữ THNH ở đầu thì cắt bỏ
+  if (clean.startsWith('THNH')) {
+    clean = clean.slice(4);
+  }
+
+  // Giới hạn tối đa 8 ký tự (XXXX + XXXX)
+  if (clean.length > 8) {
+    clean = clean.slice(0, 8);
+  }
+
+  // Tự động chèn dấu gạch ngang ở giữa
+  if (clean.length <= 4) {
+    return clean;
+  }
+  return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+}
+
+/**
+ * Hỗ trợ tự động định dạng mã theo mẫu THNH-XXXX-XXXX khi người dùng nhập đầy đủ
+ */
+export function formatOrderCodeInput(val) {
+  if (!val) return '';
+  let clean = val.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+
+  if (clean.length > 12) {
+    clean = clean.slice(0, 12);
+  }
+
+  if (clean.length <= 4) {
+    return clean;
+  }
+  if (clean.length <= 8) {
+    return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  }
+  return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8)}`;
+}
+
+/**
  * Gọi hàm tra cứu thông tin thanh toán & người tham gia
  * @param {string} phone - Số điện thoại người mua
- * @param {string} groupId - Mã tra cứu (VD: THNH-1234-5678)
- * @param {object} options - Tùy chọn (silentAlert, onError, onSuccess)
+ * @param {string} groupId - Mã tra cứu (Định dạng: THNH-XXXX-XXXX)
+ * @param {object} options - Tùy chọn (onError, onSuccess)
  */
 export async function lookupPayment(phone, groupId, options = {}) {
   try {
-    const cleanPhone = (phone || '').trim();
-    const cleanGroupId = (groupId || '').trim();
+    const rawPhone = (phone || '').trim();
+    const rawGroupId = (groupId || '').trim();
 
-    if (!cleanPhone || !cleanGroupId) {
+    // 1. Kiểm tra rỗng
+    if (!rawPhone || !rawGroupId) {
       const msg = 'Vui lòng nhập đầy đủ Số điện thoại và Mã tra cứu.';
-      if (!options.silentAlert) alert(msg);
       if (options.onError) options.onError(msg);
       return null;
     }
 
-    // Gọi hàm RPC trong PostgreSQL
+    // 2. Ràng buộc định dạng Số điện thoại
+    if (!isValidPhone(rawPhone)) {
+      const msg = 'Số điện thoại không đúng định dạng (gồm 10 chữ số, VD: 0912345678).';
+      if (options.onError) options.onError(msg);
+      return null;
+    }
+
+    // 3. Ràng buộc định dạng Mã tra cứu THNH-XXXX-XXXX
+    const cleanGroupId = rawGroupId.toUpperCase();
+    if (!isValidOrderCode(cleanGroupId)) {
+      const msg = 'Mã tra cứu không đúng định dạng THNH-XXXX-XXXX (VD: THNH-1234-5678).';
+      if (options.onError) options.onError(msg);
+      return null;
+    }
+
+    const cleanPhone = rawPhone.replace(/[\s.-]/g, '');
+
+    // 4. Gọi hàm RPC trong PostgreSQL
     const { data, error } = await supabase.rpc('lookup_payment', {
       p_phone: cleanPhone,
       p_group_id: cleanGroupId
     });
 
     if (error) {
-      // Bắt exception từ PostgreSQL: sai thông tin hoặc bị khóa do rate limit
-      const errMsg = error.message || 'Không tìm thấy thông tin phù hợp hoặc yêu cầu bị từ chối.';
-      if (!options.silentAlert) alert(errMsg);
+      // Xử lý lỗi từ PostgreSQL: sai thông tin hoặc bị khóa rate limit
+      let errMsg = 'Số điện thoại hoặc mã tra cứu không chính xác.';
+      const rawMsg = (error.message || '').toLowerCase();
+
+      if (rawMsg.includes('rate') || rawMsg.includes('khóa') || rawMsg.includes('quá nhiều')) {
+        errMsg = error.message;
+      }
+
+      console.warn('Lỗi RPC lookup_payment:', error);
       if (options.onError) options.onError(errMsg);
       return null;
     }
 
-    if (!data) {
-      const emptyMsg = 'Không tìm thấy dữ liệu đơn hàng tương ứng với thông tin đã nhập.';
-      if (!options.silentAlert) alert(emptyMsg);
+    // Nếu RPC trả về object chứa lỗi
+    if (data && data.error) {
+      const errMsg = data.message || 'Số điện thoại hoặc mã tra cứu không chính xác.';
+      if (options.onError) options.onError(errMsg);
+      return null;
+    }
+
+    // Kiểm tra dữ liệu rỗng
+    const isEmpty =
+      !data ||
+      (Array.isArray(data) && data.length === 0) ||
+      (typeof data === 'object' && Object.keys(data).length === 0);
+
+    if (isEmpty) {
+      const emptyMsg = 'Số điện thoại hoặc mã tra cứu không chính xác.';
       if (options.onError) options.onError(emptyMsg);
       return null;
     }
@@ -58,9 +182,8 @@ export async function lookupPayment(phone, groupId, options = {}) {
 
     return data;
   } catch (err) {
-    console.error('Lỗi kết nối:', err);
+    console.error('Lỗi kết nối máy chủ:', err);
     const connMsg = 'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.';
-    if (!options.silentAlert) alert(connMsg);
     if (options.onError) options.onError(connMsg);
     return null;
   }
@@ -73,7 +196,7 @@ export function restoreFromLocalStorage() {
     try {
       const parsed = JSON.parse(saved);
       console.log('Khôi phục dữ liệu từ bộ nhớ đệm:', parsed.data);
-      return parsed;
+      return parsed.data;
     } catch (e) {
       localStorage.removeItem(CACHE_KEY);
     }

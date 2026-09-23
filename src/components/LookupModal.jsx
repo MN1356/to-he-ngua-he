@@ -1,6 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search, Phone, Tag, X, AlertCircle, Loader2, Sparkles, ArrowRight } from 'lucide-react';
-import { lookupPayment, restoreFromLocalStorage } from '../utils/lookupService';
+import {
+  lookupPayment,
+  restoreFromLocalStorage,
+  isValidPhone,
+  isValidOrderCode,
+  formatOrderCodeInput
+} from '../utils/lookupService';
 import '../lookup.css';
 
 export default function LookupModal({
@@ -10,14 +16,23 @@ export default function LookupModal({
 }) {
   const [phone, setPhone] = useState('');
   const [groupId, setGroupId] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [generalError, setGeneralError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
   const [recentOrderSuggestion, setRecentOrderSuggestion] = useState(null);
+
+  // Khai báo toàn bộ hooks ở đầu component (tuân thủ tuyệt đối quy tắc của React)
+  const phoneInputRef = useRef(null);
+  const groupInputRef = useRef(null);
+  const isBackdropMouseDownRef = useRef(false);
 
   // Khôi phục gợi ý từ localStorage khi mở modal
   useEffect(() => {
     if (isOpen) {
-      setErrorMsg('');
+      setPhoneError('');
+      setCodeError('');
+      setGeneralError('');
       setLoading(false);
 
       // 1. Kiểm tra cache tra cứu trước đó
@@ -68,33 +83,268 @@ export default function LookupModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const handleApplySuggestion = () => {
     if (recentOrderSuggestion) {
       if (recentOrderSuggestion.phone) setPhone(recentOrderSuggestion.phone);
       if (recentOrderSuggestion.groupId) setGroupId(recentOrderSuggestion.groupId);
+      setPhoneError('');
+      setCodeError('');
+      setGeneralError('');
     }
   };
 
+  const validatePhoneField = (val) => {
+    const clean = (val || '').trim();
+    if (!clean) {
+      setPhoneError('Vui lòng nhập số điện thoại người mua.');
+      return false;
+    }
+    if (!isValidPhone(clean)) {
+      setPhoneError('Số điện thoại không đúng định dạng (gồm 10 chữ số, VD: 0912345678).');
+      return false;
+    }
+    setPhoneError('');
+    return true;
+  };
+
+  const validateCodeField = (val) => {
+    const clean = (val || '').trim().toUpperCase();
+    if (!clean || clean === 'THNH' || clean === 'THNH-') {
+      setCodeError('Vui lòng nhập mã tra cứu (VD: THNH-1234-5678).');
+      return false;
+    }
+    if (!isValidOrderCode(clean)) {
+      setCodeError('Mã code THNH-XXXX-XXXX không đúng định dạng (VD: THNH-1234-5678).');
+      return false;
+    }
+    setCodeError('');
+    return true;
+  };
+
+  const PREFIX = 'THNH-';
+
+  // Khi focus vào ô nhập: tự động gắn cứng chữ THNH- ở đầu và đưa con trỏ chuột ra sau
+  const handleGroupFocus = () => {
+    if (!groupId || groupId === 'THNH' || groupId === 'THNH-') {
+      setGroupId(PREFIX);
+      // Đừng hiện cảnh báo khi vừa focus mà người dùng chưa gõ
+      setCodeError('');
+      setTimeout(() => {
+        if (groupInputRef.current) {
+          groupInputRef.current.setSelectionRange(PREFIX.length, PREFIX.length);
+        }
+      }, 10);
+    }
+  };
+
+  // Khi blur ra ngoài: nếu chỉ còn chữ THNH- mà chưa nhập gì thêm thì trả về rỗng và KHÔNG báo lỗi vì ô trống
+  const handleGroupBlur = () => {
+    const current = (groupId || '').trim();
+    if (!current || current === PREFIX || current === 'THNH' || current === 'THNH-') {
+      setGroupId('');
+      setCodeError('');
+    } else {
+      validateCodeField(current);
+    }
+  };
+
+  // Ngăn chặn xoá lùi đè vào chữ THNH-
+  const handleGroupKeyDown = (e) => {
+    const input = e.target;
+    const selStart = input.selectionStart;
+    const selEnd = input.selectionEnd;
+
+    // Chặn xoá Backspace vào chữ THNH-
+    if (e.key === 'Backspace' && selStart <= PREFIX.length && selEnd <= PREFIX.length) {
+      e.preventDefault();
+      return;
+    }
+
+    // Chặn xoá Delete vào chữ THNH-
+    if (e.key === 'Delete' && selStart < PREFIX.length) {
+      e.preventDefault();
+      return;
+    }
+
+    // Chặn mũi tên trái vượt qua THNH-
+    if (e.key === 'ArrowLeft' && selStart <= PREFIX.length) {
+      e.preventDefault();
+      input.setSelectionRange(PREFIX.length, PREFIX.length);
+      return;
+    }
+
+    // Phím Home đưa về sau THNH-
+    if (e.key === 'Home') {
+      e.preventDefault();
+      input.setSelectionRange(PREFIX.length, PREFIX.length);
+      return;
+    }
+  };
+
+  // Xử lý khi người dùng click chuột vào chữ THNH- thì tự động đẩy con trỏ ra sau dấu gạch nối
+  const handleGroupClick = (e) => {
+    const input = e.target;
+    if (input && input.selectionStart < PREFIX.length && groupId.startsWith(PREFIX)) {
+      input.setSelectionRange(PREFIX.length, PREFIX.length);
+    }
+  };
+
+  // Xử lý khi gõ ký tự vào ô mã đơn: luôn giữ cố định THNH-, tự chèn gạch ngang và VALIDATE TỨC THÌ
+  const handleGroupChange = (e) => {
+    let raw = e.target.value.toUpperCase();
+
+    // Giữ cố định tiền tố THNH-
+    if (!raw.startsWith(PREFIX)) {
+      let clean = raw.replace(/[^A-Za-z0-9]/g, '');
+      if (clean.startsWith('THNH')) {
+        clean = clean.slice(4);
+      }
+      raw = PREFIX + clean;
+    }
+
+    // Lấy phần ký tự phía sau THNH- (tối đa 8 ký tự chữ hoặc số)
+    const suffixClean = raw.slice(PREFIX.length).replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+
+    let formatted = PREFIX;
+    if (suffixClean.length <= 4) {
+      formatted += suffixClean;
+    } else {
+      formatted += `${suffixClean.slice(0, 4)}-${suffixClean.slice(4)}`;
+    }
+
+    setGroupId(formatted);
+    if (generalError) setGeneralError('');
+
+    // VALIDATION REAL-TIME KHI ĐANG GÕ:
+    if (suffixClean.length === 0) {
+      // Khi ô mã trống (chưa gõ ký tự đuôi nào): không hiện cảnh báo
+      setCodeError('');
+    } else if (suffixClean.length < 8) {
+      setCodeError(`Mã chưa đủ 8 ký tự (đã nhập ${suffixClean.length}/8 ký tự).`);
+    } else if (suffixClean.length === 8) {
+      if (isValidOrderCode(formatted)) {
+        setCodeError(''); // Hợp lệ chuẩn 100%!
+      } else {
+        setCodeError('Mã code THNH-XXXX-XXXX không đúng định dạng (VD: THNH-1234-5678).');
+      }
+    }
+  };
+
+  // Chặn hoàn toàn các phím không phải là chữ số trên bàn phím máy tính
+  const handlePhoneKeyDown = (e) => {
+    // Cho phép các phím chức năng điều hướng và thao tác
+    const allowedKeys = [
+      'Backspace',
+      'Delete',
+      'Tab',
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End',
+      'Enter',
+      'Escape'
+    ];
+
+    if (allowedKeys.includes(e.key)) return;
+
+    // Cho phép tổ hợp phím tắt (Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+Z,...)
+    if (e.ctrlKey || e.metaKey) return;
+
+    // Chặn mọi ký tự không phải là chữ số từ 0 đến 9
+    if (!/^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+    }
+  };
+
+  // Xử lý khi gõ số điện thoại: CHỈ GIỮ LẠI SỐ & VALIDATE TỨC THÌ TRÊN TỪNG KÝ TỰ
+  const handlePhoneChange = (e) => {
+    let raw = e.target.value.trim();
+
+    // Hỗ trợ nếu người dùng paste số có định dạng +84... hoặc 84...
+    if (raw.startsWith('+84')) {
+      raw = '0' + raw.slice(3);
+    } else if (raw.startsWith('84') && raw.length > 10) {
+      raw = '0' + raw.slice(2);
+    }
+
+    // Lọc triệt để chỉ giữ lại các chữ số và giới hạn 10 chữ số
+    const clean = raw.replace(/\D/g, '').slice(0, 10);
+    setPhone(clean);
+    if (generalError) setGeneralError('');
+
+    // Nếu ô bị xoá rỗng / chưa nhập gì: không hiện cảnh báo khi đang gõ
+    if (!clean) {
+      setPhoneError('');
+      return;
+    }
+
+    // Kiểm tra ký tự bắt đầu: bắt buộc số 0
+    if (!clean.startsWith('0')) {
+      setPhoneError('Số điện thoại phải bắt đầu bằng số 0.');
+      return;
+    }
+
+    // Kiểm tra đầu số di động Việt Nam nếu bắt đầu bằng 0
+    if (clean.length >= 2) {
+      const prefix2 = clean.slice(0, 2);
+      if (!['03', '05', '07', '08', '09'].includes(prefix2)) {
+        setPhoneError('Đầu số không hợp lệ (hỗ trợ các đầu số: 03, 05, 07, 08, 09).');
+        return;
+      }
+    }
+
+    // Kiểm tra số lượng chữ số
+    if (clean.length < 10) {
+      setPhoneError(`Số điện thoại cần đủ 10 chữ số (đã nhập ${clean.length}/10 số).`);
+      return;
+    }
+
+    if (clean.length === 10) {
+      if (isValidPhone(clean)) {
+        setPhoneError(''); // Hợp lệ chuẩn 100%!
+      } else {
+        setPhoneError('Số điện thoại không đúng định dạng.');
+      }
+      return;
+    }
+  };
+
+  // Kiểm tra tính hợp lệ toàn diện để bật/tắt nút Tra cứu
+  const isFormValid = Boolean(
+    phone.trim() &&
+    groupId.trim() &&
+    isValidPhone(phone) &&
+    isValidOrderCode(groupId) &&
+    !phoneError &&
+    !codeError
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setErrorMsg('');
+    setGeneralError('');
+
+    const isPhoneValid = validatePhoneField(phone);
+    const isCodeValid = validateCodeField(groupId);
+
+    // Chặn triệt để không cho gửi nếu người dùng vi phạm validation
+    if (!isPhoneValid || !isCodeValid) {
+      if (!isPhoneValid && phoneInputRef.current) {
+        phoneInputRef.current.focus();
+      } else if (!isCodeValid && groupInputRef.current) {
+        groupInputRef.current.focus();
+      }
+      return;
+    }
 
     const cleanPhone = phone.trim();
     const cleanGroupId = groupId.trim().toUpperCase();
 
-    if (!cleanPhone || !cleanGroupId) {
-      setErrorMsg('Vui lòng nhập đầy đủ Số điện thoại và Mã tra cứu.');
-      alert('Vui lòng nhập đầy đủ Số điện thoại và Mã tra cứu.');
-      return;
-    }
-
     try {
       setLoading(true);
       const data = await lookupPayment(cleanPhone, cleanGroupId, {
-        silentAlert: false,
-        onError: (err) => setErrorMsg(err)
+        onError: (err) => setGeneralError(err || 'Số điện thoại hoặc mã tra cứu không chính xác.')
       });
 
       if (data) {
@@ -110,23 +360,41 @@ export default function LookupModal({
       }
     } catch (err) {
       console.error('Lỗi khi tra cứu:', err);
-      setErrorMsg('Không thể kết nối đến máy chủ. Vui lòng thử lại sau.');
+      setGeneralError('Không thể kết nối đến máy chủ. Vui lòng thử lại sau.');
     } finally {
       setLoading(false);
     }
   };
 
+  const handleBackdropMouseDown = (e) => {
+    isBackdropMouseDownRef.current = e.target === e.currentTarget;
+  };
+
+  const handleBackdropMouseUp = (e) => {
+    // Chỉ đóng modal khi cả mousedown và mouseup đều thực sự xảy ra trên nền backdrop
+    if (isBackdropMouseDownRef.current && e.target === e.currentTarget) {
+      onClose();
+    }
+    isBackdropMouseDownRef.current = false;
+  };
+
+  // Chỉ return null sau khi tất cả hooks đã được đăng ký xong
+  if (!isOpen) return null;
+
   return (
     <div
       className="lookup-modal-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      onMouseDown={handleBackdropMouseDown}
+      onMouseUp={handleBackdropMouseUp}
       role="dialog"
       aria-modal="true"
       aria-labelledby="lookup-modal-title"
     >
-      <div className="lookup-modal-container">
+      <div 
+        className="lookup-modal-container"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Nút đóng modal */}
         <button
           type="button"
@@ -151,7 +419,7 @@ export default function LookupModal({
         </div>
 
         {/* Form Tra Cứu */}
-        <form className="lookup-form" onSubmit={handleSubmit}>
+        <form className="lookup-form" onSubmit={handleSubmit} noValidate>
           {/* Số điện thoại */}
           <div className="lookup-form-group">
             <label className="lookup-form-label" htmlFor="lookup-phone">
@@ -163,16 +431,34 @@ export default function LookupModal({
             <div className="lookup-input-wrapper">
               <Phone size={17} className="lookup-input-icon" />
               <input
+                ref={phoneInputRef}
                 id="lookup-phone"
                 type="tel"
-                className="lookup-input"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                className={`lookup-input ${phoneError ? 'input-error' : ''}`}
                 placeholder="VD: 0912345678"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                autoFocus
+                maxLength={10}
+                onKeyDown={handlePhoneKeyDown}
+                onChange={handlePhoneChange}
+                onBlur={(e) => {
+                  const val = (e.target.value || '').trim();
+                  if (!val) {
+                    setPhoneError('');
+                  } else {
+                    validatePhoneField(val);
+                  }
+                }}
                 required
               />
             </div>
+            {phoneError && (
+              <div className="lookup-field-error" role="alert">
+                <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                <span>{phoneError}</span>
+              </div>
+            )}
           </div>
 
           {/* Mã tra cứu / Group ID */}
@@ -196,25 +482,38 @@ export default function LookupModal({
             <div className="lookup-input-wrapper">
               <Tag size={17} className="lookup-input-icon" />
               <input
+                ref={groupInputRef}
                 id="lookup-group-id"
                 type="text"
-                className="lookup-input code-input"
-                placeholder="VD: THNH-1234-5678 hoặc THNH1234"
+                className={`lookup-input code-input ${codeError ? 'input-error' : ''}`}
+                placeholder="VD: THNH-1234-5678"
                 value={groupId}
-                onChange={(e) => setGroupId(e.target.value.toUpperCase())}
+                maxLength={14}
+                onFocus={handleGroupFocus}
+                onBlur={handleGroupBlur}
+                onKeyDown={handleGroupKeyDown}
+                onClick={handleGroupClick}
+                onChange={handleGroupChange}
                 required
               />
             </div>
-            <div className="lookup-form-hint">
-              Mã được cấp sau khi bạn hoàn tất bước đăng ký hoặc nhận qua thông báo.
-            </div>
+            {codeError ? (
+              <div className="lookup-field-error" role="alert">
+                <AlertCircle size={14} style={{ flexShrink: 0 }} />
+                <span>{codeError}</span>
+              </div>
+            ) : (
+              <div className="lookup-form-hint">
+                Định dạng chuẩn: <span className="lookup-format-badge">THNH-XXXX-XXXX</span> (VD: THNH-1234-5678)
+              </div>
+            )}
           </div>
 
-          {/* Lỗi nếu có */}
-          {errorMsg && (
+          {/* Lỗi chung từ máy chủ / không tìm thấy */}
+          {generalError && (
             <div className="lookup-error-banner" role="alert">
               <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div>{errorMsg}</div>
+              <div>{generalError}</div>
             </div>
           )}
 
@@ -222,7 +521,12 @@ export default function LookupModal({
           <button
             type="submit"
             className="lookup-btn-submit"
-            disabled={loading}
+            disabled={loading || !isFormValid}
+            title={
+              !isFormValid
+                ? 'Vui lòng nhập đúng số điện thoại (10 số) và mã THNH-XXXX-XXXX để tra cứu'
+                : 'Bấm để tra cứu thông tin vé'
+            }
           >
             {loading ? (
               <>

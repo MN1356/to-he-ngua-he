@@ -62,6 +62,7 @@ export default function LookupPage({
   const [copiedCode, setCopiedCode] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [loadedFromCache, setLoadedFromCache] = useState(false);
+  const [refreshToast, setRefreshToast] = useState('');
 
   // Cập nhật tiêu đề trang
   useEffect(() => {
@@ -111,7 +112,12 @@ export default function LookupPage({
     try {
       setIsRefreshing(true);
       const res = await lookupPayment(phoneToLookup, groupToLookup, {
-        silentAlert: !showFeedback
+        onError: (err) => {
+          if (showFeedback) {
+            setRefreshToast(err || 'Số điện thoại hoặc mã tra cứu không chính xác.');
+            setTimeout(() => setRefreshToast(''), 4000);
+          }
+        }
       });
 
       if (res) {
@@ -120,11 +126,16 @@ export default function LookupPage({
         setCurrentGroupId(groupToLookup);
         setLoadedFromCache(false);
         if (showFeedback) {
-          alert('Đã cập nhật dữ liệu mới nhất thành công!');
+          setRefreshToast('Đã cập nhật dữ liệu mới nhất thành công!');
+          setTimeout(() => setRefreshToast(''), 3000);
         }
       }
     } catch (err) {
       console.error('Lỗi khi tra cứu lại:', err);
+      if (showFeedback) {
+        setRefreshToast('Số điện thoại hoặc mã tra cứu không chính xác.');
+        setTimeout(() => setRefreshToast(''), 4000);
+      }
     } finally {
       setIsRefreshing(false);
     }
@@ -315,6 +326,39 @@ export default function LookupPage({
           <ChevronRight size={14} />
           <span>Tra cứu thông tin vé & thanh toán</span>
         </div>
+
+        {/* Thông báo cập nhật / lỗi nếu có */}
+        {refreshToast && (
+          <div
+            className="lookup-toast-banner"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.65rem',
+              padding: '0.75rem 1.25rem',
+              borderRadius: '12px',
+              marginBottom: '1.25rem',
+              background: refreshToast.includes('chính xác')
+                ? 'rgba(239, 68, 68, 0.15)'
+                : 'rgba(16, 185, 129, 0.15)',
+              border: `1px solid ${
+                refreshToast.includes('chính xác')
+                  ? 'rgba(239, 68, 68, 0.35)'
+                  : 'rgba(16, 185, 129, 0.35)'
+              }`,
+              color: refreshToast.includes('chính xác') ? '#ef4444' : '#10b981',
+              fontSize: '0.9rem',
+              fontWeight: 500
+            }}
+          >
+            {refreshToast.includes('chính xác') ? (
+              <AlertCircle size={18} />
+            ) : (
+              <CheckCircle2 size={18} />
+            )}
+            <span>{refreshToast}</span>
+          </div>
+        )}
 
         {/* Thông báo dữ liệu được khôi phục từ localStorage */}
         {loadedFromCache && parsed && (
