@@ -4,17 +4,32 @@ import LoadingScreen from './components/LoadingScreen';
 import './index.css';
 
 const AdminPage = lazy(() => import('./AdminPage'));
+const RegisterPage = lazy(() => import('./RegisterPage'));
 
-// Helper kiểm tra đường dẫn hiện tại có phải là trang admin hay không
-const checkIsAdminRoute = () => {
-  if (typeof window === 'undefined') return false;
+// Helper phân tích URL và trả về thông tin route hiện tại
+const getRouteInfo = () => {
+  if (typeof window === 'undefined') return { route: 'home', planId: '' };
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
-  return path.startsWith('/admin') || hash.startsWith('#admin');
+  const searchParams = new URLSearchParams(window.location.search);
+  const planId = searchParams.get('plan') || '';
+
+  if (path.startsWith('/admin') || hash.startsWith('#admin')) {
+    return { route: 'admin', planId: '' };
+  }
+  if (
+    path.startsWith('/register') ||
+    hash.startsWith('#register') ||
+    path.startsWith('/dang-ky') ||
+    hash.startsWith('#dang-ky')
+  ) {
+    return { route: 'register', planId };
+  }
+  return { route: 'home', planId: '' };
 };
 
 export default function App() {
-  const [isAdmin, setIsAdmin] = useState(checkIsAdminRoute);
+  const [routeInfo, setRouteInfo] = useState(getRouteInfo);
 
   // Quản lý màn hình loading / intro:
   // - Lần đầu tiên truy cập: Cho chạy trọn vẹn toàn bộ hoạt ảnh (~2.3s)
@@ -80,7 +95,7 @@ export default function App() {
   // Lắng nghe thay đổi URL (Back / Forward của trình duyệt hoặc Hash)
   useEffect(() => {
     const handleLocationChange = () => {
-      setIsAdmin(checkIsAdminRoute());
+      setRouteInfo(getRouteInfo());
     };
 
     window.addEventListener('popstate', handleLocationChange);
@@ -93,18 +108,26 @@ export default function App() {
 
   const navigateToAdmin = () => {
     window.history.pushState(null, '', '/admin');
-    setIsAdmin(true);
+    setRouteInfo({ route: 'admin', planId: '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToHome = () => {
     window.history.pushState(null, '', '/');
-    setIsAdmin(false);
+    setRouteInfo({ route: 'home', planId: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToRegister = (planId = '') => {
+    const targetPlan = typeof planId === 'string' ? planId.trim() : '';
+    const url = targetPlan ? `/register?plan=${encodeURIComponent(targetPlan)}` : '/register';
+    window.history.pushState(null, '', url);
+    setRouteInfo({ route: 'register', planId: targetPlan });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Trang Admin riêng biệt (AdminPage.jsx)
-  if (isAdmin) {
+  if (routeInfo.route === 'admin') {
     return (
       <Suspense fallback={<LoadingScreen message="Đang nặn không gian quản trị..." />}>
         <AdminPage
@@ -116,10 +139,25 @@ export default function App() {
     );
   }
 
+  // Trang Đăng Ký riêng biệt (RegisterPage.jsx)
+  if (routeInfo.route === 'register') {
+    return (
+      <Suspense fallback={<LoadingScreen message="Đang mở không gian đăng ký..." />}>
+        <RegisterPage
+          onGoHome={navigateToHome}
+          selectedPlanId={routeInfo.planId}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      </Suspense>
+    );
+  }
+
   // Trang Landing Page riêng biệt (LandingPage.jsx)
   return (
     <LandingPage
       onGoAdmin={navigateToAdmin}
+      onGoRegister={navigateToRegister}
       theme={theme}
       onToggleTheme={toggleTheme}
     />

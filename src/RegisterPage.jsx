@@ -1,0 +1,253 @@
+import React, { useState, useEffect } from 'react';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
+import RegistrationForm from './components/RegistrationForm';
+import { ArrowLeft, Sun, Moon } from 'lucide-react';
+import './landing.css';
+
+const DEFAULT_PLANS = [
+  {
+    id: 'cfc39bc5-e68b-46e1-94e0-813155e2d8d8',
+    name: 'Gói Cơ Bản',
+    price: 50000,
+    people: 1,
+    drink: 1,
+    tohe: 1,
+    description: 'Trải nghiệm làm quen với nghệ thuật tò he dân gian.'
+  },
+  {
+    id: '5fe93bb2-35ea-4111-b069-414b695069c0',
+    name: 'Gói Sáng Tạo',
+    price: 200000,
+    people: 2,
+    drink: 2,
+    tohe: 4,
+    featured: true,
+    description: 'Workshop chuyên sâu cùng nghệ nhân, tự tay sáng tạo tò he mang về.'
+  }
+];
+
+export default function RegisterPage({
+  onGoHome,
+  selectedPlanId = '',
+  theme = 'light',
+  onToggleTheme
+}) {
+  const [plans, setPlans] = useState(() => {
+    try {
+      const cached = localStorage.getItem('tohe_custom_plans');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {}
+    return DEFAULT_PLANS;
+  });
+
+  const [currentPlanId, setCurrentPlanId] = useState(selectedPlanId);
+
+  // Đổi title trang và cuộn lên đầu khi vào trang đăng ký
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = 'Đăng Ký Tham Gia Workshop | Tò He Ngựa Hé';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return () => {
+      document.title = prevTitle || 'Workshop Tò He Ngựa Hé';
+    };
+  }, []);
+
+  // Tải danh sách gói từ Supabase hoặc local cache
+  useEffect(() => {
+    let isMounted = true;
+    const fetchPlans = async () => {
+      if (isSupabaseConfigured) {
+        try {
+          const { data, error } = await supabase
+            .from('plan')
+            .select('*')
+            .order('price', { ascending: true });
+          if (!error && Array.isArray(data) && data.length > 0 && isMounted) {
+            setPlans(data);
+            try {
+              localStorage.setItem('tohe_custom_plans', JSON.stringify(data));
+            } catch (e) {}
+            return;
+          }
+        } catch (err) {
+          console.warn('Lỗi tải danh sách gói từ Supabase:', err);
+        }
+      }
+
+      try {
+        const res = await fetch('/api/supabase/rest/v1/plan?select=*&order=price.asc');
+        if (res.ok) {
+          const proxyData = await res.json();
+          if (Array.isArray(proxyData) && proxyData.length > 0 && isMounted) {
+            setPlans(proxyData);
+            try {
+              localStorage.setItem('tohe_custom_plans', JSON.stringify(proxyData));
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+    };
+
+    fetchPlans();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selectedPlanId) {
+      setCurrentPlanId(selectedPlanId);
+    }
+  }, [selectedPlanId]);
+
+  return (
+    <div className="landing-wrapper register-page-wrapper">
+      {/* Top Navbar */}
+      <nav className="landing-navbar register-navbar">
+        <div
+          className="landing-brand"
+          onClick={onGoHome}
+          style={{ cursor: 'pointer' }}
+          title="Về trang chủ Tò He Ngựa Hé"
+        >
+          <img
+            src="/to-he-title-horizontal.png"
+            alt="Tò He Ngựa Hé"
+            className="landing-brand-typo"
+            height="40"
+          />
+        </div>
+
+        <div className="landing-nav-actions">
+          <button
+            type="button"
+            className="btn-back-home"
+            onClick={onGoHome}
+            title="Quay lại trang chủ"
+          >
+            <ArrowLeft size={16} />
+            <span>Về trang chủ</span>
+          </button>
+
+          {onToggleTheme && (
+            <button
+              type="button"
+              className="btn-admin-icon theme-toggle-btn"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+              aria-label="Chuyển đổi chế độ sáng tối"
+            >
+              {theme === 'dark' ? (
+                <Sun size={17} className="theme-toggle-icon sun" />
+              ) : (
+                <Moon size={17} className="theme-toggle-icon moon" />
+              )}
+            </button>
+          )}
+        </div>
+      </nav>
+
+      {/* Main Registration Area */}
+      <main className="register-main-content">
+        <RegistrationForm
+          plans={plans}
+          selectedPlanId={currentPlanId}
+          onSelectPlan={(id) => setCurrentPlanId(id)}
+          isStandalonePage={true}
+        />
+      </main>
+
+      {/* Footer */}
+      <footer className="landing-footer register-page-footer">
+        <div className="footer-inner-4col">
+          <div className="footer-col">
+            <div
+              className="landing-brand"
+              style={{ marginBottom: '0.45rem', cursor: 'pointer' }}
+              onClick={onGoHome}
+            >
+              <img
+                src="/to-he-title-horizontal.png"
+                alt="Tò He Ngựa Hé"
+                className="landing-brand-typo landing-brand-typo-footer"
+                height="42"
+              />
+            </div>
+            <p>
+              Workshop nặn tò he lấy cảm hứng từ di sản văn hóa Việt. <em>"Một tiếng ngựa hí - Hé chuyện Việt xưa"</em>. Di sản không ở đâu xa, di sản nằm trong tay ta.
+            </p>
+            <div className="footer-lead-contacts">
+              <div className="footer-lead-item">
+                <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}
+                <a href="tel:0349081365" className="lead-phone">0349081365</a>{' '}
+                <span className="lead-name">(Ms. Trần Oanh)</span>
+              </div>
+              <div className="footer-lead-item">
+                <span className="lead-role">Trưởng Ban Truyền thông:</span>{' '}
+                <a href="tel:0393029010" className="lead-phone">0393029010</a>{' '}
+                <span className="lead-name">(Ms. Mai Trang)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="footer-col footer-col-social">
+            <h4>Liên hệ</h4>
+            <div className="social-pill-list">
+              <a
+                href="https://facebook.com/tohenguahe"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-pill-item facebook"
+                title="Theo dõi Facebook: Tò He Ngựa Hé"
+              >
+                <span className="social-pill-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">Tò He Ngựa Hé</span>
+              </a>
+
+              <a
+                href="https://www.tiktok.com/@tohenguahe"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-pill-item tiktok"
+                title="Theo dõi TikTok: @tohenguahe"
+              >
+                <span className="social-pill-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">@t.he.nga.h</span>
+              </a>
+
+              <a
+                href="https://www.threads.com/@_tohenguahe_?hl=vi"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-pill-item threads"
+                title="Theo dõi Threads: @_tohenguahe_"
+              >
+                <span className="social-pill-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">@_tohenguahe_</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="footer-bottom">
+          <div>© 2026 Tò He Ngựa Hé. Bản quyền thuộc về dự án.</div>
+        </div>
+      </footer>
+    </div>
+  );
+}

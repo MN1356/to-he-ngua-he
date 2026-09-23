@@ -27,7 +27,8 @@ export default function RegistrationForm({
   plans = [],
   selectedPlanId = '',
   onSelectPlan,
-  scrollToSection
+  scrollToSection,
+  isStandalonePage = false
 }) {
   // 1. Phục hồi thông tin nháp từ localStorage (nếu khách đã điền trước đó)
   const [draftLoaded, setDraftLoaded] = useState(false);
@@ -41,6 +42,19 @@ export default function RegistrationForm({
   const [appliedCouponId, setAppliedCouponId] = useState(null);
   const [couponMsg, setCouponMsg] = useState({ text: '', type: '' });
   const [checkingCoupon, setCheckingCoupon] = useState(false);
+
+  // Đồng bộ selectedPlanId từ ngoài truyền vào (ví dụ chọn gói từ URL hoặc trang chủ)
+  useEffect(() => {
+    if (selectedPlanId) {
+      setCurrentPlanId(selectedPlanId);
+    }
+  }, [selectedPlanId]);
+
+  useEffect(() => {
+    if (!currentPlanId && plans && plans.length > 0) {
+      setCurrentPlanId(plans[0].id);
+    }
+  }, [plans, currentPlanId]);
 
   // Stepper: 1 (Điền thông tin & Gói) | 2 (Xác nhận) | 3 (Thanh toán SePay)
   const [currentTab, setCurrentTab] = useState(1);
@@ -302,7 +316,22 @@ export default function RegistrationForm({
     }
 
     setCurrentTab(2);
-    if (scrollToSection) scrollToSection(null, 'register');
+    scrollToFormTop();
+  };
+
+  const scrollToFormTop = () => {
+    if (scrollToSection) {
+      scrollToSection(null, 'register');
+    } else {
+      const regElem = document.getElementById('register');
+      if (regElem) {
+        const navOffset = window.innerWidth <= 768 ? 60 : 80;
+        const pos = regElem.getBoundingClientRect().top + window.pageYOffset - navOffset;
+        window.scrollTo({ top: pos, behavior: 'smooth' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
   };
 
   // Bước 2 -> Bước 3: Đăng ký thì THÊM LUÔN THÔNG TIN VÀO CẢ 2 BẢNG (payment, registration)
@@ -383,7 +412,7 @@ export default function RegistrationForm({
 
       setSepayReceived(false);
       setCurrentTab(3);
-      if (scrollToSection) scrollToSection(null, 'register');
+      scrollToFormTop();
     } catch (err) {
       console.error('Lỗi khi đăng ký và tạo đơn thanh toán:', err);
       setRegError(err.message || 'Có lỗi xảy ra khi lưu thông tin đơn đăng ký. Vui lòng thử lại!');
@@ -434,7 +463,7 @@ export default function RegistrationForm({
       // Quay lại Bước 1 để khách sửa thông tin
       // Toàn bộ form input (name, phone, email, coupon, plan) vẫn giữ nguyên trong state và tohe_registration_draft
       setCurrentTab(1);
-      if (scrollToSection) scrollToSection(null, 'register');
+      scrollToFormTop();
     } catch (err) {
       console.error('Lỗi khi hủy đơn để sửa thông tin:', err);
       // Vẫn cho khách quay lại sửa thông tin
@@ -590,7 +619,15 @@ export default function RegistrationForm({
   };
 
   return (
-    <section id="register" className="landing-section" style={{ borderTop: '1px solid var(--card-border)', paddingBottom: '2.5rem' }}>
+    <section
+      id="register"
+      className={`landing-section ${isStandalonePage ? 'standalone-reg-section' : ''}`}
+      style={{
+        borderTop: isStandalonePage ? 'none' : '1px solid var(--card-border)',
+        paddingTop: isStandalonePage ? '1.5rem' : undefined,
+        paddingBottom: '2.5rem'
+      }}
+    >
       <div className="section-header">
         <span className="section-badge">Đặt chỗ trực tuyến</span>
         <h2 className="section-title">Đăng Ký Tham Gia Workshop</h2>

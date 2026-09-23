@@ -3,7 +3,6 @@ import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import '../landing.css';
 
 const NewsSection = lazy(() => import('./NewsSection'));
-import RegistrationForm from './RegistrationForm';
 import {
   Palette,
   Sparkles,
@@ -59,6 +58,7 @@ const DEFAULT_PLANS = [
 
 export default function LandingPage({
   onGoAdmin,
+  onGoRegister,
   theme = 'dark',
   onToggleTheme
 }) {
@@ -647,7 +647,11 @@ export default function LandingPage({
   const handleSelectPlan = (planId) => {
     if (hasMouseDraggedRef.current) return;
     setSelectedPlanId(planId);
-    scrollToSection(null, 'register');
+    if (onGoRegister) {
+      onGoRegister(planId);
+    } else {
+      scrollToSection(null, 'register-cta');
+    }
   };
 
   return (
@@ -669,7 +673,20 @@ export default function LandingPage({
           <a href="#story" onClick={(e) => scrollToSection(e, 'story')} className={`landing-nav-link ${activeSection === 'story' ? 'active' : ''}`}>Câu chuyện</a>
           <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className={`landing-nav-link ${activeSection === 'plans' ? 'active' : ''}`}>Gói trải nghiệm</a>
           <a href="#news" onClick={(e) => scrollToSection(e, 'news')} className={`landing-nav-link ${activeSection === 'news' ? 'active' : ''}`}>Truyền thông</a>
-          <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className={`landing-nav-link ${activeSection === 'register' ? 'active' : ''}`}>Đăng ký</a>
+          <a
+            href="#register"
+            onClick={(e) => {
+              e.preventDefault();
+              if (onGoRegister) {
+                onGoRegister(selectedPlanId);
+              } else {
+                scrollToSection(e, 'register-cta');
+              }
+            }}
+            className={`landing-nav-link ${activeSection === 'register' ? 'active' : ''}`}
+          >
+            Đăng ký
+          </a>
           <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className={`landing-nav-link ${activeSection === 'contact' ? 'active' : ''}`}>Liên hệ</a>
         </div>
 
@@ -810,8 +827,13 @@ export default function LandingPage({
           <a 
             href="#register" 
             onClick={(e) => {
+              e.preventDefault();
               setMobileMenuOpen(false);
-              scrollToSection(e, 'register');
+              if (onGoRegister) {
+                onGoRegister(selectedPlanId);
+              } else {
+                scrollToSection(e, 'register-cta');
+              }
             }} 
             className={`mobile-drawer-link highlight ${activeSection === 'register' ? 'active' : ''}`}
           >
@@ -911,7 +933,18 @@ export default function LandingPage({
             </div>
 
             <div className="hero-cta-group">
-              <a href="#register" onClick={(e) => scrollToSection(e, 'register')} className="btn-hero-primary">
+              <a
+                href="#register"
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (onGoRegister) {
+                    onGoRegister(selectedPlanId);
+                  } else {
+                    scrollToSection(e, 'register-cta');
+                  }
+                }}
+                className="btn-hero-primary"
+              >
                 <span>Đăng ký tham gia</span>
                 <ArrowRight size={18} className="btn-icon-arrow" />
               </a>
@@ -1195,7 +1228,14 @@ export default function LandingPage({
                   </div>
                   <a 
                     href="#register" 
-                    onClick={(e) => scrollToSection(e, 'register')} 
+                    onClick={(e) => {
+                      e.preventDefault();
+                      if (onGoRegister) {
+                        onGoRegister(selectedPlanId);
+                      } else {
+                        scrollToSection(e, 'register-cta');
+                      }
+                    }} 
                     className="btn-hero-primary story-cta-btn"
                   >
                     <span>Tham gia cùng chúng mình</span>
@@ -1354,13 +1394,69 @@ export default function LandingPage({
         <NewsSection />
       </Suspense>
 
-      {/* Registration Section */}
-      <RegistrationForm
-        plans={plans}
-        selectedPlanId={selectedPlanId}
-        onSelectPlan={(planId) => setSelectedPlanId(planId)}
-        scrollToSection={scrollToSection}
-      />
+      {/* Registration CTA Section */}
+      <section id="register-cta" className="landing-section register-cta-section" style={{ borderTop: '1px solid var(--card-border)', paddingBottom: '3.5rem' }}>
+        <div className="section-header">
+          <span className="section-badge">Khởi đầu hành trình</span>
+          <h2 className="section-title">Sẵn Sàng Nặn Nên Chú Ngựa Của Riêng Bạn?</h2>
+          <div className="section-divider-ornament" aria-hidden="true">
+            <span className="ornament-line" />
+            <span className="ornament-diamond">❖</span>
+            <span className="ornament-line" />
+          </div>
+          <p className="section-desc">
+            Không gian trải nghiệm giới hạn số lượng người tham gia trong mỗi khung giờ để đảm bảo nghệ nhân kèm cặp tận tay.
+          </p>
+        </div>
+
+        <div className="register-cta-card">
+          <div className="card-traditional-corner top-left" aria-hidden="true" />
+          <div className="card-traditional-corner top-right" aria-hidden="true" />
+          <div className="card-traditional-corner bottom-left" aria-hidden="true" />
+          <div className="card-traditional-corner bottom-right" aria-hidden="true" />
+
+          <div className="register-cta-content">
+            <div className="register-cta-info">
+              <h3 className="register-cta-heading">Đặt chỗ trực tuyến nhanh chóng trong 3 bước</h3>
+              <p className="register-cta-subtext">
+                Chọn gói trải nghiệm phù hợp, xác nhận thông tin và quét mã SePay QR để hoàn tất nhận vé ngay tức thì.
+              </p>
+              <div className="register-cta-badges">
+                <div className="cta-badge-item">
+                  <CheckCircle2 size={16} className="cta-badge-icon" />
+                  <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
+                </div>
+                <div className="cta-badge-item">
+                  <CheckCircle2 size={16} className="cta-badge-icon" />
+                  <span>Bao gồm đầy đủ nguyên liệu & đồ uống</span>
+                </div>
+                <div className="cta-badge-item">
+                  <CheckCircle2 size={16} className="cta-badge-icon" />
+                  <span>Tự tay nặn & mang tác phẩm về</span>
+                </div>
+                <div className="cta-badge-item">
+                  <CheckCircle2 size={16} className="cta-badge-icon" />
+                  <span>Hỗ trợ bảo lưu & đổi lịch hẹn linh hoạt</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="register-cta-action">
+              <button
+                type="button"
+                onClick={() => onGoRegister && onGoRegister(selectedPlanId)}
+                className="btn-hero-primary register-cta-btn"
+              >
+                <span>Đăng ký đặt chỗ ngay</span>
+                <ArrowRight size={18} />
+              </button>
+              <span className="register-cta-note">
+                ⚡ Thanh toán quét mã VietQR tự động ghi nhận
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Footer */}
       <footer id="contact" className="landing-footer">
