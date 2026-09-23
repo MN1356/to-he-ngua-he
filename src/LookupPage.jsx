@@ -150,7 +150,7 @@ export default function LookupPage({
     });
   };
 
-  // In vé xác nhận
+  // In vé xác nhận (Giao diện web giữ nguyên Dark Mode, chỉ có bản in tự động chuyển sang chế độ sáng rõ nét)
   const handlePrint = () => {
     window.print();
   };
@@ -263,39 +263,42 @@ export default function LookupPage({
     <div className="landing-wrapper lookup-page-wrapper">
       {/* Top Navbar */}
       <nav className="landing-navbar">
-        <div
-          className="landing-brand"
-          onClick={onGoHome}
-          style={{ cursor: 'pointer' }}
-          title="Về trang chủ Tò He Ngựa Hé"
-        >
-          <img
-            src="/to-he-title-horizontal.png"
-            alt="Tò He Ngựa Hé"
-            className="landing-brand-typo"
-            height="40"
-          />
+        <div className="lookup-nav-left">
+          <button
+            type="button"
+            className="btn-lookup-back"
+            onClick={onGoHome}
+            title="Quay lại"
+            aria-label="Quay lại"
+          >
+            <ArrowLeft size={16} />
+            <span className="btn-lookup-back-text">Quay lại</span>
+          </button>
+
+          <div
+            className="landing-brand"
+            onClick={onGoHome}
+            style={{ cursor: 'pointer' }}
+            title="Về trang chủ Tò He Ngựa Hé"
+          >
+            <img
+              src="/to-he-title-horizontal.png"
+              alt="Tò He Ngựa Hé"
+              className="landing-brand-typo"
+              height="40"
+            />
+          </div>
         </div>
 
         <div className="lookup-page-nav-actions">
           <button
             type="button"
-            className="btn-lookup-nav-action"
+            className="btn-admin-icon btn-lookup-search-btn"
             onClick={() => setShowSearchModal(true)}
-            title="Tra cứu mã đơn khác"
+            title="Tra cứu mã khác"
+            aria-label="Tra cứu mã khác"
           >
-            <Search size={15} />
-            <span>Tra cứu mã khác</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn-lookup-nav-action"
-            onClick={onGoHome}
-            title="Về trang chủ"
-          >
-            <ArrowLeft size={15} />
-            <span>Trang chủ</span>
+            <Search size={17} />
           </button>
 
           {onToggleTheme && (
@@ -590,15 +593,13 @@ export default function LookupPage({
                       <th>Họ và tên</th>
                       <th>Số điện thoại</th>
                       <th>Email</th>
-                      <th>Gói trải nghiệm</th>
-                      <th>Quyền lợi kèm theo</th>
-                      <th style={{ textAlign: 'center' }}>Trạng thái vé</th>
+                      <th style={{ textAlign: 'center', minWidth: '130px' }}>Tình trạng</th>
                     </tr>
                   </thead>
                   <tbody>
                     {parsed.participants.length === 0 ? (
                       <tr>
-                        <td colSpan={7} style={{ textAlign: 'center', padding: '2rem' }}>
+                        <td colSpan={5} style={{ textAlign: 'center', padding: '2rem' }}>
                           Không có thông tin chi tiết người tham gia.
                         </td>
                       </tr>
@@ -607,9 +608,6 @@ export default function LookupPage({
                         const personName = person.name || person.buyer_name || parsed.buyerName || '---';
                         const personPhone = person.phone || person.buyer_phone || parsed.buyerPhone || '---';
                         const personEmail = person.email || person.buyer_email || parsed.buyerEmail || '---';
-                        const planName = person.plan_name || (person.plan && person.plan.name) || (parsed.plan && parsed.plan.name) || 'Vé trải nghiệm';
-                        const drinkCount = person.drink ?? (person.plan && person.plan.drink) ?? (parsed.plan && parsed.plan.drink) ?? 1;
-                        const toheCount = person.tohe ?? (person.plan && person.plan.tohe) ?? (parsed.plan && parsed.plan.tohe) ?? 1;
                         const isCheckedIn = Boolean(person.checked_in || person.checkedIn);
 
                         return (
@@ -620,22 +618,19 @@ export default function LookupPage({
                             <td style={{ fontWeight: 600 }}>{personName}</td>
                             <td>{personPhone}</td>
                             <td>{personEmail}</td>
-                            <td>
-                              <span className="lookup-table-plan-badge">
-                                {planName}
-                              </span>
-                            </td>
-                            <td>
-                              <span className="lookup-table-perk-badge">
-                                {drinkCount} đồ uống • {toheCount} mẫu tò he
-                              </span>
-                            </td>
                             <td style={{ textAlign: 'center' }}>
                               {isCheckedIn ? (
-                                <span className="lookup-table-checkin-badge checked-in">
-                                  <CheckCircle2 size={13} />
-                                  <span>Đã Check-in</span>
-                                </span>
+                                <div>
+                                  <span className="lookup-table-checkin-badge checked-in">
+                                    <CheckCircle2 size={13} />
+                                    <span>Đã Check-in</span>
+                                  </span>
+                                  {person.checkin_time && (
+                                    <div style={{ fontSize: '0.72rem', opacity: 0.75, marginTop: '2px' }}>
+                                      {formatDateTime(person.checkin_time)}
+                                    </div>
+                                  )}
+                                </div>
                               ) : (
                                 <span className="lookup-table-checkin-badge pending">
                                   <span>{parsed.isPaid ? 'Sẵn sàng tham gia' : 'Chờ thanh toán'}</span>

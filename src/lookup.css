@@ -390,10 +390,83 @@
   flex-direction: column;
 }
 
+.lookup-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.lookup-nav-left .landing-brand {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.btn-lookup-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 38px;
+  padding: 0 0.95rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  background: rgba(229, 193, 88, 0.12);
+  border: 1px solid rgba(229, 193, 88, 0.35);
+  color: var(--text-main, #f7f1e5);
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  text-decoration: none;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.btn-lookup-back:hover {
+  background: rgba(229, 193, 88, 0.22);
+  border-color: var(--hero-accent, #e5c158);
+  color: var(--hero-accent, #e5c158);
+  transform: translateX(-2px);
+}
+
+[data-theme="light"] .btn-lookup-back {
+  background: rgba(184, 58, 40, 0.08);
+  border-color: rgba(184, 58, 40, 0.25);
+  color: #7a1c12;
+}
+
+[data-theme="light"] .btn-lookup-back:hover {
+  background: rgba(184, 58, 40, 0.15);
+  border-color: #b83a28;
+  color: #b83a28;
+}
+
+.btn-lookup-back-text {
+  display: inline;
+  white-space: nowrap;
+}
+
 .lookup-page-nav-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.btn-lookup-search-btn {
+  width: 38px !important;
+  height: 38px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 10px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.btn-lookup-search-btn:hover {
+  transform: translateY(-1px);
 }
 
 .btn-lookup-nav-action {
@@ -1298,8 +1371,11 @@
 
 /* ==========================================================================
    7. PRINT OPTIMIZATION (@media print)
+   Tuyệt đối loại bỏ Dark Mode khi in / xem trước bản in (Print Preview)
+   Đảm bảo độ tương phản cao, nền trắng tinh, chữ đen đậm nét và không mờ
    ========================================================================== */
 @media print {
+  /* Ẩn toàn bộ nút bấm, thanh điều hướng, modal khi in */
   .lookup-page-nav-actions,
   .lookup-modal-backdrop,
   .lookup-action-toolbar,
@@ -1308,31 +1384,239 @@
   .theme-toggle-btn,
   .lookup-cached-pill-banner,
   .lookup-payment-guide-box,
-  .lookup-copy-btn {
+  .lookup-copy-btn,
+  .lookup-page-breadcrumb,
+  .btn-lookup-nav-action {
     display: none !important;
   }
 
-  body, .lookup-page-wrapper {
-    background: #ffffff !important;
-    color: #000000 !important;
+  /* Ép toàn bộ thành phần sang chế độ sáng, loại bỏ hiệu ứng bóng mờ & trong suốt */
+  *,
+  *::before,
+  *::after {
+    color-scheme: light !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
-  .lookup-table-card,
-  .lookup-overview-card,
-  .lookup-status-banner {
-    border: 1px solid #cccccc !important;
+  html,
+  body,
+  #root,
+  .lookup-page-wrapper,
+  .landing-wrapper,
+  .lookup-page-main,
+  [data-theme="dark"],
+  [data-theme="light"] {
     background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    min-height: auto !important;
+  }
+
+  /* Vô hiệu hóa toàn bộ màu dark mode khi in */
+  [data-theme="dark"] .lookup-info-table-panel,
+  [data-theme="dark"] .lookup-info-table-header,
+  [data-theme="dark"] .lookup-table-card,
+  [data-theme="dark"] .lookup-table th,
+  [data-theme="dark"] .lookup-table td,
+  [data-theme="dark"] .lookup-info-label,
+  [data-theme="dark"] .lookup-info-value,
+  [data-theme="dark"] .lookup-status-banner,
+  [data-theme="dark"] .lookup-status-title,
+  [data-theme="dark"] .lookup-status-desc {
+    background-color: transparent !important;
+    color: #111827 !important;
+  }
+
+  /* Status Banner khi in */
+  .lookup-status-banner {
+    background: #ffffff !important;
+    border: 2px solid #111827 !important;
+    border-radius: 8px !important;
+    padding: 1rem !important;
+    margin-bottom: 1.25rem !important;
+    color: #111827 !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
     box-shadow: none !important;
+  }
+
+  .lookup-status-icon-box {
+    color: #111827 !important;
+    border: 1px solid #111827 !important;
+    background: #f3f4f6 !important;
+  }
+
+  .lookup-status-badge {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    border: 1px solid #6b7280 !important;
+    font-weight: 700 !important;
+  }
+
+  .lookup-status-title {
+    color: #111827 !important;
+    font-size: 15pt !important;
+    font-weight: 800 !important;
+    margin-top: 0.25rem !important;
+  }
+
+  .lookup-status-desc {
+    color: #374151 !important;
+    font-size: 9.5pt !important;
+    font-weight: 500 !important;
+  }
+
+  .lookup-code-pill {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    border: 2px solid #111827 !important;
+    font-size: 13pt !important;
+    font-weight: 800 !important;
+    padding: 0.4rem 0.8rem !important;
+  }
+
+  /* 2 Bảng thông tin: Người mua & Đơn hàng dịch vụ */
+  .lookup-info-tables-grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 1rem !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .lookup-info-table-panel {
+    background: #ffffff !important;
+    border: 1.5px solid #374151 !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    color: #111827 !important;
+    page-break-inside: avoid !important;
+  }
+
+  .lookup-info-table-header {
+    background: #f3f4f6 !important;
+    border-bottom: 1.5px solid #374151 !important;
+    padding: 0.6rem 0.85rem !important;
+  }
+
+  .lookup-info-table-title {
+    color: #111827 !important;
+    font-size: 11pt !important;
+    font-weight: 800 !important;
+  }
+
+  .lookup-info-table-body {
+    padding: 0.4rem 0.85rem !important;
+  }
+
+  .lookup-info-row {
+    border-bottom: 1px solid #e5e7eb !important;
+    padding: 0.5rem 0 !important;
+  }
+
+  .lookup-info-row:last-child {
+    border-bottom: none !important;
+  }
+
+  .lookup-info-label {
+    color: #374151 !important;
+    font-weight: 600 !important;
+    font-size: 9.5pt !important;
+  }
+
+  .lookup-info-value {
+    color: #111827 !important;
+    font-weight: 700 !important;
+    font-size: 10pt !important;
+  }
+
+  .lookup-info-value.amount {
     color: #000000 !important;
+    font-size: 11.5pt !important;
+    font-weight: 800 !important;
+  }
+
+  /* Bảng danh sách người tham gia */
+  .lookup-table-card {
+    background: #ffffff !important;
+    border: 1.5px solid #374151 !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    padding: 0.85rem !important;
+    margin-bottom: 1.25rem !important;
+    page-break-inside: avoid !important;
+  }
+
+  .lookup-table-header {
+    border-bottom: 1.5px solid #374151 !important;
+    padding-bottom: 0.6rem !important;
+    margin-bottom: 0.6rem !important;
+  }
+
+  .lookup-table-title {
+    color: #111827 !important;
+    font-size: 11.5pt !important;
+    font-weight: 800 !important;
+  }
+
+  .lookup-participant-count-badge {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    border: 1px solid #9ca3af !important;
+    font-weight: 700 !important;
+  }
+
+  .lookup-table {
+    border-collapse: collapse !important;
+    width: 100% !important;
   }
 
   .lookup-table th {
-    background: #f0f0f0 !important;
-    color: #000000 !important;
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    font-weight: 800 !important;
+    font-size: 9.5pt !important;
+    border: 1px solid #9ca3af !important;
+    padding: 0.5rem 0.6rem !important;
   }
 
   .lookup-table td {
-    color: #000000 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-weight: 600 !important;
+    font-size: 9.5pt !important;
+    border: 1px solid #d1d5db !important;
+    padding: 0.5rem 0.6rem !important;
+  }
+
+  .lookup-table-checkin-badge.checked-in {
+    background: #ecfdf5 !important;
+    color: #065f46 !important;
+    border: 1.5px solid #059669 !important;
+    font-weight: 800 !important;
+    padding: 2px 8px !important;
+  }
+
+  .lookup-table-checkin-badge.pending {
+    background: #f3f4f6 !important;
+    color: #374151 !important;
+    border: 1px solid #9ca3af !important;
+    font-weight: 700 !important;
+    padding: 2px 8px !important;
+  }
+
+  /* Định dạng trang in tiêu chuẩn */
+  @page {
+    size: auto;
+    margin: 12mm 15mm;
   }
 }
 
@@ -1397,3 +1681,37 @@
     justify-content: center;
   }
 }
+
+@media (max-width: 640px) {
+  .lookup-nav-left {
+    gap: 0.5rem;
+  }
+
+  .btn-lookup-back {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 10px;
+  }
+
+  .btn-lookup-back-text {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .lookup-page-wrapper .landing-navbar {
+    padding: 0.65rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .lookup-page-nav-actions {
+    gap: 0.45rem;
+  }
+
+  .lookup-nav-left .landing-brand-typo {
+    height: 30px;
+    max-width: 140px;
+  }
+}
+
