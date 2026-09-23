@@ -5,6 +5,7 @@ import './index.css';
 
 const AdminPage = lazy(() => import('./AdminPage'));
 const RegisterPage = lazy(() => import('./RegisterPage'));
+const LookupPage = lazy(() => import('./LookupPage'));
 
 // Helper phân tích URL và trả về thông tin route hiện tại
 const getRouteInfo = () => {
@@ -24,6 +25,14 @@ const getRouteInfo = () => {
     hash.startsWith('#dang-ky')
   ) {
     return { route: 'register', planId };
+  }
+  if (
+    path.startsWith('/lookup') ||
+    hash.startsWith('#lookup') ||
+    path.startsWith('/tra-cuu') ||
+    hash.startsWith('#tra-cuu')
+  ) {
+    return { route: 'lookup', planId: '' };
   }
   return { route: 'home', planId: '' };
 };
@@ -126,6 +135,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const navigateToLookup = () => {
+    window.history.pushState(null, '', '/lookup');
+    setRouteInfo({ route: 'lookup', planId: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Trang Admin riêng biệt (AdminPage.jsx)
   if (routeInfo.route === 'admin') {
     return (
@@ -145,7 +160,22 @@ export default function App() {
       <Suspense fallback={<LoadingScreen message="Đang mở không gian đăng ký..." />}>
         <RegisterPage
           onGoHome={navigateToHome}
+          onGoLookup={navigateToLookup}
           selectedPlanId={routeInfo.planId}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      </Suspense>
+    );
+  }
+
+  // Trang Tra Cứu riêng biệt (LookupPage.jsx)
+  if (routeInfo.route === 'lookup') {
+    return (
+      <Suspense fallback={<LoadingScreen message="Đang mở cổng tra cứu thông tin..." />}>
+        <LookupPage
+          onGoHome={navigateToHome}
+          onGoRegister={navigateToRegister}
           theme={theme}
           onToggleTheme={toggleTheme}
         />
@@ -158,6 +188,7 @@ export default function App() {
     <LandingPage
       onGoAdmin={navigateToAdmin}
       onGoRegister={navigateToRegister}
+      onGoLookup={navigateToLookup}
       theme={theme}
       onToggleTheme={toggleTheme}
     />

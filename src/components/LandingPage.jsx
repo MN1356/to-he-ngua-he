@@ -31,8 +31,10 @@ import {
   ChevronRight,
   ChevronDown,
   Menu,
-  X
+  X,
+  Search
 } from 'lucide-react';
+import LookupModal from './LookupModal';
 
 const DEFAULT_PLANS = [
   {
@@ -59,9 +61,11 @@ const DEFAULT_PLANS = [
 export default function LandingPage({
   onGoAdmin,
   onGoRegister,
+  onGoLookup,
   theme = 'dark',
   onToggleTheme
 }) {
+  const [showLookupModal, setShowLookupModal] = useState(false);
   const [plans, setPlans] = useState(() => {
     try {
       const cached = localStorage.getItem('tohe_custom_plans');
@@ -688,9 +692,30 @@ export default function LandingPage({
             Đăng ký
           </a>
           <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className={`landing-nav-link ${activeSection === 'contact' ? 'active' : ''}`}>Liên hệ</a>
+          <a
+            href="#lookup"
+            onClick={(e) => {
+              e.preventDefault();
+              setShowLookupModal(true);
+            }}
+            className="landing-nav-link"
+          >
+            Tra cứu
+          </a>
         </div>
 
         <div className="landing-nav-actions">
+          {/* Nút Tra cứu thông tin */}
+          <button
+            type="button"
+            className="btn-lookup-nav"
+            onClick={() => setShowLookupModal(true)}
+            title="Tra cứu thông tin vé & thanh toán"
+          >
+            <Search size={15} />
+            <span>Tra cứu</span>
+          </button>
+
           {/* Nút chuyển đổi giao diện Sáng / Tối */}
           {onToggleTheme && (
             <button
@@ -851,6 +876,21 @@ export default function LandingPage({
             <span className="drawer-link-title">Liên hệ</span>
             <ArrowRight size={16} className="drawer-arrow" />
           </a>
+          <a 
+            href="#lookup" 
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              setShowLookupModal(true);
+            }} 
+            className="mobile-drawer-link"
+          >
+            <span className="drawer-link-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Search size={16} />
+              Tra cứu thông tin vé
+            </span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
         </nav>
 
         <div className="mobile-drawer-footer">
@@ -951,6 +991,19 @@ export default function LandingPage({
               <a href="#story" onClick={(e) => scrollToSection(e, 'story')} className="btn-hero-secondary">
                 <span>Khám phá câu chuyện</span>
               </a>
+            </div>
+
+            {/* Nút bấm nhanh tra cứu thông tin vé */}
+            <div style={{ marginTop: '1.25rem' }}>
+              <button
+                type="button"
+                className="landing-lookup-quick-pill"
+                onClick={() => setShowLookupModal(true)}
+                title="Kiểm tra thông tin thanh toán & vé đã đăng ký"
+              >
+                <Search size={14} />
+                <span>Đã đăng ký? Tra cứu thông tin vé tại đây</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1084,7 +1137,6 @@ export default function LandingPage({
                 scrollToFeatureIndex(0);
               }}
             >
-              <div className="journey-step-chip">Bước 1 • Nghe</div>
               <div className="feature-icon-box amber">
                 <Coffee size={24} />
               </div>
@@ -1099,7 +1151,6 @@ export default function LandingPage({
                 scrollToFeatureIndex(1);
               }}
             >
-              <div className="journey-step-chip">Bước 2 • Nhìn</div>
               <div className="feature-icon-box rose">
                 <Palette size={24} />
               </div>
@@ -1114,7 +1165,6 @@ export default function LandingPage({
                 scrollToFeatureIndex(2);
               }}
             >
-              <div className="journey-step-chip">Bước 3 • Chạm</div>
               <div className="feature-icon-box emerald">
                 <Sparkles size={24} />
               </div>
@@ -1129,7 +1179,6 @@ export default function LandingPage({
                 scrollToFeatureIndex(3);
               }}
             >
-              <div className="journey-step-chip">Bước 4 • Chia sẻ</div>
               <div className="feature-icon-box indigo">
                 <Users size={24} />
               </div>
@@ -1535,6 +1584,29 @@ export default function LandingPage({
                 <span className="social-pill-name">@_tohenguahe_</span>
               </a>
             </div>
+
+            <div style={{ marginTop: '0.85rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowLookupModal(true)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  fontSize: '0.88rem',
+                  textDecoration: 'underline',
+                  padding: 0,
+                  opacity: 0.85,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <Search size={14} />
+                <span>Tra cứu thông tin vé đã đăng ký</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1542,6 +1614,20 @@ export default function LandingPage({
           <div>© 2026 Tò He Ngựa Hé. Bản quyền thuộc về dự án.</div>
         </div>
       </footer>
+
+      {/* Popup Modal Tra Cứu Thông Tin */}
+      <LookupModal
+        isOpen={showLookupModal}
+        onClose={() => setShowLookupModal(false)}
+        onLookupSuccess={({ phone, groupId, data }) => {
+          setShowLookupModal(false);
+          if (onGoLookup) {
+            onGoLookup();
+          } else {
+            window.location.href = '/lookup';
+          }
+        }}
+      />
     </div>
   );
 }
