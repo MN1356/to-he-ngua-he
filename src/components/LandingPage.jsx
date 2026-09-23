@@ -35,6 +35,7 @@ import {
   Search
 } from 'lucide-react';
 import LookupModal from './LookupModal';
+import { restoreFromLocalStorage } from '../utils/lookupService';
 
 const DEFAULT_PLANS = [
   {
@@ -66,6 +67,20 @@ export default function LandingPage({
   onToggleTheme
 }) {
   const [showLookupModal, setShowLookupModal] = useState(false);
+
+  // Mở tra cứu: nếu có lưu trong localStorage thì nhảy luôn sang /lookup, ngược lại mới hiện modal nhập
+  const handleOpenLookup = () => {
+    const cached = restoreFromLocalStorage();
+    if (cached) {
+      if (onGoLookup) {
+        onGoLookup();
+      } else {
+        window.location.href = '/lookup';
+      }
+    } else {
+      setShowLookupModal(true);
+    }
+  };
   const [plans, setPlans] = useState(() => {
     try {
       const cached = localStorage.getItem('tohe_custom_plans');
@@ -82,6 +97,47 @@ export default function LandingPage({
   // Header Navigation Scrollspy Active Section State (chỉ kích hoạt khi lăn trang)
   const [activeSection, setActiveSection] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Dropdown mục đang focus cho Header PC (chỉ giữ lại Giới thiệu, Gói trải nghiệm, Truyền thông)
+  const FOCUS_ITEMS = [
+    { id: 'about', label: 'Giới thiệu' },
+    { id: 'plans', label: 'Gói trải nghiệm' },
+    { id: 'news', label: 'Truyền thông' }
+  ];
+  const [focusSection, setFocusSection] = useState('about');
+  const [focusDropdownOpen, setFocusDropdownOpen] = useState(false);
+  const focusDropdownRef = useRef(null);
+
+  // Tự động nhận diện và cập nhật mục focus theo vị trí cuộn trang
+  useEffect(() => {
+    if (activeSection === 'about' || activeSection === 'features' || activeSection === 'story') {
+      setFocusSection('about');
+    } else if (activeSection === 'plans') {
+      setFocusSection('plans');
+    } else if (activeSection === 'news') {
+      setFocusSection('news');
+    }
+  }, [activeSection]);
+
+  // Đóng dropdown khi click ra ngoài hoặc nhấn Escape
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (focusDropdownRef.current && !focusDropdownRef.current.contains(e.target)) {
+        setFocusDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setFocusDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   // Khóa cuộn trang khi menu mobile mở
   useEffect(() => {
@@ -148,19 +204,6 @@ export default function LandingPage({
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
-
-  // Ref & Tự động cuộn nút đang active ra giữa thanh nav trên Mobile khi lăn trang
-  const navLinksRef = useRef(null);
-  useEffect(() => {
-    if (activeSection && navLinksRef.current && window.innerWidth <= 768) {
-      const container = navLinksRef.current;
-      const activeEl = container.querySelector('.landing-nav-link.active');
-      if (activeEl) {
-        const targetLeft = activeEl.offsetLeft - (container.clientWidth - activeEl.clientWidth) / 2;
-        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
-      }
-    }
-  }, [activeSection]);
 
   // Mobile Touch Swipe & Plans Carousel State
   const plansGridRef = useRef(null);
@@ -662,21 +705,85 @@ export default function LandingPage({
     <div className="landing-wrapper">
       {/* Top Navbar */}
       <nav className="landing-navbar">
-        <div className="landing-brand" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <img 
-            src="/to-he-title-horizontal.png" 
-            alt="Tò He Ngựa Hé" 
-            className="landing-brand-typo"
-            height="40"
-          />
+        <div className="landing-navbar-left">
+          <div className="landing-brand" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <img 
+              src="/to-he-title-horizontal.png" 
+              alt="Tò He Ngựa Hé" 
+              className="landing-brand-typo"
+              height="40"
+            />
+          </div>
+
+          <div className="landing-nav-group">
+            {/* Mục đang được focus dạng chữ + icon v */}
+            <div className="landing-focus-dropdown" ref={focusDropdownRef}>
+              <button
+                type="button"
+                className={`landing-focus-text-btn ${
+                  ['about', 'features', 'story', 'plans', 'news'].includes(activeSection) || (!activeSection && true)
+                    ? 'active'
+                    : ''
+                } ${focusDropdownOpen ? 'open' : ''}`}
+                onClick={() => setFocusDropdownOpen(prev => !prev)}
+                aria-expanded={focusDropdownOpen}
+                aria-haspopup="true"
+                title="Chọn phân mục xem nhanh"
+              >
+                <span className="focus-btn-label">
+                  {FOCUS_ITEMS.find(item => item.id === focusSection)?.label || 'Giới thiệu'}
+                </span>
+                <ChevronDown size={14} className={`focus-chevron ${focusDropdownOpen ? 'open' : ''}`} />
+              </button>
+
+              {focusDropdownOpen && (
+                <div className="focus-dropdown-menu" role="menu">
+                  {FOCUS_ITEMS.map((item) => {
+                    const isSelected = focusSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`focus-dropdown-item ${isSelected ? 'active' : ''}`}
+                        onClick={(e) => {
+                          setFocusSection(item.id);
+                          setFocusDropdownOpen(false);
+                          scrollToSection(e, item.id);
+                        }}
+                        role="menuitem"
+                      >
+                        <span>{item.label}</span>
+                        {isSelected && <Check size={14} className="focus-item-check" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Liên hệ - dạng chữ */}
+            <a 
+              href="#contact" 
+              onClick={(e) => scrollToSection(e, 'contact')} 
+              className={`landing-nav-text-link ${activeSection === 'contact' ? 'active' : ''}`}
+            >
+              Liên hệ
+            </a>
+
+            {/* Tra cứu - dạng chữ (không có icon) */}
+            <button
+              type="button"
+              onClick={handleOpenLookup}
+              className="landing-nav-text-link"
+              title="Tra cứu thông tin vé & đơn hàng"
+            >
+              Tra cứu
+            </button>
+          </div>
         </div>
 
-        <div className="landing-nav-links" ref={navLinksRef}>
-          <a href="#about" onClick={(e) => scrollToSection(e, 'about')} className={`landing-nav-link ${activeSection === 'about' ? 'active' : ''}`}>Giới thiệu</a>
-          <a href="#features" onClick={(e) => scrollToSection(e, 'features')} className={`landing-nav-link ${activeSection === 'features' ? 'active' : ''}`}>Hành trình</a>
-          <a href="#story" onClick={(e) => scrollToSection(e, 'story')} className={`landing-nav-link ${activeSection === 'story' ? 'active' : ''}`}>Câu chuyện</a>
-          <a href="#plans" onClick={(e) => scrollToSection(e, 'plans')} className={`landing-nav-link ${activeSection === 'plans' ? 'active' : ''}`}>Gói trải nghiệm</a>
-          <a href="#news" onClick={(e) => scrollToSection(e, 'news')} className={`landing-nav-link ${activeSection === 'news' ? 'active' : ''}`}>Truyền thông</a>
+        <div className="landing-navbar-right">
+          {/* Đăng ký - style giống nút CTA trên Landing Page */}
           <a
             href="#register"
             onClick={(e) => {
@@ -687,34 +794,11 @@ export default function LandingPage({
                 scrollToSection(e, 'register-cta');
               }
             }}
-            className={`landing-nav-link ${activeSection === 'register' ? 'active' : ''}`}
+            className="btn-header-register"
+            title="Đăng ký trải nghiệm workshop"
           >
-            Đăng ký
+            <span>Đăng ký</span>
           </a>
-          <a href="#contact" onClick={(e) => scrollToSection(e, 'contact')} className={`landing-nav-link ${activeSection === 'contact' ? 'active' : ''}`}>Liên hệ</a>
-          <a
-            href="#lookup"
-            onClick={(e) => {
-              e.preventDefault();
-              setShowLookupModal(true);
-            }}
-            className="landing-nav-link"
-          >
-            Tra cứu
-          </a>
-        </div>
-
-        <div className="landing-nav-actions">
-          {/* Nút Tra cứu thông tin */}
-          <button
-            type="button"
-            className="btn-lookup-nav"
-            onClick={() => setShowLookupModal(true)}
-            title="Tra cứu thông tin vé & thanh toán"
-          >
-            <Search size={15} />
-            <span>Tra cứu</span>
-          </button>
 
           {/* Nút chuyển đổi giao diện Sáng / Tối */}
           {onToggleTheme && (
@@ -733,6 +817,7 @@ export default function LandingPage({
             </button>
           )}
 
+          {/* Ổ khóa ban đầu (Admin) */}
           <button 
             type="button"
             className="btn-admin-icon btn-admin-desktop"
@@ -806,28 +891,6 @@ export default function LandingPage({
             <ArrowRight size={16} className="drawer-arrow" />
           </a>
           <a 
-            href="#features" 
-            onClick={(e) => {
-              setMobileMenuOpen(false);
-              scrollToSection(e, 'features');
-            }} 
-            className={`mobile-drawer-link ${activeSection === 'features' ? 'active' : ''}`}
-          >
-            <span className="drawer-link-title">Hành trình 4 bước</span>
-            <ArrowRight size={16} className="drawer-arrow" />
-          </a>
-          <a 
-            href="#story" 
-            onClick={(e) => {
-              setMobileMenuOpen(false);
-              scrollToSection(e, 'story');
-            }} 
-            className={`mobile-drawer-link ${activeSection === 'story' ? 'active' : ''}`}
-          >
-            <span className="drawer-link-title">Câu chuyện di sản</span>
-            <ArrowRight size={16} className="drawer-arrow" />
-          </a>
-          <a 
             href="#plans" 
             onClick={(e) => {
               setMobileMenuOpen(false);
@@ -846,24 +909,8 @@ export default function LandingPage({
             }} 
             className={`mobile-drawer-link ${activeSection === 'news' ? 'active' : ''}`}
           >
-            <span className="drawer-link-title">Truyền thông & Báo chí</span>
+            <span className="drawer-link-title">Truyền thông</span>
             <ArrowRight size={16} className="drawer-arrow" />
-          </a>
-          <a 
-            href="#register" 
-            onClick={(e) => {
-              e.preventDefault();
-              setMobileMenuOpen(false);
-              if (onGoRegister) {
-                onGoRegister(selectedPlanId);
-              } else {
-                scrollToSection(e, 'register-cta');
-              }
-            }} 
-            className={`mobile-drawer-link highlight ${activeSection === 'register' ? 'active' : ''}`}
-          >
-            <span className="drawer-link-title">Đăng ký trải nghiệm</span>
-            <Sparkles size={16} className="drawer-arrow highlight-icon" />
           </a>
           <a 
             href="#contact" 
@@ -881,15 +928,28 @@ export default function LandingPage({
             onClick={(e) => {
               e.preventDefault();
               setMobileMenuOpen(false);
-              setShowLookupModal(true);
+              handleOpenLookup();
             }} 
             className="mobile-drawer-link"
           >
-            <span className="drawer-link-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Search size={16} />
-              Tra cứu thông tin vé
-            </span>
+            <span className="drawer-link-title">Tra cứu</span>
             <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+          <a 
+            href="#register" 
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              if (onGoRegister) {
+                onGoRegister(selectedPlanId);
+              } else {
+                scrollToSection(e, 'register-cta');
+              }
+            }} 
+            className={`mobile-drawer-link highlight ${activeSection === 'register' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Đăng ký trải nghiệm</span>
+            <Sparkles size={16} className="drawer-arrow highlight-icon" />
           </a>
         </nav>
 
@@ -998,7 +1058,7 @@ export default function LandingPage({
               <button
                 type="button"
                 className="landing-lookup-quick-pill"
-                onClick={() => setShowLookupModal(true)}
+                onClick={handleOpenLookup}
                 title="Kiểm tra thông tin thanh toán & vé đã đăng ký"
               >
                 <Search size={14} />
@@ -1588,7 +1648,7 @@ export default function LandingPage({
             <div style={{ marginTop: '0.85rem' }}>
               <button
                 type="button"
-                onClick={() => setShowLookupModal(true)}
+                onClick={handleOpenLookup}
                 style={{
                   background: 'none',
                   border: 'none',

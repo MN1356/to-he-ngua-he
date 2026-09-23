@@ -407,72 +407,88 @@ export default function LookupPage({
               </div>
             </div>
 
-            {/* Overview Summary Cards */}
-            <div className="lookup-overview-grid">
-              <div className="lookup-overview-card">
-                <div className="lookup-card-label">
-                  <Users size={14} />
-                  <span>Người đại diện / Người mua</span>
+            {/* 2 BẢNG THÔNG TIN: THÔNG TIN NGƯỜI MUA & THÔNG TIN ĐƠN HÀNG */}
+            <div className="lookup-info-tables-grid">
+              {/* BẢNG 1: THÔNG TIN NGƯỜI MUA (Họ tên, SĐT, Email) */}
+              <div className="lookup-info-table-panel">
+                <div className="lookup-info-table-header">
+                  <Users size={18} className="lookup-table-icon" />
+                  <h3 className="lookup-info-table-title">Thông Tin Người Mua</h3>
                 </div>
-                <div className="lookup-card-value">{parsed.buyerName}</div>
-              </div>
-
-              <div className="lookup-overview-card">
-                <div className="lookup-card-label">
-                  <Phone size={14} />
-                  <span>Số điện thoại</span>
-                </div>
-                <div className="lookup-card-value">{parsed.buyerPhone}</div>
-              </div>
-
-              <div className="lookup-overview-card">
-                <div className="lookup-card-label">
-                  <Mail size={14} />
-                  <span>Email</span>
-                </div>
-                <div className="lookup-card-value" style={{ fontSize: '0.96rem' }}>
-                  {parsed.buyerEmail}
-                </div>
-              </div>
-
-              <div className="lookup-overview-card">
-                <div className="lookup-card-label">
-                  <CreditCard size={14} />
-                  <span>Tổng tiền thanh toán</span>
-                </div>
-                <div className="lookup-card-value amount">{formatVND(parsed.totalAmount)}</div>
-              </div>
-
-              <div className="lookup-overview-card">
-                <div className="lookup-card-label">
-                  <Calendar size={14} />
-                  <span>Thời gian đăng ký</span>
-                </div>
-                <div className="lookup-card-value" style={{ fontSize: '0.96rem' }}>
-                  {formatDateTime(parsed.createdAt)}
-                </div>
-              </div>
-
-              {parsed.plan && (
-                <div className="lookup-overview-card">
-                  <div className="lookup-card-label">
-                    <Sparkles size={14} />
-                    <span>Gói dịch vụ đã chọn</span>
+                <div className="lookup-info-table-body">
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <Users size={14} />
+                      <span>Họ và tên</span>
+                    </span>
+                    <span className="lookup-info-value">{parsed.buyerName}</span>
                   </div>
-                  <div className="lookup-card-value" style={{ fontSize: '1.05rem', color: 'var(--color-primary, #b83a28)' }}>
-                    {parsed.plan.name}
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <Phone size={14} />
+                      <span>Số điện thoại</span>
+                    </span>
+                    <span className="lookup-info-value">{parsed.buyerPhone}</span>
                   </div>
-                  {(parsed.plan.people || parsed.plan.drink || parsed.plan.tohe) && (
-                    <div style={{ fontSize: '0.8rem', opacity: 0.8, marginTop: '0.35rem' }}>
-                      {[
-                        parsed.plan.people ? `${parsed.plan.people} người` : null,
-                        parsed.plan.drink ? `${parsed.plan.drink} nước` : null,
-                        parsed.plan.tohe ? `${parsed.plan.tohe} tò he` : null
-                      ].filter(Boolean).join(' • ')}
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <Mail size={14} />
+                      <span>Email liên hệ</span>
+                    </span>
+                    <span className="lookup-info-value" style={{ fontSize: '0.92rem' }}>
+                      {parsed.buyerEmail}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* BẢNG 2: THÔNG TIN ĐƠN HÀNG & GÓI DỊCH VỤ (Gói dịch vụ, Tổng tiền, Thời gian) */}
+              <div className="lookup-info-table-panel">
+                <div className="lookup-info-table-header">
+                  <CreditCard size={18} className="lookup-table-icon" />
+                  <h3 className="lookup-info-table-title">Thông Tin Đơn Hàng & Dịch Vụ</h3>
+                </div>
+                <div className="lookup-info-table-body">
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <Sparkles size={14} />
+                      <span>Gói trải nghiệm</span>
+                    </span>
+                    <div className="lookup-info-value" style={{ textAlign: 'right' }}>
+                      <span style={{ color: 'var(--color-primary, #b83a28)', fontWeight: 700 }}>
+                        {parsed.plan?.name || 'Vé trải nghiệm'}
+                      </span>
+                      {(parsed.plan?.people || parsed.plan?.drink || parsed.plan?.tohe) && (
+                        <div style={{ fontSize: '0.78rem', opacity: 0.8, marginTop: '2px' }}>
+                          {[
+                            parsed.plan.people ? `${parsed.plan.people} người` : null,
+                            parsed.plan.drink ? `${parsed.plan.drink} nước` : null,
+                            parsed.plan.tohe ? `${parsed.plan.tohe} tò he` : null
+                          ].filter(Boolean).join(' • ')}
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <CreditCard size={14} />
+                      <span>Tổng tiền thanh toán</span>
+                    </span>
+                    <span className="lookup-info-value amount">
+                      {formatVND(parsed.totalAmount)}
+                    </span>
+                  </div>
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <Calendar size={14} />
+                      <span>Thời gian đăng ký</span>
+                    </span>
+                    <span className="lookup-info-value" style={{ fontSize: '0.92rem' }}>
+                      {formatDateTime(parsed.createdAt)}
+                    </span>
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Hướng dẫn thanh toán nếu chưa thanh toán */}

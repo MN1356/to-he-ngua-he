@@ -139,77 +139,255 @@ html {
   color: #8a4816;
 }
 
-.landing-nav-links {
+.landing-navbar-left {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.3rem 0.45rem;
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid var(--navbar-border);
-  border-radius: 999px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  gap: 2.25rem;
+  min-width: 0;
 }
 
-@media (min-width: 1025px) {
-  .landing-nav-links {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-  }
+.landing-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
 }
 
-[data-theme="light"] .landing-nav-links {
-  background: rgba(255, 255, 255, 0.65);
-  border-color: rgba(158, 39, 23, 0.15);
-  box-shadow: 0 4px 16px rgba(158, 39, 23, 0.06);
-}
-
-.landing-nav-link {
+/* Các liên kết dạng text trực tiếp (không lồng thanh tab/pill) */
+.landing-nav-text-link,
+.landing-focus-text-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 0.42rem 1.05rem;
-  border-radius: 999px;
+  gap: 0.35rem;
+  padding: 0.35rem 0;
   color: var(--text-muted);
-  text-decoration: none;
-  font-size: 0.88rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  border: 1px solid transparent;
+  text-decoration: none;
   background: transparent;
+  border: none;
   outline: none;
   cursor: pointer;
-  user-select: none;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
+  user-select: none;
+  transition: color 0.25s ease, opacity 0.25s ease;
+  font-family: inherit;
+  white-space: nowrap;
 }
 
-.landing-nav-link.active,
-.landing-nav-link:hover {
-  color: var(--accent-gold);
-  background: rgba(240, 203, 91, 0.18);
-  border-color: var(--accent-gold);
-  box-shadow: 0 0 18px rgba(240, 203, 91, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 10px rgba(240, 203, 91, 0.25);
-  transform: translateY(-1px);
-  text-shadow: 0 0 8px rgba(240, 203, 91, 0.5);
+.landing-nav-text-link:hover,
+.landing-focus-text-btn:hover {
+  color: #eb4d3d;
 }
 
-[data-theme="light"] .landing-nav-link.active,
-[data-theme="light"] .landing-nav-link:hover {
-  color: var(--accent-gold);
-  background: rgba(138, 94, 13, 0.14);
-  border-color: var(--accent-gold);
-  box-shadow: 0 0 14px rgba(138, 94, 13, 0.35), 0 2px 8px rgba(138, 94, 13, 0.15);
+.landing-nav-text-link.active,
+.landing-focus-text-btn.active {
+  color: #eb4d3d;
+  font-weight: 700;
+  text-shadow: 0 0 10px rgba(235, 77, 61, 0.35);
+}
+
+[data-theme="light"] .landing-nav-text-link,
+[data-theme="light"] .landing-focus-text-btn {
+  color: #5c4538;
+}
+
+[data-theme="light"] .landing-nav-text-link:hover,
+[data-theme="light"] .landing-focus-text-btn:hover {
+  color: #b83a28;
+}
+
+[data-theme="light"] .landing-nav-text-link.active,
+[data-theme="light"] .landing-focus-text-btn.active {
+  color: #b83a28;
+  font-weight: 700;
   text-shadow: none;
 }
 
-@media (max-width: 1200px) and (min-width: 1025px) {
-  .landing-nav-link {
-    padding: 0.38rem 0.8rem;
-    font-size: 0.84rem;
+/* Dropdown mục đang focus */
+.landing-focus-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.focus-chevron {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0.85;
+}
+
+.focus-chevron.open {
+  transform: rotate(180deg);
+}
+
+.focus-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  min-width: 175px;
+  padding: 0.4rem;
+  background: var(--bg-surface, #1e1612);
+  border: 1px solid var(--navbar-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 15px rgba(229, 193, 88, 0.15);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  animation: focusDropdownAnim 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: top left;
+}
+
+@keyframes focusDropdownAnim {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
   }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+[data-theme="light"] .focus-dropdown-menu {
+  background: #ffffff;
+  border-color: rgba(184, 58, 40, 0.2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 0 15px rgba(184, 58, 40, 0.08);
+}
+
+.focus-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+  font-family: inherit;
+}
+
+.focus-dropdown-item:hover {
+  color: #eb4d3d;
+  background: rgba(235, 77, 61, 0.12);
+  transform: translateX(2px);
+}
+
+[data-theme="light"] .focus-dropdown-item:hover {
+  color: #b83a28;
+  background: rgba(184, 58, 40, 0.08);
+}
+
+.focus-dropdown-item.active {
+  color: #eb4d3d;
+  background: rgba(235, 77, 61, 0.18);
+  font-weight: 700;
+}
+
+[data-theme="light"] .focus-dropdown-item.active {
+  color: #b83a28;
+  background: rgba(184, 58, 40, 0.12);
+}
+
+.focus-item-check {
+  color: #eb4d3d;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .focus-item-check {
+  color: #b83a28;
+}
+
+/* Nút Tra cứu trong nav text */
+.btn-nav-lookup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.nav-lookup-icon {
+  opacity: 0.85;
+}
+
+/* Right Navbar container */
+.landing-navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  flex-shrink: 0;
+}
+
+/* Nút Đăng ký trên Header - sao chép style tương tự nút CTA Landing Page */
+.btn-header-register {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 1.15rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(135deg, #b82c21 0%, #891e15 100%);
+  color: #ffffff !important;
+  text-decoration: none;
+  border: 1px solid rgba(245, 202, 86, 0.45);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(184, 44, 33, 0.35);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  font-family: inherit;
+}
+
+.btn-header-register:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(184, 44, 33, 0.55), 0 0 12px rgba(245, 202, 86, 0.3);
+  background: linear-gradient(135deg, #c7372b 0%, #9e2318 100%);
+  color: #ffffff !important;
+}
+
+.btn-header-register::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -75%;
+  width: 45%;
+  height: 200%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.28) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: rotate(25deg);
+  animation: lightSweep 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.btn-header-register-arrow {
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-header-register:hover .btn-header-register-arrow {
+  transform: translateX(3px);
+}
+
+[data-theme="light"] .btn-header-register {
+  background: linear-gradient(135deg, #b82c21 0%, #902316 100%);
+  border-color: rgba(229, 193, 88, 0.6);
+  box-shadow: 0 4px 14px rgba(184, 44, 33, 0.3);
+}
+
+[data-theme="light"] .btn-header-register:hover {
+  background: linear-gradient(135deg, #cc3525 0%, #a02517 100%);
+  box-shadow: 0 6px 20px rgba(184, 44, 33, 0.45);
 }
 
 /* Mobile Menu Button - Default Desktop */
@@ -217,7 +395,7 @@ html {
   display: none !important;
 }
 
-@media (min-width: 1025px) {
+@media (min-width: 901px) {
   .btn-mobile-menu,
   .mobile-drawer-backdrop,
   .mobile-nav-drawer {
@@ -225,7 +403,7 @@ html {
   }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   .landing-navbar {
     flex-wrap: nowrap;
     padding: 0.75rem 1.25rem;
@@ -237,31 +415,13 @@ html {
     min-width: 0;
     flex-shrink: 1;
   }
-  .landing-logo-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    flex-shrink: 0;
-  }
-  .landing-brand-title {
-    font-size: 1.12rem;
-    font-weight: 800;
-    white-space: nowrap;
-  }
-  .landing-brand-tagline {
-    font-size: 0.65rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 240px;
-  }
-  .landing-nav-links {
+  .landing-nav-group {
     display: none !important;
   }
   .btn-admin-desktop {
     display: none !important;
   }
-  .landing-nav-actions .theme-toggle-btn {
+  .landing-navbar-right .theme-toggle-btn {
     display: none !important;
   }
   .btn-mobile-menu {
@@ -273,9 +433,8 @@ html {
     color: var(--accent-gold);
     box-shadow: 0 0 12px rgba(240, 203, 91, 0.4);
   }
-  .landing-nav-actions {
-    gap: 0.5rem;
-    flex-shrink: 0;
+  .landing-navbar-right {
+    gap: 0.65rem;
   }
 }
 
