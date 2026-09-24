@@ -6,6 +6,7 @@ import './landing.css';
 
 export default function RegisterPage({
   onGoHome,
+  onGoLookup,
   selectedPlanId = '',
   theme = 'light',
   onToggleTheme
@@ -231,6 +232,8 @@ export default function RegisterPage({
             selectedPlanId={currentPlanId}
             onSelectPlan={(id) => setCurrentPlanId(id)}
             isStandalonePage={true}
+            onGoLookup={onGoLookup}
+            onGoHome={onGoHome}
           />
         )}
       </main>

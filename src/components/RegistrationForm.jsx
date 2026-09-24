@@ -23,7 +23,8 @@ import {
   Edit3,
   RotateCcw,
   Phone,
-  Mail
+  Mail,
+  ReceiptText
 } from 'lucide-react';
 
 const DRAFT_STORAGE_KEY = 'tohe_registration_draft';
@@ -49,7 +50,9 @@ export default function RegistrationForm({
   selectedPlanId = '',
   onSelectPlan,
   scrollToSection,
-  isStandalonePage = false
+  isStandalonePage = false,
+  onGoLookup,
+  onGoHome
 }) {
   // 1. Phục hồi thông tin nháp từ localStorage (nếu khách đã điền trước đó)
   const [draftLoaded, setDraftLoaded] = useState(false);
@@ -575,11 +578,6 @@ export default function RegistrationForm({
 
     setEmailError('');
 
-    if (!orderCode) {
-      const randomCode = 'THNH' + Math.floor(1000 + Math.random() * 9000);
-      setOrderCode(randomCode);
-    }
-
     // Nếu là gói nhiều người và chưa có thành viên nào trong danh sách,
     // tự động lấy thông tin người mua đưa vào thành viên 1 để người mua không phải gõ lại
     const maxPeople = Number(currentPlan?.people) || 1;
@@ -618,9 +616,6 @@ export default function RegistrationForm({
     try {
       setSubmitting(true);
       setRegError('');
-
-      const genCode = orderCode || 'THNH' + Math.floor(1000 + Math.random() * 9000);
-      setOrderCode(genCode);
 
       const trimmedName = name.trim();
       if (!trimmedName) {
@@ -704,21 +699,18 @@ export default function RegistrationForm({
       }
 
       let createdPaymentId = null;
+      let createdGroupId = null;
 
       // 2. Gọi hàm Database Function RPC `create_booking` trên Supabase:
-      // Hàm này thực hiện nguyên tử (Atomic Transaction):
-      // - Kiểm tra số lượng người có khớp gói không
-      // - Kiểm tra coupon: còn hạn dùng, còn lượt (remaining > 0) mới trừ lượt
-      // - Tự tính amount = plan.price - discount trên Database (chống hack amount = 0)
-      // - Tạo payment (paid = false) và registration cùng lúc
+      // Client KHÔNG tự sinh group_id. Database tự sinh group_id thông qua trigger
+      // generate_payment_group_id và trả về cho client.
       if (isSupabaseConfigured && validPlanId) {
         const { data: bookingResult, error: bookingErr } = await supabase.rpc('create_booking', {
           p_buyer_name: trimmedName,
           p_buyer_phone: cleanPhone,
           p_buyer_email: validEmail,
-          p_plan_id: Number(validPlanId),
-          p_group_id: genCode,
-          p_coupon_id: appliedCouponId ? Number(appliedCouponId) : null,
+          p_plan_id: validPlanId,
+          p_coupon_id: appliedCouponId || null,
           p_members: memberPayloads
         });
 
@@ -731,22 +723,43 @@ export default function RegistrationForm({
         }
 
         createdPaymentId = bookingResult.payment_id;
+        createdGroupId = bookingResult.group_id;
+        if (createdGroupId) {
+          setOrderCode(createdGroupId);
+        }
       } else {
         // Fallback cho môi trường dev/mock khi chưa cấu hình Supabase
         createdPaymentId = 'mock-' + Date.now();
+        createdGroupId = 'MOCK' + Math.floor(1000 + Math.random() * 9000);
+        setOrderCode(createdGroupId);
       }
 
-      // 3. Lưu thông tin đơn chờ vào state và localStorage
+      // 3. LẬP TỨC LƯU SĐT VÀ MÃ NHÓM VÀO LOCALSTORAGE KỂ TỪ BƯỚC CREATE BOOKING
       const pendingData = {
         paymentId: createdPaymentId,
-        orderCode: genCode,
+        orderCode: createdGroupId,
+        phone: cleanPhone,
+        buyerName: trimmedName,
         couponId: appliedCouponId || null,
         createdAt: new Date().toISOString()
       };
       setPendingOrder(pendingData);
       try {
         localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify(pendingData));
-      } catch (e) {}
+        // Lưu ngay vào cached_payment_lookup để trang Tra cứu (Lookup) tự động nhận diện
+        localStorage.setItem(
+          'cached_payment_lookup',
+          JSON.stringify({
+            phone: cleanPhone,
+            group_id: createdGroupId,
+            timestamp: new Date().toISOString()
+          })
+        );
+        localStorage.setItem('tohe_recent_phone', cleanPhone);
+        localStorage.setItem('tohe_recent_group_id', createdGroupId);
+      } catch (e) {
+        console.warn('Lỗi lưu thông tin vào localStorage:', e);
+      }
 
       // 4. Phát sự kiện cập nhật để DataManager/Admin realtime
       window.dispatchEvent(new CustomEvent('registration-updated'));
@@ -785,7 +798,7 @@ export default function RegistrationForm({
         if (isSupabaseConfigured && paymentId && !String(paymentId).startsWith('mock-')) {
           try {
             const { error: cancelErr } = await supabase.rpc('cancel_booking', {
-              p_payment_id: Number(paymentId),
+              p_payment_id: paymentId,
               p_group_id: targetGroup
             });
             if (cancelErr) {
@@ -804,6 +817,7 @@ export default function RegistrationForm({
 
       // Xóa thông tin đơn pending khỏi state và localStorage
       setPendingOrder(null);
+      setOrderCode('');
       try {
         localStorage.removeItem(PENDING_ORDER_KEY);
       } catch (e) {}
@@ -845,10 +859,24 @@ export default function RegistrationForm({
       // 2. Coupon đã được kiểm tra và trừ tự động trong RPC create_booking ở Bước 2,
       // nên không cần trừ lần thứ hai ở đây.
 
-      // 3. Đã thanh toán thành công -> Xóa draft và pending order trong localStorage
+      // 3. Đã thanh toán thành công -> Xóa draft và pending order, nhưng tiếp tục duy trì thông tin tra cứu
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
         localStorage.removeItem(PENDING_ORDER_KEY);
+        const pPhone = (phone ? phone.trim().replace(/\D/g, '') : '') || pendingOrder?.phone || '';
+        const pGroup = orderCode || pendingOrder?.orderCode || '';
+        if (pPhone && pGroup) {
+          localStorage.setItem(
+            'cached_payment_lookup',
+            JSON.stringify({
+              phone: pPhone,
+              group_id: pGroup,
+              timestamp: new Date().toISOString()
+            })
+          );
+          localStorage.setItem('tohe_recent_phone', pPhone);
+          localStorage.setItem('tohe_recent_group_id', pGroup);
+        }
       } catch (e) {}
 
       // 4. Phát sự kiện để màn hình Admin đồng bộ dữ liệu
@@ -862,6 +890,28 @@ export default function RegistrationForm({
       setRegError(err.message || 'Có lỗi xảy ra khi xác nhận thanh toán. Vui lòng thử lại!');
     } finally {
       setConfirmingPayment(false);
+    }
+  };
+
+  // Xem chi tiết đơn hàng (Chuyển sang trang Tra Cứu với đúng SĐT và Mã nhóm)
+  const handleViewOrderDetails = () => {
+    const targetPhone =
+      (phone ? phone.trim().replace(/\D/g, '') : '') ||
+      pendingOrder?.phone ||
+      localStorage.getItem('tohe_recent_phone') ||
+      '';
+    const targetGroup =
+      orderCode ||
+      pendingOrder?.orderCode ||
+      localStorage.getItem('tohe_recent_group_id') ||
+      '';
+
+    const lookupUrl = `/lookup?phone=${encodeURIComponent(targetPhone)}&groupId=${encodeURIComponent(targetGroup)}`;
+
+    if (onGoLookup) {
+      onGoLookup(lookupUrl);
+    } else {
+      window.location.href = lookupUrl;
     }
   };
 
@@ -2005,8 +2055,39 @@ export default function RegistrationForm({
                   </div>
                 </div>
 
-                <div>
-                  <button type="button" className="btn btn-hero-secondary" onClick={handleResetForm}>
+                <div style={{ display: 'flex', gap: '0.85rem', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                  <button
+                    type="button"
+                    className="btn-hero-primary"
+                    onClick={handleViewOrderDetails}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.6rem',
+                      padding: '0.85rem 1.8rem',
+                      fontSize: '1rem',
+                      fontWeight: '700',
+                      borderRadius: '12px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <ReceiptText size={20} />
+                    <span>Xem chi tiết đơn</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-hero-secondary"
+                    onClick={handleResetForm}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.85rem 1.5rem',
+                      fontSize: '0.95rem',
+                      borderRadius: '12px'
+                    }}
+                  >
                     <RefreshCw size={16} />
                     <span>Đặt vé mới</span>
                   </button>

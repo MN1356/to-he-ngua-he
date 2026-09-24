@@ -135,8 +135,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const navigateToLookup = () => {
-    window.history.pushState(null, '', '/lookup');
+  const navigateToLookup = (targetUrl = '/lookup') => {
+    const url = typeof targetUrl === 'string' && targetUrl.startsWith('/lookup') ? targetUrl : '/lookup';
+    window.history.pushState(null, '', url);
     setRouteInfo({ route: 'lookup', planId: '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

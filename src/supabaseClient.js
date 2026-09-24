@@ -11,9 +11,42 @@ if (!isSupabaseConfigured) {
   )
 }
 
-// Khởi tạo Supabase client an toàn từ biến môi trường (luôn dùng anon key trên client)
+/**
+ * Trình chặn fetch tùy chỉnh:
+ * Đảm bảo NGUYÊN TẮC BẢO MẬT:
+ * - CHỈ DUY NHẤT trang Admin (/admin) mới được phép gửi User JWT Token (authenticated role).
+ * - TẤT CẢ các trang khác (Trang chủ /, Đăng ký /register, Tra cứu /lookup...)
+ *   TUYỆT ĐỐI KHÔNG GỬI User JWT Token. Mọi request luôn bị ép buộc gửi public anon key,
+ *   đảm bảo client luôn đứng đúng vai trò là 'anon'.
+ */
+const roleEnforcingFetch = (url, options = {}) => {
+  const isAdminRoute =
+    typeof window !== 'undefined' &&
+    (window.location.pathname.startsWith('/admin') ||
+     window.location.hash.startsWith('#/admin'))
+
+  // Nếu KHÔNG PHẢI trang admin: Ghi đè Authorization thành Bearer <anonKey>
+  // Chặn hoàn toàn việc vô tình gửi token đăng nhập của Admin sang các trang công cộng
+  if (!isAdminRoute && supabaseAnonKey) {
+    const headers = new Headers(options.headers || {})
+    headers.set('apikey', supabaseAnonKey)
+    headers.set('Authorization', `Bearer ${supabaseAnonKey}`)
+    options = {
+      ...options,
+      headers
+    }
+  }
+
+  return fetch(url, options)
+}
+
+// Khởi tạo Supabase client an toàn
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder-anon-key'
+  supabaseAnonKey || 'placeholder-anon-key',
+  {
+    global: {
+      fetch: roleEnforcingFetch
+    }
+  }
 )
-
