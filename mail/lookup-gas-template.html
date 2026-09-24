@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Xác Nhận Vé & Thanh Toán | Tò He Ngựa Hé</title>
+  <!-- Nhúng font chữ Inter hỗ trợ 100% tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
+    body, table, td, th, p, a, div, span, h1, h2, h3 {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100% !important;
+      min-width: 100%;
+      background-color: #f7f3eb;
+      color: #2b1f17;
+      line-height: 1.5;
+    }
+    @media only screen and (max-width: 640px) {
+      body, .email-body {
+        padding: 0 !important;
+        margin: 0 !important;
+        background-color: #fffdf9 !important;
+      }
+      .outer-td {
+        padding: 0 !important;
+      }
+      .email-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+      .top-header-td {
+        border-radius: 0 !important;
+        padding: 16px 14px !important;
+      }
+      .footer-td {
+        border-radius: 0 !important;
+        padding: 20px 14px !important;
+      }
+      .responsive-padding {
+        padding: 14px 12px !important;
+      }
+      .col-half {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        margin-bottom: 12px !important;
+      }
+      .hero-left-col, .hero-right-col {
+        display: block !important;
+        width: 100% !important;
+        padding: 0 !important;
+        box-sizing: border-box !important;
+        text-align: left !important;
+      }
+      .hero-right-col {
+        margin-top: 14px !important;
+        border-top: 1px dashed #86efac !important;
+        padding-top: 10px !important;
+      }
+      .ticket-qr-col {
+        display: block !important;
+        width: 100% !important;
+        text-align: center !important;
+        margin-top: 14px !important;
+      }
+      .ticket-qr-wrap {
+        text-align: center !important;
+        width: 100% !important;
+        margin: 0 auto !important;
+      }
+      .ticket-qr-img {
+        display: inline-block !important;
+        margin: 0 auto !important;
+      }
+      .ticket-info-col {
+        display: block !important;
+        width: 100% !important;
+      }
+      .brand-title-sub {
+        display: none !important;
+      }
+      .header-badge-col {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="email-body" style="margin: 0; padding: 25px 10px; background-color: #f7f3eb; -webkit-font-smoothing: antialiased;">
+
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+      <td align="center" class="outer-td" style="padding: 0;">
+        
+        <!-- CONTAINER CHÍNH -->
+        <table role="presentation" class="email-container" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 640px; background-color: #fffdf9; border: 1px solid #e8decb; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px rgba(74, 46, 25, 0.08);">
+          
+          <!-- 1. TOP HEADER BRANDING -->
+          <tr>
+            <td class="top-header-td" style="background: linear-gradient(135deg, #231913 0%, #15100c 100%); padding: 20px 28px; border-bottom: 2px solid #e5c158;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td align="left" style="vertical-align: middle;">
+                    <div style="font-family: 'Georgia', serif; font-size: 21px; font-weight: 700; color: #e5c158; letter-spacing: 0.03em;">
+                      TÒ HE NGỰA HÉ
+                    </div>
+                    <div class="brand-title-sub" style="font-size: 11px; color: rgba(247, 241, 229, 0.7); margin-top: 2px; font-style: italic;">
+                      Một tiếng ngựa hí - Hé chuyện Việt xưa
+                    </div>
+                  </td>
+                  <td align="right" class="header-badge-col" style="vertical-align: middle;">
+                    <span style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; background: rgba(229, 193, 88, 0.15); color: #e5c158; border: 1px solid rgba(229, 193, 88, 0.35); padding: 5px 12px; border-radius: 20px;">
+                      Phiếu Xác Nhận Vé
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- PHẦN THÂN NỘI DUNG -->
+          <tr>
+            <td class="responsive-padding" style="padding: 28px;">
+              
+              <!-- 2. STATUS HERO BANNER -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; border-radius: 14px; margin-bottom: 22px; box-sizing: border-box;">
+                <tr>
+                  <td style="padding: 16px 18px;">
+                    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                      <tr>
+                        <td class="hero-left-col" style="vertical-align: top;">
+                          <div style="display: inline-block; background-color: #10b981; color: #ffffff; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 10px; border-radius: 12px; margin-bottom: 6px;">
+                            <?= isPaid ? 'Thanh toán thành công' : 'Chờ thanh toán' ?>
+                          </div>
+                          <h1 style="margin: 0 0 4px 0; font-size: 17px; font-weight: 800; color: #065f46; line-height: 1.35;">
+                            <?= isPaid ? 'Đơn Hàng Đã Xác Nhận Tham Gia' : 'Đơn Hàng Đang Chờ Thanh Toán' ?>
+                          </h1>
+                          <p style="margin: 0; font-size: 12.5px; color: #047857; line-height: 1.45;">
+                            <?= isPaid ? 'Vé workshop của bạn đã hợp lệ. Vui lòng xuất trình mã hoặc QR dưới đây khi đến quầy check-in.' : 'Vui lòng hoàn tất chuyển khoản để giữ chỗ tham gia workshop.' ?>
+                          </p>
+                        </td>
+                        <td class="hero-right-col" align="right" style="vertical-align: middle; padding-left: 14px; white-space: nowrap;">
+                          <div style="font-size: 11px; color: #047857; font-weight: 600; margin-bottom: 4px;">MÃ ĐẶT CHỖ:</div>
+                          <div style="display: inline-block; font-family: monospace, Consolas; font-size: 16px; font-weight: 800; color: #b83a28; background: #ffffff; border: 1.5px solid #b83a28; padding: 6px 14px; border-radius: 8px; letter-spacing: 0.05em;">
+                            <?= orderCode ?>
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- 3. THÔNG TIN NGƯỜI MUA (TRẢI RỘNG 100% CHIỀU NGANG) -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #ffffff; border: 1px solid #ebdcc6; border-radius: 12px; margin-bottom: 14px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.02);">
+                <tr>
+                  <td style="background-color: #faf4ea; padding: 10px 16px; border-bottom: 1px solid #ebdcc6;">
+                    <strong style="font-size: 13px; color: #b83a28; text-transform: uppercase; letter-spacing: 0.03em;">
+                      Thông Tin Người Mua
+                    </strong>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 16px;">
+                    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                      <!-- Dòng họ tên -->
+                      <tr>
+                        <td style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; color: #7a6858;">
+                          Họ và tên
+                        </td>
+                        <td align="right" style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6; font-size: 13.5px; font-weight: 700; color: #2b1f17;">
+                          <?= buyerName ?>
+                        </td>
+                      </tr>
+                      <!-- Dòng SĐT -->
+                      <tr>
+                        <td style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; color: #7a6858;">
+                          Số điện thoại
+                        </td>
+                        <td align="right" style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6; font-size: 13.5px; font-weight: 700; color: #2b1f17;">
+                          <?= buyerPhone ?>
+                        </td>
+                      </tr>
+                      <!-- Dòng Email -->
+                      <tr>
+                        <td style="padding: 10px 0; font-size: 12.5px; color: #7a6858;">
+                          Email liên hệ
+                        </td>
+                        <td align="right" style="padding: 10px 0; font-size: 13px; color: #2b1f17; word-break: break-all;">
+                          <?= buyerEmail ?>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- ĐƠN HÀNG & DỊCH VỤ (TRẢI RỘNG 100% CHIỀU NGANG) -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #ffffff; border: 1px solid #ebdcc6; border-radius: 12px; margin-bottom: 22px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.02);">
+                <tr>
+                  <td style="background-color: #faf4ea; padding: 10px 16px; border-bottom: 1px solid #ebdcc6;">
+                    <strong style="font-size: 13px; color: #b83a28; text-transform: uppercase; letter-spacing: 0.03em;">
+                      Đơn Hàng & Dịch Vụ
+                    </strong>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 4px 16px;">
+                    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                      <!-- Gói dịch vụ -->
+                      <tr>
+                        <td style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; color: #7a6858; vertical-align: top;">
+                          Gói trải nghiệm
+                        </td>
+                        <td align="right" style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6;">
+                          <strong style="font-size: 13.5px; color: #b83a28;"><?= planName ?></strong>
+                          <? if (planDetails) { ?>
+                            <div style="font-size: 11px; color: #634f43; margin-top: 2px;">
+                              <?= planDetails ?>
+                            </div>
+                          <? } ?>
+                        </td>
+                      </tr>
+                      <!-- Tổng thanh toán -->
+                      <tr>
+                        <td style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; color: #7a6858;">
+                          Tổng thanh toán
+                        </td>
+                        <td align="right" style="padding: 10px 0; border-bottom: 1px dashed #f0e6d6;">
+                          <strong style="font-size: 15px; color: #b83a28; font-weight: 800;"><?= totalAmountFormatted ?></strong>
+                        </td>
+                      </tr>
+                      <!-- Thời gian -->
+                      <tr>
+                        <td style="padding: 10px 0; font-size: 12.5px; color: #7a6858;">
+                          Thời gian đăng ký
+                        </td>
+                        <td align="right" style="padding: 10px 0; font-size: 12px; color: #4b3d33;">
+                          <?= createdAtFormatted ?>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- 4. TIÊU ĐỀ BẢNG VÉ NGƯỜI THAM GIA -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom: 14px; box-sizing: border-box;">
+                <tr>
+                  <td align="left" style="vertical-align: middle;">
+                    <h2 style="margin: 0; font-size: 14.5px; font-weight: 700; color: #2b1f17; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.3;">
+                      Danh Sách Vé Tham Gia Workshop
+                    </h2>
+                  </td>
+                  <td align="right" style="vertical-align: middle; white-space: nowrap; padding-left: 8px;">
+                    <span style="display: inline-block; font-size: 11px; font-weight: 700; color: #b83a28; background-color: #fbeee9; border: 1px solid #f2cfc7; padding: 3px 9px; border-radius: 12px; white-space: nowrap;">
+                      Tổng: <?= participants.length ?> Vé
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="padding-top: 4px; font-size: 12px; color: #7a6858; line-height: 1.4;">
+                    Mỗi người tham gia sở hữu một mã QR định danh riêng dưới đây:
+                  </td>
+                </tr>
+              </table>
+
+              <!-- 5. VÒNG LẶP RENDER TỪNG THẺ VÉ KÈM QR CHO TỪNG THÀNH VIÊN -->
+              <? for (let i = 0; i < participants.length; i++) { ?>
+                <? 
+                  let p = participants[i]; 
+                  let ticketCode = p.ticket_code || (orderCode + '-' + (i + 1 < 10 ? '0' + (i + 1) : (i + 1)));
+                  let qrPayload = p.qr_content || p.QR_content || p.uuid || ticketCode;
+                  let qrUrl = "https://quickchart.io/qr?size=120&text=" + encodeURIComponent(qrPayload);
+                  let ticketNum = (i + 1 < 10 ? '0' + (i + 1) : (i + 1));
+                  let memberEmail = p.email || (i === 0 ? buyerEmail : '');
+                ?>
+                <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #ffffff; border: 1.5px solid #d9cdba; border-radius: 12px; margin-bottom: 14px; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,0.03);">
+                  <tr>
+                    <td style="padding: 16px;">
+                      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                          <!-- Cột thông tin vé -->
+                          <td class="ticket-info-col" style="vertical-align: middle;">
+                            <div style="margin-bottom: 5px;">
+                              <span style="font-size: 10.5px; font-weight: 700; background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.03em;">
+                                Vé <?= ticketNum ?>
+                              </span>
+                            </div>
+                            <div style="font-size: 15px; font-weight: 700; color: #2b1f17; margin-bottom: 6px;">
+                              <?= p.name || ('Thành viên ' + ticketNum) ?>
+                            </div>
+                            <div style="font-size: 12px; color: #665243; line-height: 1.5;">
+                              SĐT: <strong><?= p.phone || buyerPhone ?></strong><br>
+                              <? if (memberEmail) { ?>
+                                Email: <strong><?= memberEmail ?></strong><br>
+                              <? } ?>
+                              Mã vé: <strong style="font-family: monospace, Consolas; color: #b83a28;"><?= ticketCode ?></strong>
+                            </div>
+                          </td>
+
+                          <!-- Cột QR code riêng -->
+                          <td class="ticket-qr-col" align="right" width="110" style="vertical-align: middle;">
+                            <div class="ticket-qr-wrap" style="text-align: right;">
+                              <img class="ticket-qr-img"
+                                   src="<?= qrUrl ?>" 
+                                   alt="QR Code" 
+                                   width="100" 
+                                   height="100" 
+                                   style="display: inline-block; margin: 0 auto; border: 1px solid #e0d6c4; border-radius: 8px; padding: 3px; background: #ffffff;">
+                            </div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              <? } ?>
+
+              <!-- 6. HƯỚNG DẪN DÀNH CHO NHÓM -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fcf9f2; border: 1px dashed #d6c6ad; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
+                <tr>
+                  <td>
+                    <div style="font-size: 12.5px; font-weight: 700; color: #b83a28; margin-bottom: 6px;">
+                      Lưu ý khi đi theo nhóm:
+                    </div>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: #5c4a3d; line-height: 1.5;">
+                      <li>Vui lòng tự bảo mật <strong>Mã QR</strong> và <strong>Mã đặt chỗ</strong> của mình, chúng mình xin phép không chịu trách nhiệm nếu những thông tin này đã được sử dụng để check-in.</li>
+                      <li>Mã vé đã được gửi tới từng thành viên trong nhóm của bạn qua email. Nếu cần gửi lại email hãy vào nút dưới đây để thao tác.</li>
+                      <li>Khi tới địa điểm workshop, vui lòng đến bàn lễ tân đưa mã QR tương ứng để nhận dụng cụ và quà tặng.</li>
+                      <li>Trường hợp camera quét QR gặp sự cố, bạn chỉ cần đọc <strong>Số điện thoại</strong> của thành viên tương ứng hoặc <strong>Mã đặt chỗ</strong> cho lễ tân.</li>
+                    </ul>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- NÚT BẤM TRA CỨU TRỰC TUYẾN -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td align="center">
+                    <a href="<?= lookupWebUrl ?>" 
+                       target="_blank"
+                       style="display: inline-block; background: linear-gradient(135deg, #b83a28 0%, #9c2e1f 100%); color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 12px 28px; border-radius: 10px; box-shadow: 0 4px 12px rgba(184, 58, 40, 0.25);">
+                      Tra cứu tình trạng vé
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- 7. FOOTER THƯƠNG HIỆU TÒ HE NGỰA HÉ -->
+          <tr>
+            <td class="footer-td" style="background-color: #231913; color: #f7f1e5; padding: 24px 28px; border-top: 2px solid #e5c158;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td style="font-size: 13.5px; font-weight: 700; color: #e5c158; padding-bottom: 6px;">
+                    DỰ ÁN WORKSHOP TÒ HE NGỰA HÉ
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-size: 12px; color: rgba(247, 241, 229, 0.7); line-height: 1.5; padding-bottom: 14px;">
+                    Workshop nặn tò he lấy cảm hứng từ di sản văn hóa Việt.<br>
+                    <em>"Một tiếng ngựa hí - Hé chuyện Việt xưa. Di sản không ở đâu xa, di sản nằm trong tay ta."</em>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="border-top: 1px solid rgba(229, 193, 88, 0.2); padding-top: 12px; font-size: 11.5px; color: rgba(247, 241, 229, 0.85); line-height: 1.6;">
+                    <strong>Ban Tổ Chức Sự Kiện:</strong><br>
+                    • Trưởng Ban Tổ chức: <strong style="color: #e5c158;">Ms. Trần Oanh</strong> - <a href="tel:0349081365" style="color: #e5c158; text-decoration: none;">0349081365</a><br>
+                    • Trưởng Ban Truyền thông: <strong style="color: #e5c158;">Ms. Mai Trang</strong> - <a href="tel:0393029010" style="color: #e5c158; text-decoration: none;">0393029010</a>
+                  </td>
+                </tr>
+
+                <!-- MẠNG XÃ HỘI CHÍNH THỨC (SIMPLE ICONS) -->
+                <tr>
+                  <td align="center" style="padding-top: 16px; padding-bottom: 4px;">
+                    <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin: 0 auto;">
+                      <tr>
+                        <!-- Facebook -->
+                        <td align="center" style="padding: 0 8px;">
+                          <a href="https://facebook.com/tohenguahe" target="_blank" title="Theo dõi Facebook: Tò He Ngựa Hé" style="display: inline-block; text-decoration: none;">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #38291e; border: 1px solid #735930; border-radius: 8px; width: 36px; height: 36px;">
+                              <tr>
+                                <td align="center" valign="middle">
+                                  <img src="https://cdn.simpleicons.org/facebook/e5c158" alt="Facebook" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
+                                </td>
+                              </tr>
+                            </table>
+                          </a>
+                        </td>
+                        <!-- TikTok -->
+                        <td align="center" style="padding: 0 8px;">
+                          <a href="https://www.tiktok.com/@tohenguahe" target="_blank" title="Theo dõi TikTok: @tohenguahe" style="display: inline-block; text-decoration: none;">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #38291e; border: 1px solid #735930; border-radius: 8px; width: 36px; height: 36px;">
+                              <tr>
+                                <td align="center" valign="middle">
+                                  <img src="https://cdn.simpleicons.org/tiktok/e5c158" alt="TikTok" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
+                                </td>
+                              </tr>
+                            </table>
+                          </a>
+                        </td>
+                        <!-- Threads -->
+                        <td align="center" style="padding: 0 8px;">
+                          <a href="https://www.threads.net/@_tohenguahe_" target="_blank" title="Theo dõi Threads: @_tohenguahe_" style="display: inline-block; text-decoration: none;">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #38291e; border: 1px solid #735930; border-radius: 8px; width: 36px; height: 36px;">
+                              <tr>
+                                <td align="center" valign="middle">
+                                  <img src="https://cdn.simpleicons.org/threads/e5c158" alt="Threads" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
+                                </td>
+                              </tr>
+                            </table>
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td align="center" style="padding-top: 12px; font-size: 10.5px; color: rgba(247, 241, 229, 0.45);">
+                    © 2026 Tò He Ngựa Hé. Toàn bộ bản quyền thuộc về dự án.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>
