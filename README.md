@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <b>Website Landing Page kết hợp Hệ thống Quản trị & Đăng ký Workshop Nặn Tò He Dân Gian hiện đại</b>
+  <b>Website Landing Page kết hợp Hệ thống Quản trị & Đăng ký Workshop Nặn Tò He Dân Gian hại điện</b>
 </p>
 
 <p align="center">
