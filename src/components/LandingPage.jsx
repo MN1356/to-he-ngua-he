@@ -37,28 +37,6 @@ import {
 import LookupModal from './LookupModal';
 import { restoreFromLocalStorage } from '../utils/lookupService';
 
-const DEFAULT_PLANS = [
-  {
-    id: 'cfc39bc5-e68b-46e1-94e0-813155e2d8d8',
-    name: 'Gói Cơ Bản',
-    price: 50000,
-    people: 1,
-    drink: 1,
-    tohe: 1,
-    description: 'Trải nghiệm làm quen với nghệ thuật tò he dân gian.'
-  },
-  {
-    id: '5fe93bb2-35ea-4111-b069-414b695069c0',
-    name: 'Gói Sáng Tạo',
-    price: 200000,
-    people: 2,
-    drink: 2,
-    tohe: 4,
-    featured: true,
-    description: 'Workshop chuyên sâu cùng nghệ nhân, tự tay sáng tạo tò he mang về.'
-  }
-];
-
 export default function LandingPage({
   onGoAdmin,
   onGoRegister,
@@ -81,16 +59,14 @@ export default function LandingPage({
       setShowLookupModal(true);
     }
   };
-  const [plans, setPlans] = useState(() => {
-    try {
-      const cached = localStorage.getItem('tohe_custom_plans');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {}
-    return DEFAULT_PLANS;
-  });
+  // Xóa bỏ cache cũ trong localStorage để 100% dữ liệu đồng bộ theo quyền truy cập Server
+  try {
+    localStorage.removeItem('tohe_custom_plans');
+    localStorage.removeItem('tohe_plans_updated_at');
+  } catch (e) {}
+
+  const [plans, setPlans] = useState([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
   const [selectedPlanId, setSelectedPlanId] = useState('');
   
 
@@ -516,8 +492,9 @@ export default function LandingPage({
     return () => clearInterval(timer);
   }, [plans.length]);
 
-  // Fetch plans from Supabase or local cache
+  // Fetch plans from Supabase or local cache (không dùng mock fallback)
   const fetchPlans = async () => {
+    setLoadingPlans(true);
     let loadedPlans = null;
 
     // 1. Ưu tiên gọi trực tiếp qua Supabase Client (nhanh nhất, có CDN, không qua trung gian)
@@ -528,7 +505,7 @@ export default function LandingPage({
           .select('*')
           .order('price', { ascending: true });
         
-        if (!error && Array.isArray(data) && data.length > 0) {
+        if (!error && Array.isArray(data)) {
           loadedPlans = data;
         }
       } catch (err) {
@@ -548,7 +525,7 @@ export default function LandingPage({
         });
         if (res.ok) {
           const proxyData = await res.json();
-          if (Array.isArray(proxyData) && proxyData.length > 0) {
+          if (Array.isArray(proxyData)) {
             loadedPlans = proxyData;
           }
         }
@@ -556,27 +533,16 @@ export default function LandingPage({
     }
 
     if (loadedPlans && loadedPlans.length > 0) {
-      try {
-        localStorage.setItem('tohe_custom_plans', JSON.stringify(loadedPlans));
-      } catch (e) {}
+      const activePlans = loadedPlans.filter(p => p.active !== false);
+      setPlans(activePlans);
+      setSelectedPlanId(prev => (prev && activePlans.some(p => p.id === prev) ? prev : (activePlans[0]?.id || '')));
     } else {
-      // Đọc từ cache localStorage nếu database tạm thời không tải được
-      try {
-        const cached = localStorage.getItem('tohe_custom_plans');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            loadedPlans = parsed;
-          }
-        }
-      } catch (e) {}
+      // Khi bị chặn quyền đọc (RLS) hoặc không kết nối được -> Không lấy từ cache
+      setPlans([]);
+      setSelectedPlanId('');
     }
 
-    // Chỉ hiển thị các gói đang kích hoạt (active !== false) lên Landing Page
-    const activePlans = loadedPlans && loadedPlans.length > 0 ? loadedPlans.filter(p => p.active !== false) : [];
-    const finalPlans = activePlans.length > 0 ? activePlans : DEFAULT_PLANS;
-    setPlans(finalPlans);
-    setSelectedPlanId(prev => (prev && finalPlans.some(p => p.id === prev) ? prev : finalPlans[0].id));
+    setLoadingPlans(false);
   };
 
   useEffect(() => {
@@ -1372,124 +1338,196 @@ export default function LandingPage({
           </p>
         </div>
 
-        <div className="features-carousel-container plans-carousel-container">
-          {/* Nút lướt sang trái < */}
-          <button
-            type="button"
-            className="carousel-nav-btn prev"
-            onClick={handleScrollPlansPrev}
-            disabled={!canScrollPrevPlans}
-            aria-label="Gói trước"
-            title="Xem gói trước"
-          >
-            <ChevronLeft size={22} />
-          </button>
-
-          <div 
-            className="features-grid plans-grid"
-            ref={plansGridRef}
-            onScroll={handlePlansScroll}
-            onTouchStart={() => { isPlanInteracting.current = true; }}
-            onTouchEnd={() => {
-              setTimeout(() => { isPlanInteracting.current = false; }, 2500);
+        {loadingPlans && plans.length === 0 ? (
+          <div style={{ minHeight: '320px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem', color: 'var(--text-muted)' }}>
+            <div className="status-dot" style={{ width: 22, height: 22, border: '3px solid var(--accent-gold)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+            <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>Đang kết nối hệ thống và tải danh sách vé...</p>
+          </div>
+        ) : plans.length === 0 ? (
+          <div
+            style={{
+              maxWidth: '620px',
+              margin: '1.5rem auto 2.5rem',
+              padding: '2.5rem 1.5rem',
+              textAlign: 'center',
+              background: 'var(--card-bg)',
+              border: '1px solid var(--card-border)',
+              borderRadius: '16px',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.12)'
             }}
-            onMouseEnter={() => { isPlanInteracting.current = true; }}
-            onMouseLeave={() => handleMouseUpOrLeave()}
-            onMouseDown={(e) => handleMouseDown(e, plansGridRef)}
-            onMouseMove={(e) => handleMouseMove(e, plansGridRef)}
-            onMouseUp={handleMouseUpOrLeave}
           >
-            {plans.map((plan, index) => {
-              const isFeatured = plan.featured || index === 1;
-              const isSelected = plan.id === selectedPlanId;
-              const isActive = activePlanIdx === index;
-              return (
-                <div 
-                  key={plan.id} 
-                  className={`feature-card plan-card ${isFeatured ? 'featured' : ''} ${isSelected ? 'selected' : ''} ${isActive ? 'is-active' : ''}`}
-                  onClick={() => {
-                    if (hasMouseDraggedRef.current) return;
-                    scrollToPlanIndex(index);
-                  }}
-                >
-                  {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
-                  <div className="feature-icon-box amber">
-                    <Sparkles size={24} />
-                  </div>
-                  <h3>{plan.name}</h3>
-                  <p style={{ minHeight: '2.4rem' }}>
-                    {plan.description || 'Gói trải nghiệm workshop tò he tiêu chuẩn'}
-                  </p>
+            <div
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '50%',
+                background: 'rgba(217, 119, 6, 0.12)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto 1.25rem',
+                color: 'var(--accent-gold)'
+              }}
+            >
+              <Clock size={32} />
+            </div>
+            <h3
+              style={{
+                fontSize: '1.3rem',
+                fontWeight: '700',
+                color: 'var(--text-main)',
+                marginBottom: '0.75rem'
+              }}
+            >
+              Sự kiện chưa mở bán vé, vui lòng chờ đợi
+            </h3>
+            <p
+              style={{
+                fontSize: '0.95rem',
+                color: 'var(--text-muted)',
+                lineHeight: 1.6,
+                marginBottom: '1.5rem'
+              }}
+            >
+              Không tải được các gói từ Server hoặc ban tổ chức chưa phát hành đợt vé đăng ký mới. Vui lòng quay lại sau ít phút hoặc bấm tải lại bên dưới!
+            </p>
+            <button
+              type="button"
+              className="btn-hero-primary"
+              onClick={fetchPlans}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.65rem 1.4rem',
+                fontSize: '0.9rem',
+                cursor: 'pointer'
+              }}
+            >
+              <RefreshCw size={16} />
+              <span>Tải lại danh sách gói</span>
+            </button>
+          </div>
+        ) : (
+          <div className="features-carousel-container plans-carousel-container">
+            {/* Nút lướt sang trái < */}
+            <button
+              type="button"
+              className="carousel-nav-btn prev"
+              onClick={handleScrollPlansPrev}
+              disabled={!canScrollPrevPlans}
+              aria-label="Gói trước"
+              title="Xem gói trước"
+            >
+              <ChevronLeft size={22} />
+            </button>
 
-                  <div className="plan-price-wrapper">
-                    <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
-                    <span className="plan-unit">VNĐ / buổi</span>
-                  </div>
-
-                  <ul className="plan-benefits">
-                    <li className="plan-benefit-item">
-                      <Check size={18} className="benefit-check" />
-                      <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
-                    </li>
-                    <li className="plan-benefit-item">
-                      <Check size={18} className="benefit-check" />
-                      <span>Tặng kèm: <strong>{plan.drink || 1} phần nước uống</strong></span>
-                    </li>
-                    <li className="plan-benefit-item">
-                      <Check size={18} className="benefit-check" />
-                      <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
-                    </li>
-                    <li className="plan-benefit-item">
-                      <Check size={18} className="benefit-check" />
-                      <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
-                    </li>
-                  </ul>
-
-                  <button 
-                    type="button"
-                    className="btn-select-plan"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSelectPlan(plan.id);
+            <div 
+              className="features-grid plans-grid"
+              ref={plansGridRef}
+              onScroll={handlePlansScroll}
+              onTouchStart={() => { isPlanInteracting.current = true; }}
+              onTouchEnd={() => {
+                setTimeout(() => { isPlanInteracting.current = false; }, 2500);
+              }}
+              onMouseEnter={() => { isPlanInteracting.current = true; }}
+              onMouseLeave={() => handleMouseUpOrLeave()}
+              onMouseDown={(e) => handleMouseDown(e, plansGridRef)}
+              onMouseMove={(e) => handleMouseMove(e, plansGridRef)}
+              onMouseUp={handleMouseUpOrLeave}
+            >
+              {plans.map((plan, index) => {
+                const isFeatured = plan.featured || index === 1;
+                const isSelected = plan.id === selectedPlanId;
+                const isActive = activePlanIdx === index;
+                return (
+                  <div 
+                    key={plan.id} 
+                    className={`feature-card plan-card ${isFeatured ? 'featured' : ''} ${isSelected ? 'selected' : ''} ${isActive ? 'is-active' : ''}`}
+                    onClick={() => {
+                      if (hasMouseDraggedRef.current) return;
+                      scrollToPlanIndex(index);
                     }}
                   >
-                    <span>{isSelected ? 'Đã chọn' : 'Chọn gói'}</span>
-                    <ArrowRight size={16} className="btn-icon-arrow" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+                    {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
+                    <div className="feature-icon-box amber">
+                      <Sparkles size={24} />
+                    </div>
+                    <h3>{plan.name}</h3>
+                    <p style={{ minHeight: '2.4rem' }}>
+                      {plan.description || 'Gói trải nghiệm workshop tò he tiêu chuẩn'}
+                    </p>
 
-          {/* Nút lướt sang phải > */}
-          <button
-            type="button"
-            className="carousel-nav-btn next"
-            onClick={handleScrollPlansNext}
-            disabled={!canScrollNextPlans}
-            aria-label="Gói tiếp theo"
-            title="Xem gói tiếp theo"
-          >
-            <ChevronRight size={22} />
-          </button>
+                    <div className="plan-price-wrapper">
+                      <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
+                      <span className="plan-unit">VNĐ / buổi</span>
+                    </div>
 
-          {/* Mobile Swipe Indicators & Hints */}
-          {plans.length > 1 && (
-            <div className="mobile-features-controls" style={{ marginTop: '0.75rem', flexDirection: 'column', gap: '0.6rem' }}>
-              <div className="swipe-dots">
-                {plans.map((p, idx) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-label={`Gói ${idx + 1}`}
-                    className={`swipe-dot ${activePlanIdx === idx ? 'active' : ''}`}
-                    onClick={() => scrollToPlanIndex(idx)}
-                  />
-                ))}
-              </div>
+                    <ul className="plan-benefits">
+                      <li className="plan-benefit-item">
+                        <Check size={18} className="benefit-check" />
+                        <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
+                      </li>
+                      <li className="plan-benefit-item">
+                        <Check size={18} className="benefit-check" />
+                        <span>Tặng kèm: <strong>{plan.drink || 1} phần nước uống</strong></span>
+                      </li>
+                      <li className="plan-benefit-item">
+                        <Check size={18} className="benefit-check" />
+                        <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
+                      </li>
+                      <li className="plan-benefit-item">
+                        <Check size={18} className="benefit-check" />
+                        <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
+                      </li>
+                    </ul>
+
+                    <button 
+                      type="button"
+                      className="btn-select-plan"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelectPlan(plan.id);
+                      }}
+                    >
+                      <span>{isSelected ? 'Đã chọn' : 'Chọn gói'}</span>
+                      <ArrowRight size={16} className="btn-icon-arrow" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </div>
+
+            {/* Nút lướt sang phải > */}
+            <button
+              type="button"
+              className="carousel-nav-btn next"
+              onClick={handleScrollPlansNext}
+              disabled={!canScrollNextPlans}
+              aria-label="Gói tiếp theo"
+              title="Xem gói tiếp theo"
+            >
+              <ChevronRight size={22} />
+            </button>
+
+            {/* Mobile Swipe Indicators & Hints */}
+            {plans.length > 1 && (
+              <div className="mobile-features-controls" style={{ marginTop: '0.75rem', flexDirection: 'column', gap: '0.6rem' }}>
+                <div className="swipe-dots">
+                  {plans.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-label={`Gói ${idx + 1}`}
+                      className={`swipe-dot ${activePlanIdx === idx ? 'active' : ''}`}
+                      onClick={() => scrollToPlanIndex(idx)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* News & Media Section - Phân mục Truyền thông & Tin tức dạng Ngăn kéo/Carousel */}

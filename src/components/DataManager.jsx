@@ -396,24 +396,8 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
       // Đồng bộ ngay lập tức sang Landing Page nếu đang chỉnh sửa bảng plan
       if (activeTab === 'plan') {
         try {
-          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
-            headers: {
-              'ngrok-skip-browser-warning': 'true'
-            },
-            cache: 'no-store'
-          });
-          if (pRes.ok) {
-            const latestPlans = await pRes.json();
-            if (Array.isArray(latestPlans) && latestPlans.length > 0) {
-              localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans));
-              localStorage.setItem('tohe_plans_updated_at', String(Date.now()));
-            }
-          }
-        } catch (e) {
-          console.warn('Sync plan fetch note:', e);
-        }
-
-        // Kích hoạt đồng bộ cùng tab và đa tab
+          localStorage.removeItem('tohe_custom_plans');
+        } catch (e) {}
         window.dispatchEvent(new CustomEvent('plan-updated'));
         try {
           const bc = new BroadcastChannel('tohe_plan_sync');
@@ -507,17 +491,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
 
       // Đồng bộ ngay lập tức sang Landing Page và các tab khác
       try {
-        const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
-          headers: { 'ngrok-skip-browser-warning': 'true' },
-          cache: 'no-store'
-        });
-        if (pRes.ok) {
-          const latestPlans = await pRes.json();
-          if (Array.isArray(latestPlans) && latestPlans.length > 0) {
-            localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans));
-            localStorage.setItem('tohe_plans_updated_at', String(Date.now()));
-          }
-        }
+        localStorage.removeItem('tohe_custom_plans');
       } catch (e) {}
 
       window.dispatchEvent(new CustomEvent('plan-updated'));
@@ -573,17 +547,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
       // Đồng bộ ngay lập tức sang Landing Page nếu xóa gói ở bảng plan
       if (activeTab === 'plan') {
         try {
-          const pRes = await fetch(`/api/supabase/rest/v1/plan?select=*&order=price.asc`, {
-            headers: {
-              'ngrok-skip-browser-warning': 'true'
-            },
-            cache: 'no-store'
-          });
-          if (pRes.ok) {
-            const latestPlans = await pRes.json();
-            localStorage.setItem('tohe_custom_plans', JSON.stringify(latestPlans || []));
-            localStorage.setItem('tohe_plans_updated_at', String(Date.now()));
-          }
+          localStorage.removeItem('tohe_custom_plans');
         } catch (e) {}
 
         window.dispatchEvent(new CustomEvent('plan-updated'));

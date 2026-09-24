@@ -1,30 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import RegistrationForm from './components/RegistrationForm';
-import { ArrowLeft, Sun, Moon } from 'lucide-react';
+import { ArrowLeft, Sun, Moon, Clock, RefreshCw, AlertCircle } from 'lucide-react';
 import './landing.css';
-
-const DEFAULT_PLANS = [
-  {
-    id: 'cfc39bc5-e68b-46e1-94e0-813155e2d8d8',
-    name: 'Gói Cơ Bản',
-    price: 50000,
-    people: 1,
-    drink: 1,
-    tohe: 1,
-    description: 'Trải nghiệm làm quen với nghệ thuật tò he dân gian.'
-  },
-  {
-    id: '5fe93bb2-35ea-4111-b069-414b695069c0',
-    name: 'Gói Sáng Tạo',
-    price: 200000,
-    people: 2,
-    drink: 2,
-    tohe: 4,
-    featured: true,
-    description: 'Workshop chuyên sâu cùng nghệ nhân, tự tay sáng tạo tò he mang về.'
-  }
-];
 
 export default function RegisterPage({
   onGoHome,
@@ -32,16 +10,14 @@ export default function RegisterPage({
   theme = 'light',
   onToggleTheme
 }) {
-  const [plans, setPlans] = useState(() => {
-    try {
-      const cached = localStorage.getItem('tohe_custom_plans');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {}
-    return DEFAULT_PLANS;
-  });
+  // Xóa bỏ cache cũ trong localStorage để 100% dữ liệu đồng bộ theo quyền truy cập Server
+  try {
+    localStorage.removeItem('tohe_custom_plans');
+    localStorage.removeItem('tohe_plans_updated_at');
+  } catch (e) {}
+
+  const [plans, setPlans] = useState([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
 
   const [currentPlanId, setCurrentPlanId] = useState(selectedPlanId);
 
@@ -55,53 +31,59 @@ export default function RegisterPage({
     };
   }, []);
 
-  // Tải danh sách gói từ Supabase hoặc local cache
-  useEffect(() => {
-    let isMounted = true;
-    const fetchPlans = async () => {
-      if (isSupabaseConfigured) {
-        try {
-          const { data, error } = await supabase
-            .from('plan')
-            .select('*')
-            .order('price', { ascending: true });
-          if (!error && Array.isArray(data) && data.length > 0 && isMounted) {
-            setPlans(data);
-            try {
-              localStorage.setItem('tohe_custom_plans', JSON.stringify(data));
-            } catch (e) {}
-            return;
-          }
-        } catch (err) {
-          console.warn('Lỗi tải danh sách gói từ Supabase:', err);
-        }
-      }
+  // Tải danh sách gói từ Supabase hoặc backend proxy
+  const fetchPlans = async () => {
+    setLoadingPlans(true);
+    let loadedPlans = null;
 
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase
+          .from('plan')
+          .select('*')
+          .order('price', { ascending: true });
+        if (!error && Array.isArray(data)) {
+          loadedPlans = data;
+        }
+      } catch (err) {
+        console.warn('Lỗi tải danh sách gói từ Supabase:', err);
+      }
+    }
+
+    if (!loadedPlans) {
       try {
         const res = await fetch('/api/supabase/rest/v1/plan?select=*&order=price.asc');
         if (res.ok) {
           const proxyData = await res.json();
-          if (Array.isArray(proxyData) && proxyData.length > 0 && isMounted) {
-            setPlans(proxyData);
-            try {
-              localStorage.setItem('tohe_custom_plans', JSON.stringify(proxyData));
-            } catch (e) {}
+          if (Array.isArray(proxyData)) {
+            loadedPlans = proxyData;
           }
         }
       } catch (e) {}
-    };
+    }
 
+    if (loadedPlans && loadedPlans.length > 0) {
+      const activeOnly = loadedPlans.filter(p => p.active !== false);
+      setPlans(activeOnly);
+    } else {
+      // Khi bị chặn quyền đọc (RLS) hoặc không kết nối được -> Không lấy từ cache
+      setPlans([]);
+    }
+
+    setLoadingPlans(false);
+  };
+
+  useEffect(() => {
     fetchPlans();
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
   useEffect(() => {
     if (selectedPlanId) {
       setCurrentPlanId(selectedPlanId);
+    } else if (plans && plans.length > 0 && !currentPlanId) {
+      setCurrentPlanId(plans[0].id);
     }
-  }, [selectedPlanId]);
+  }, [selectedPlanId, plans]);
 
   return (
     <div className="landing-wrapper register-page-wrapper">
@@ -155,12 +137,102 @@ export default function RegisterPage({
 
       {/* Main Registration Area */}
       <main className="register-main-content">
-        <RegistrationForm
-          plans={plans}
-          selectedPlanId={currentPlanId}
-          onSelectPlan={(id) => setCurrentPlanId(id)}
-          isStandalonePage={true}
-        />
+        {loadingPlans && plans.length === 0 ? (
+          <div style={{ minHeight: '380px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem', color: 'var(--text-muted)' }}>
+            <div className="status-dot" style={{ width: 22, height: 22, border: '3px solid var(--accent-gold)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+            <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>Đang kết nối hệ thống và tải danh sách vé...</p>
+          </div>
+        ) : plans.length === 0 ? (
+          <div
+            style={{
+              maxWidth: '580px',
+              margin: '3rem auto 4rem',
+              padding: '2.5rem 1.5rem',
+              textAlign: 'center',
+              background: 'var(--card-bg)',
+              border: '1px solid var(--card-border)',
+              borderRadius: '16px',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.12)'
+            }}
+          >
+            <div
+              style={{
+                width: '64px',
+                height: '64px',
+                borderRadius: '50%',
+                background: 'rgba(217, 119, 6, 0.12)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto 1.25rem',
+                color: 'var(--accent-gold)'
+              }}
+            >
+              <Clock size={32} />
+            </div>
+            <h2
+              style={{
+                fontSize: '1.3rem',
+                fontWeight: '700',
+                color: 'var(--text-main)',
+                marginBottom: '0.75rem'
+              }}
+            >
+              Sự kiện chưa mở bán vé, vui lòng chờ đợi
+            </h2>
+            <p
+              style={{
+                fontSize: '0.95rem',
+                color: 'var(--text-muted)',
+                lineHeight: 1.6,
+                marginBottom: '1.75rem'
+              }}
+            >
+              Không tải được các gói từ Server hoặc ban tổ chức chưa phát hành đợt vé đăng ký mới. Vui lòng thử lại sau ít phút hoặc quay về trang chủ.
+            </p>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-hero-primary"
+                onClick={fetchPlans}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.65rem 1.4rem',
+                  fontSize: '0.9rem',
+                  cursor: 'pointer'
+                }}
+              >
+                <RefreshCw size={16} />
+                <span>Thử tải lại</span>
+              </button>
+              <button
+                type="button"
+                className="btn-select-plan"
+                onClick={onGoHome}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.65rem 1.4rem',
+                  fontSize: '0.9rem',
+                  cursor: 'pointer'
+                }}
+              >
+                <ArrowLeft size={16} />
+                <span>Về trang chủ</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <RegistrationForm
+            plans={plans}
+            selectedPlanId={currentPlanId}
+            onSelectPlan={(id) => setCurrentPlanId(id)}
+            isStandalonePage={true}
+          />
+        )}
       </main>
 
       {/* Footer */}
