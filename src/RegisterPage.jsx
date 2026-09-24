@@ -107,31 +107,34 @@ export default function RegisterPage({
     <div className="landing-wrapper register-page-wrapper">
       {/* Top Navbar */}
       <nav className="landing-navbar register-navbar">
-        <div
-          className="landing-brand"
-          onClick={onGoHome}
-          style={{ cursor: 'pointer' }}
-          title="Về trang chủ Tò He Ngựa Hé"
-        >
-          <img
-            src="/to-he-title-horizontal.png"
-            alt="Tò He Ngựa Hé"
-            className="landing-brand-typo"
-            height="40"
-          />
-        </div>
-
-        <div className="landing-nav-actions">
+        <div className="register-nav-left">
           <button
             type="button"
             className="btn-back-home"
             onClick={onGoHome}
             title="Quay lại trang chủ"
+            aria-label="Quay lại trang chủ"
           >
             <ArrowLeft size={16} />
-            <span>Về trang chủ</span>
+            <span className="btn-back-home-text">Về trang chủ</span>
           </button>
 
+          <div
+            className="landing-brand"
+            onClick={onGoHome}
+            style={{ cursor: 'pointer' }}
+            title="Về trang chủ Tò He Ngựa Hé"
+          >
+            <img
+              src="/to-he-title-horizontal.png"
+              alt="Tò He Ngựa Hé"
+              className="landing-brand-typo"
+              height="40"
+            />
+          </div>
+        </div>
+
+        <div className="landing-nav-actions">
           {onToggleTheme && (
             <button
               type="button"

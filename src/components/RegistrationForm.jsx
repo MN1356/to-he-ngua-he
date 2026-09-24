@@ -21,11 +21,28 @@ import {
   Plus,
   Trash2,
   Edit3,
-  RotateCcw
+  RotateCcw,
+  Phone,
+  Mail
 } from 'lucide-react';
 
 const DRAFT_STORAGE_KEY = 'tohe_registration_draft';
 const PENDING_ORDER_KEY = 'tohe_pending_order';
+
+// Regex chuẩn kiểm tra định dạng email: ten@ten-mien.phan-mo-rong (tối thiểu 2 ký tự TLD)
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}$/;
+export const isValidEmail = (val) => {
+  if (!val || !val.trim()) return true; // Tùy chọn nên để trống là hợp lệ
+  return EMAIL_REGEX.test(val.trim());
+};
+
+// Regex chuẩn kiểm tra tên: tối thiểu 1 ký tự, cấm mọi ký tự khác ngoài chữ cái a-z (hỗ trợ có dấu tiếng Việt) và khoảng trắng
+const NAME_REGEX = /^[\p{L}\p{M}\s]+$/u;
+export const isValidName = (val) => {
+  if (!val || typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  return trimmed.length >= 1 && NAME_REGEX.test(trimmed);
+};
 
 export default function RegistrationForm({
   plans = [],
@@ -37,8 +54,11 @@ export default function RegistrationForm({
   // 1. Phục hồi thông tin nháp từ localStorage (nếu khách đã điền trước đó)
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [name, setName] = useState('');
+  const [nameError, setNameError] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [currentPlanId, setCurrentPlanId] = useState(selectedPlanId || '');
   const [couponInput, setCouponInput] = useState('');
   const [couponDiscount, setCouponDiscount] = useState(0);
@@ -185,6 +205,9 @@ export default function RegistrationForm({
       setCouponMsg({ text: '', type: '' });
       setMembers([]);
       setRegError('');
+      setNameError('');
+      setPhoneError('');
+      setEmailError('');
       setOrderCode('');
       setCurrentTab(1);
       try {
@@ -274,13 +297,30 @@ export default function RegistrationForm({
 
   // Lưu thành viên từ modal (thêm mới hoặc sửa)
   const handleSaveMember = () => {
-    if (!memberForm.name.trim()) {
-      setMemberFormError('Vui lòng nhập họ và tên của thành viên!');
+    const trimmedMemName = (memberForm.name || '').trim();
+    if (!trimmedMemName) {
+      setMemberFormError('Vui lòng nhập họ và tên của thành viên (tối thiểu 1 ký tự)!');
+      return;
+    }
+    if (!isValidName(trimmedMemName)) {
+      setMemberFormError('Họ và tên thành viên chỉ được chứa chữ cái (a-z), không được chứa số hoặc ký tự đặc biệt!');
       return;
     }
     const cleanP = (memberForm.phone || '').trim().replace(/\D/g, '');
-    if (!cleanP || cleanP.length !== 10) {
-      setMemberFormError('Vui lòng nhập số điện thoại gồm đúng 10 chữ số!');
+    if (!cleanP) {
+      setMemberFormError('Vui lòng nhập số điện thoại của thành viên!');
+      return;
+    }
+    if (cleanP.length < 10) {
+      setMemberFormError(`Số điện thoại thành viên chưa đủ 10 chữ số (mới nhập ${cleanP.length}/10 số)!`);
+      return;
+    }
+    if (!cleanP.startsWith('0')) {
+      setMemberFormError('Số điện thoại thành viên phải bắt đầu bằng số 0 (VD: 0987654321)!');
+      return;
+    }
+    if (memberForm.email && memberForm.email.trim() && !isValidEmail(memberForm.email)) {
+      setMemberFormError('Địa chỉ email của thành viên không đúng định dạng (VD: an.nguyen@gmail.com)!');
       return;
     }
 
@@ -344,20 +384,12 @@ export default function RegistrationForm({
     };
   }, []);
 
-  // Gói dịch vụ hiện tại
+  // Gói dịch vụ hiện tại (không dùng mock fallback)
   const currentPlan =
     plans.find((p) => p.id === currentPlanId) ||
-    plans[0] || {
-      id: 'default',
-      name: 'Gói Trải Nghiệm',
-      price: 50000,
-      people: 1,
-      drink: 1,
-      tohe: 1,
-      description: 'Trải nghiệm làm quen với nghệ thuật tò he dân gian.'
-    };
+    (plans && plans.length > 0 ? plans[0] : null);
 
-  const planPrice = Number(currentPlan.price) || 0;
+  const planPrice = currentPlan ? (Number(currentPlan.price) || 0) : 0;
   const finalPrice = Math.max(0, planPrice - couponDiscount);
 
   // Xử lý áp dụng mã coupon
@@ -373,13 +405,49 @@ export default function RegistrationForm({
     setCouponMsg({ text: '', type: '' });
 
     try {
+      // 1. Ưu tiên gọi hàm RPC `validate_coupon` an toàn trên Database
+      // Ngăn chặn rò rỉ toàn bộ danh sách mã qua anon select *
+      if (isSupabaseConfigured) {
+        try {
+          const { data: rpcRes, error: rpcErr } = await supabase.rpc('validate_coupon', {
+            p_code: code
+          });
+
+          if (!rpcErr && rpcRes && typeof rpcRes === 'object') {
+            if (rpcRes.valid) {
+              const discountAmount = Number(rpcRes.discount) || 0;
+              setCouponDiscount(discountAmount);
+              setAppliedCoupon(rpcRes.code || code);
+              setAppliedCouponId(rpcRes.id || null);
+              setCouponMsg({
+                text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
+                type: 'success'
+              });
+              return;
+            } else {
+              setCouponMsg({
+                text: rpcRes.message || `Mã ưu đãi "${code}" không hợp lệ!`,
+                type: 'error'
+              });
+              setCouponDiscount(0);
+              setAppliedCoupon('');
+              setAppliedCouponId(null);
+              return;
+            }
+          }
+        } catch (rpcEx) {
+          console.warn('Lỗi gọi RPC validate_coupon (có thể chưa tạo hàm trên Supabase):', rpcEx);
+        }
+      }
+
+      // Fallback tạm thời nếu Database chưa tạo hàm RPC validate_coupon
       let couponData = null;
 
       if (isSupabaseConfigured) {
         try {
           const { data, error } = await supabase
             .from('coupon')
-            .select('*')
+            .select('id, code, discount, remaining, expiry_date, active')
             .ilike('code', code)
             .maybeSingle();
 
@@ -393,7 +461,7 @@ export default function RegistrationForm({
 
       if (!couponData) {
         try {
-          const res = await fetch(`/api/supabase/rest/v1/coupon?select=*&code=ilike.${encodeURIComponent(code)}`);
+          const res = await fetch(`/api/supabase/rest/v1/coupon?select=id,code,discount,remaining,expiry_date,active&code=ilike.${encodeURIComponent(code)}`);
           if (res.ok) {
             const list = await res.json();
             if (Array.isArray(list) && list.length > 0) {
@@ -464,15 +532,48 @@ export default function RegistrationForm({
     if (e && e.preventDefault) e.preventDefault();
     setRegError('');
 
-    if (!name.trim()) {
+    if (!plans || plans.length === 0 || !currentPlan) {
+      setRegError('Sự kiện chưa mở bán vé, vui lòng chờ đợi / Không tải được các gói từ Server!');
+      return;
+    }
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setNameError('Vui lòng nhập họ và tên của bạn (tối thiểu 1 ký tự)!');
       setRegError('Vui lòng nhập họ và tên của bạn!');
       return;
     }
-    const cleanPhone = phone.trim().replace(/\D/g, '');
-    if (!cleanPhone || cleanPhone.length !== 10) {
-      setRegError('Vui lòng nhập số điện thoại hợp lệ gồm đúng 10 chữ số (VD: 0987654321)!');
+    if (!isValidName(trimmedName)) {
+      setNameError('Họ và tên chỉ được chứa chữ cái (a-z), không được chứa số hoặc ký tự đặc biệt!');
+      setRegError('Họ và tên không hợp lệ. Chỉ được chứa chữ cái (a-z) và không chứa số hay ký tự đặc biệt!');
       return;
     }
+    setNameError('');
+    const cleanPhone = phone.trim().replace(/\D/g, '');
+    if (!cleanPhone) {
+      setPhoneError('Vui lòng nhập số điện thoại liên hệ!');
+      setRegError('Vui lòng nhập số điện thoại liên hệ!');
+      return;
+    }
+    if (cleanPhone.length < 10) {
+      setPhoneError(`Số điện thoại chưa đủ 10 số (hiện có ${cleanPhone.length}/10 số)!`);
+      setRegError(`Số điện thoại chưa đủ 10 chữ số (hiện mới có ${cleanPhone.length}/10 số: ${cleanPhone}). Vui lòng nhập đủ 10 chữ số!`);
+      return;
+    }
+    if (!cleanPhone.startsWith('0')) {
+      setPhoneError('Số điện thoại phải bắt đầu bằng số 0 (VD: 0987654321)!');
+      setRegError('Số điện thoại không hợp lệ, phải bắt đầu bằng số 0 (VD: 0987654321)!');
+      return;
+    }
+    setPhoneError('');
+
+    if (email.trim() && !isValidEmail(email)) {
+      setEmailError('Địa chỉ email không đúng định dạng (VD: an.nguyen@gmail.com)');
+      setRegError('Địa chỉ email không hợp lệ. Vui lòng nhập đúng định dạng (VD: an.nguyen@gmail.com) hoặc để trống!');
+      return;
+    }
+
+    setEmailError('');
 
     if (!orderCode) {
       const randomCode = 'THNH' + Math.floor(1000 + Math.random() * 9000);
@@ -521,9 +622,26 @@ export default function RegistrationForm({
       const genCode = orderCode || 'THNH' + Math.floor(1000 + Math.random() * 9000);
       setOrderCode(genCode);
 
+      const trimmedName = name.trim();
+      if (!trimmedName) {
+        throw new Error('Họ và tên không được để trống!');
+      }
+      if (!isValidName(trimmedName)) {
+        throw new Error('Họ và tên không hợp lệ. Chỉ được chứa chữ cái (a-z) và không chứa số hay ký tự đặc biệt!');
+      }
+
       const cleanPhone = phone.trim().replace(/\D/g, '');
-      if (!cleanPhone || cleanPhone.length !== 10) {
-        throw new Error('Số điện thoại không hợp lệ! Vui lòng nhập đúng 10 chữ số (VD: 0987654321).');
+      if (!cleanPhone) {
+        throw new Error('Số điện thoại không được để trống!');
+      }
+      if (cleanPhone.length < 10) {
+        throw new Error(`Số điện thoại chưa đủ 10 chữ số (hiện mới có ${cleanPhone.length}/10 số: ${cleanPhone}). Vui lòng nhập đủ 10 chữ số!`);
+      }
+      if (!cleanPhone.startsWith('0')) {
+        throw new Error('Số điện thoại không hợp lệ, phải bắt đầu bằng số 0 (VD: 0987654321)!');
+      }
+      if (email.trim() && !isValidEmail(email)) {
+        throw new Error('Địa chỉ email không đúng định dạng (VD: an.nguyen@gmail.com)! Vui lòng kiểm tra lại hoặc để trống.');
       }
       const validEmail = email.trim() || `${cleanPhone || 'khach'}@tohenguahe.vn`;
       const validPlanId = currentPlan && !String(currentPlan.id).startsWith('default') ? currentPlan.id : null;
@@ -536,82 +654,93 @@ export default function RegistrationForm({
         if (members.length === 0) {
           throw new Error('Vui lòng thêm thông tin thành viên tham gia hoặc bấm "Copy thông tin người mua"!');
         }
+        if (members.length < maxPeople) {
+          throw new Error(
+            `Gói "${currentPlan.name}" yêu cầu đủ ${maxPeople} người tham gia. Bạn hiện mới nhập ${members.length}/${maxPeople} người. Vui lòng bấm "Thêm thành viên" để điền đủ thông tin trước khi tiếp tục!`
+          );
+        }
+        if (members.length > maxPeople) {
+          throw new Error(
+            `Gói "${currentPlan.name}" chỉ dành cho tối đa ${maxPeople} người. Danh sách hiện tại có ${members.length} người. Vui lòng xóa bớt thành viên dư thừa!`
+          );
+        }
         for (let i = 0; i < members.length; i++) {
           const mem = members[i];
-          if (!mem.name || !mem.name.trim()) {
+          const trimmedMemName = (mem.name || '').trim();
+          if (!trimmedMemName) {
             throw new Error(`Thành viên thứ ${i + 1} chưa có họ và tên!`);
           }
+          if (!isValidName(trimmedMemName)) {
+            throw new Error(`Họ và tên của thành viên thứ ${i + 1} (${trimmedMemName}) không hợp lệ! Chỉ được chứa chữ cái.`);
+          }
           const memPhone = (mem.phone || '').trim().replace(/\D/g, '');
-          if (!memPhone || memPhone.length !== 10) {
-            throw new Error(`Số điện thoại của thành viên thứ ${i + 1} (${mem.name}) chưa hợp lệ (cần đúng 10 chữ số)!`);
+          if (!memPhone) {
+            throw new Error(`Số điện thoại của thành viên thứ ${i + 1} (${mem.name}) chưa được nhập!`);
+          }
+          if (memPhone.length < 10) {
+            throw new Error(`Số điện thoại của thành viên thứ ${i + 1} (${mem.name}) chưa đủ 10 chữ số (hiện có ${memPhone.length}/10 số)!`);
+          }
+          if (!memPhone.startsWith('0')) {
+            throw new Error(`Số điện thoại của thành viên thứ ${i + 1} (${mem.name}) phải bắt đầu bằng số 0!`);
+          }
+          if (mem.email && mem.email.trim() && !isValidEmail(mem.email)) {
+            throw new Error(`Địa chỉ email của thành viên thứ ${i + 1} (${mem.name}) không đúng định dạng!`);
           }
         }
       }
 
-      // 1. Thêm bản ghi vào bảng `payment` trước với paid = false
-      const paymentPayload = {
-        buyer_name: name.trim(),
-        buyer_phone: cleanPhone,
-        buyer_email: validEmail,
-        amount: finalPrice,
-        coupon_id: appliedCouponId || null,
-        paid: false,
-        group_id: genCode
-      };
-
-      const { data: createdPaymentList, error: payError } = await supabase
-        .from('payment')
-        .insert([paymentPayload])
-        .select();
-
-      if (payError || !createdPaymentList || createdPaymentList.length === 0) {
-        throw new Error(payError?.message || 'Không thể tạo bản ghi thanh toán trong cơ sở dữ liệu!');
-      }
-
-      const createdPayment = createdPaymentList[0];
-      const createdPaymentId = createdPayment.id;
-
-      // 2. Thêm bản ghi vào bảng `registration` (LƯU Ý: bảng registration KHÔNG có payment_id)
-      let regPayloads = [];
+      // 1. Chuẩn bị danh sách thành viên (nếu có)
+      let memberPayloads = [];
       if (isMulti && members.length > 0) {
-        regPayloads = members.map((mem) => {
-          const mPhone = mem.phone.trim().replace(/\D/g, '');
+        memberPayloads = members.map((mem) => {
+          const mPhone = (mem.phone || '').trim().replace(/\D/g, '');
           const mEmail = mem.email?.trim() || `${mPhone || 'khach'}@tohenguahe.vn`;
           return {
-            name: mem.name.trim(),
+            name: (mem.name || '').trim(),
             phone: mPhone,
-            email: mEmail,
-            plan_id: validPlanId,
-            group_id: genCode
+            email: mEmail
           };
         });
-      } else {
-        regPayloads = [
-          {
-            name: name.trim(),
-            phone: cleanPhone,
-            email: validEmail,
-            plan_id: validPlanId,
-            group_id: genCode
-          }
-        ];
       }
 
-      const { data: createdRegList, error: regErrorObj } = await supabase
-        .from('registration')
-        .insert(regPayloads)
-        .select();
+      let createdPaymentId = null;
 
-      if (regErrorObj || !createdRegList || createdRegList.length === 0) {
-        // Rollback payment nếu lưu registration lỗi
-        await supabase.from('payment').delete().eq('id', createdPaymentId);
-        throw new Error(regErrorObj?.message || 'Không thể tạo bản ghi đăng ký trong cơ sở dữ liệu!');
+      // 2. Gọi hàm Database Function RPC `create_booking` trên Supabase:
+      // Hàm này thực hiện nguyên tử (Atomic Transaction):
+      // - Kiểm tra số lượng người có khớp gói không
+      // - Kiểm tra coupon: còn hạn dùng, còn lượt (remaining > 0) mới trừ lượt
+      // - Tự tính amount = plan.price - discount trên Database (chống hack amount = 0)
+      // - Tạo payment (paid = false) và registration cùng lúc
+      if (isSupabaseConfigured && validPlanId) {
+        const { data: bookingResult, error: bookingErr } = await supabase.rpc('create_booking', {
+          p_buyer_name: trimmedName,
+          p_buyer_phone: cleanPhone,
+          p_buyer_email: validEmail,
+          p_plan_id: Number(validPlanId),
+          p_group_id: genCode,
+          p_coupon_id: appliedCouponId ? Number(appliedCouponId) : null,
+          p_members: memberPayloads
+        });
+
+        if (bookingErr) {
+          throw new Error(bookingErr.message || 'Không thể tạo đơn đăng ký trên hệ thống!');
+        }
+
+        if (!bookingResult || !bookingResult.payment_id) {
+          throw new Error('Không nhận được mã giao dịch hợp lệ từ hệ thống!');
+        }
+
+        createdPaymentId = bookingResult.payment_id;
+      } else {
+        // Fallback cho môi trường dev/mock khi chưa cấu hình Supabase
+        createdPaymentId = 'mock-' + Date.now();
       }
 
       // 3. Lưu thông tin đơn chờ vào state và localStorage
       const pendingData = {
         paymentId: createdPaymentId,
         orderCode: genCode,
+        couponId: appliedCouponId || null,
         createdAt: new Date().toISOString()
       };
       setPendingOrder(pendingData);
@@ -622,6 +751,9 @@ export default function RegistrationForm({
       // 4. Phát sự kiện cập nhật để DataManager/Admin realtime
       window.dispatchEvent(new CustomEvent('registration-updated'));
       window.dispatchEvent(new CustomEvent('payment-updated'));
+      if (appliedCouponId) {
+        window.dispatchEvent(new CustomEvent('coupon-updated'));
+      }
 
       setSepayReceived(false);
       setCurrentTab(3);
@@ -645,27 +777,29 @@ export default function RegistrationForm({
         const { paymentId, orderCode: codeToClean } = pendingOrder;
         const targetGroup = codeToClean || orderCode;
 
-        // Xóa registration đã tạo theo group_id
-        if (targetGroup) {
+        // Gọi Database Function RPC `cancel_booking` trên Supabase:
+        // Database sẽ tự động:
+        // 1. Kiểm tra đơn chưa thanh toán (paid = false)
+        // 2. Tự lấy mã coupon từ bản ghi payment để hoàn lại +1 lượt (bảo mật tuyệt đối, client không thể can thiệp)
+        // 3. Xóa registration và payment trong 1 Transaction nguyên tử
+        if (isSupabaseConfigured && paymentId && !String(paymentId).startsWith('mock-')) {
           try {
-            await supabase.from('registration').delete().eq('group_id', targetGroup);
-          } catch (e) {
-            console.warn('Lỗi xóa registration pending theo group_id:', e);
-          }
-        }
-
-        // Xóa payment đã tạo
-        if (paymentId) {
-          try {
-            await supabase.from('payment').delete().eq('id', paymentId);
-          } catch (e) {
-            console.warn('Lỗi xóa payment pending:', e);
+            const { error: cancelErr } = await supabase.rpc('cancel_booking', {
+              p_payment_id: Number(paymentId),
+              p_group_id: targetGroup
+            });
+            if (cancelErr) {
+              console.warn('Lỗi gọi RPC cancel_booking:', cancelErr);
+            }
+          } catch (rpcErr) {
+            console.warn('Lỗi kết nối khi hủy đơn pending:', rpcErr);
           }
         }
 
         // Bắn event để màn hình admin cập nhật
         window.dispatchEvent(new CustomEvent('registration-updated'));
         window.dispatchEvent(new CustomEvent('payment-updated'));
+        window.dispatchEvent(new CustomEvent('coupon-updated'));
       }
 
       // Xóa thông tin đơn pending khỏi state và localStorage
@@ -708,35 +842,8 @@ export default function RegistrationForm({
         throw new Error(`Không thể cập nhật trạng thái thanh toán: ${updatePayErr.message}`);
       }
 
-      // 2. Trừ lượt coupon nếu có áp dụng
-      if (appliedCouponId || appliedCoupon) {
-        try {
-          const q = appliedCouponId
-            ? supabase.from('coupon').select('*').eq('id', appliedCouponId)
-            : supabase.from('coupon').select('*').ilike('code', appliedCoupon);
-
-          const { data: couponData } = await q.maybeSingle();
-
-          if (couponData) {
-            const currentRem = Number(couponData.remaining ?? 0);
-            const newRemaining = Math.max(0, currentRem - 1);
-            const shouldBeActive = newRemaining > 0;
-
-            await supabase
-              .from('coupon')
-              .update({ remaining: newRemaining, active: shouldBeActive })
-              .eq('id', couponData.id);
-
-            window.dispatchEvent(
-              new CustomEvent('coupon-updated', {
-                detail: { id: couponData.id, remaining: newRemaining, active: shouldBeActive }
-              })
-            );
-          }
-        } catch (couponErr) {
-          console.warn('Lỗi trừ coupon khi thanh toán hoàn tất:', couponErr);
-        }
-      }
+      // 2. Coupon đã được kiểm tra và trừ tự động trong RPC create_booking ở Bước 2,
+      // nên không cần trừ lần thứ hai ở đây.
 
       // 3. Đã thanh toán thành công -> Xóa draft và pending order trong localStorage
       try {
@@ -785,6 +892,9 @@ export default function RegistrationForm({
     setConfirmingPayment(false);
     setSepayReceived(false);
     setRegError('');
+    setNameError('');
+    setPhoneError('');
+    setEmailError('');
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
       localStorage.removeItem(PENDING_ORDER_KEY);
@@ -813,10 +923,35 @@ export default function RegistrationForm({
       if (deltaX < 0) {
         // Vuốt sang Trái: Tiến bước
         if (currentTab === 1) {
-          if (name.trim() && phone.trim().replace(/\D/g, '').length === 10) {
+          const trimmedName = name.trim();
+          const isNameValid = isValidName(trimmedName);
+          const cleanP = phone.trim().replace(/\D/g, '');
+          const isPhoneValid = cleanP.length === 10 && cleanP.startsWith('0');
+          const isEmailValid = isValidEmail(email);
+          if (isNameValid && isPhoneValid && isEmailValid) {
             handleProceedToConfirm(e);
-          } else {
-            setRegError('Vui lòng điền đủ Họ tên và SĐT (đúng 10 chữ số) trước khi tiếp tục!');
+          } else if (!isNameValid) {
+            if (!trimmedName) {
+              setNameError('Vui lòng nhập họ và tên của bạn (tối thiểu 1 ký tự)!');
+              setRegError('Vui lòng nhập họ và tên của bạn!');
+            } else {
+              setNameError('Họ và tên chỉ được chứa chữ cái (a-z), không được chứa số hoặc ký tự đặc biệt!');
+              setRegError('Họ và tên không hợp lệ. Chỉ được chứa chữ cái, không chứa số hoặc ký tự đặc biệt!');
+            }
+          } else if (!isPhoneValid) {
+            if (!cleanP) {
+              setPhoneError('Vui lòng nhập số điện thoại liên hệ!');
+              setRegError('Vui lòng nhập số điện thoại liên hệ!');
+            } else if (cleanP.length < 10) {
+              setPhoneError(`Số điện thoại chưa đủ 10 số (hiện có ${cleanP.length}/10 số)!`);
+              setRegError(`Số điện thoại chưa đủ 10 chữ số (hiện mới có ${cleanP.length}/10 số)!`);
+            } else {
+              setPhoneError('Số điện thoại phải bắt đầu bằng số 0 (VD: 0987654321)!');
+              setRegError('Số điện thoại phải bắt đầu bằng số 0 (VD: 0987654321)!');
+            }
+          } else if (!isEmailValid) {
+            setEmailError('Địa chỉ email không đúng định dạng (VD: an.nguyen@gmail.com)');
+            setRegError('Địa chỉ email không hợp lệ (VD: an.nguyen@gmail.com)!');
           }
         } else if (currentTab === 2) {
           handleConfirmAndPay();
@@ -856,18 +991,8 @@ export default function RegistrationForm({
         </p>
       </div>
 
-      <div
-        className="registration-container"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
-        {/* Họa tiết góc cổ phong */}
-        <div className="card-traditional-corner top-left" aria-hidden="true" />
-        <div className="card-traditional-corner top-right" aria-hidden="true" />
-        <div className="card-traditional-corner bottom-left" aria-hidden="true" />
-        <div className="card-traditional-corner bottom-right" aria-hidden="true" />
-
-        {/* Stepper Header */}
+      {/* Stepper Header (Đẩy ra ngoài form đăng ký) */}
+      <div className="reg-stepper-wrapper">
         <div className="reg-stepper">
           <button
             type="button"
@@ -924,6 +1049,18 @@ export default function RegistrationForm({
             </span>
           </button>
         </div>
+      </div>
+
+      <div
+        className="registration-container"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        {/* Họa tiết góc cổ phong */}
+        <div className="card-traditional-corner top-left" aria-hidden="true" />
+        <div className="card-traditional-corner top-right" aria-hidden="true" />
+        <div className="card-traditional-corner bottom-left" aria-hidden="true" />
+        <div className="card-traditional-corner bottom-right" aria-hidden="true" />
 
         {/* Thanh công cụ phụ: Nút Xóa toàn bộ form (chỉ hiện khi chưa thanh toán thành công) */}
         {!paymentConfirmed && (
@@ -949,7 +1086,7 @@ export default function RegistrationForm({
 
         {/* ================= TAB 1: THÔNG TIN & GÓI ================= */}
         {currentTab === 1 && (
-          <form className="tab-pane-fade" onSubmit={handleProceedToConfirm}>
+          <form id="reg-info-form" className="tab-pane-fade" onSubmit={handleProceedToConfirm}>
             {/* 2-Column Split: Trái (Họ tên, SĐT, Email) - Phải (Gói & Quyền lợi) */}
             <div className="tab1-split-grid">
               {/* Cột 1 (Bên trái): Thông tin người đặt */}
@@ -966,11 +1103,31 @@ export default function RegistrationForm({
                       type="text"
                       required
                       placeholder="VD: Nguyễn Văn An"
-                      className="form-input"
+                      className={`form-input ${nameError ? 'input-error' : ''}`}
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        if (nameError) setNameError('');
+                        if (regError) setRegError('');
+                      }}
+                      onBlur={() => {
+                        const trimmed = name.trim();
+                        if (!trimmed) {
+                          setNameError('Vui lòng nhập họ và tên của bạn (tối thiểu 1 ký tự)!');
+                        } else if (!isValidName(trimmed)) {
+                          setNameError('Họ và tên chỉ được chứa chữ cái (a-z), không được chứa số hoặc ký tự đặc biệt!');
+                        } else {
+                          setNameError('');
+                        }
+                      }}
                     />
                   </div>
+                  {nameError && (
+                    <div className="form-field-error">
+                      <AlertCircle size={14} />
+                      <span>{nameError}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="form-group">
@@ -981,14 +1138,32 @@ export default function RegistrationForm({
                       required
                       placeholder="VD: 0987654321"
                       maxLength={10}
-                      className="form-input"
+                      className={`form-input ${phoneError ? 'input-error' : ''}`}
                       value={phone}
                       onChange={(e) => {
                         const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
                         setPhone(digitsOnly);
+                        if (phoneError) setPhoneError('');
+                        if (regError) setRegError('');
+                      }}
+                      onBlur={() => {
+                        const cleanP = phone.trim().replace(/\D/g, '');
+                        if (cleanP && cleanP.length < 10) {
+                          setPhoneError(`Số điện thoại chưa đủ 10 số (mới nhập ${cleanP.length}/10 số)`);
+                        } else if (cleanP && !cleanP.startsWith('0')) {
+                          setPhoneError('Số điện thoại phải bắt đầu bằng số 0 (VD: 0987654321)');
+                        } else {
+                          setPhoneError('');
+                        }
                       }}
                     />
                   </div>
+                  {phoneError && (
+                    <div className="form-field-error">
+                      <AlertCircle size={14} />
+                      <span>{phoneError}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="form-group">
@@ -997,11 +1172,28 @@ export default function RegistrationForm({
                     <input
                       type="email"
                       placeholder="VD: an.nguyen@gmail.com"
-                      className="form-input"
+                      className={`form-input ${emailError ? 'input-error' : ''}`}
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (emailError) setEmailError('');
+                        if (regError) setRegError('');
+                      }}
+                      onBlur={() => {
+                        if (email.trim() && !isValidEmail(email)) {
+                          setEmailError('Địa chỉ email không đúng định dạng (VD: an.nguyen@gmail.com)');
+                        } else {
+                          setEmailError('');
+                        }
+                      }}
                     />
                   </div>
+                  {emailError && (
+                    <div className="form-field-error">
+                      <AlertCircle size={14} />
+                      <span>{emailError}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1012,63 +1204,85 @@ export default function RegistrationForm({
                   <span>2. Gói trải nghiệm & Quyền lợi</span>
                 </h4>
 
-                <div className="form-group">
-                  <label>Gói trải nghiệm mong muốn *</label>
-                  <div className="input-wrapper">
-                    <select
-                      className="form-input"
-                      value={currentPlanId}
-                      onChange={(e) => {
-                        setCurrentPlanId(e.target.value);
-                        if (onSelectPlan) onSelectPlan(e.target.value);
-                      }}
-                      style={{ background: 'var(--input-bg)', color: 'var(--text-main)', fontWeight: '600' }}
-                    >
-                      {plans.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} — {Number(p.price).toLocaleString('vi-VN')} đ
-                        </option>
-                      ))}
-                    </select>
+                {(!currentPlan || plans.length === 0) ? (
+                  <div
+                    className="plan-perks-box"
+                    style={{
+                      textAlign: 'center',
+                      padding: '1.75rem 1rem',
+                      borderColor: 'rgba(217, 119, 6, 0.35)',
+                      background: 'rgba(217, 119, 6, 0.05)'
+                    }}
+                  >
+                    <AlertCircle size={28} style={{ color: 'var(--accent-gold)', margin: '0 auto 0.6rem' }} />
+                    <h5 style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--text-main)', marginBottom: '0.35rem' }}>
+                      Sự kiện chưa mở bán vé, vui lòng chờ đợi
+                    </h5>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
+                      Không tải được các gói từ Server hoặc hệ thống chưa kích hoạt đợt bán vé.
+                    </p>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    <div className="form-group">
+                      <label>Gói trải nghiệm mong muốn *</label>
+                      <div className="input-wrapper">
+                        <select
+                          className="form-input"
+                          value={currentPlanId}
+                          onChange={(e) => {
+                            setCurrentPlanId(e.target.value);
+                            if (onSelectPlan) onSelectPlan(e.target.value);
+                          }}
+                          style={{ background: 'var(--input-bg)', color: 'var(--text-main)', fontWeight: '600' }}
+                        >
+                          {plans.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} — {Number(p.price).toLocaleString('vi-VN')} đ
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
 
-                {/* Khung quyền lợi gói */}
-                <div className="plan-perks-box">
-                  <div className="plan-perks-header">
-                    <span className="plan-perks-badge">Chi tiết quyền lợi</span>
-                    <span className="plan-perks-price">{planPrice.toLocaleString('vi-VN')} đ</span>
-                  </div>
+                    {/* Khung quyền lợi gói */}
+                    <div className="plan-perks-box">
+                      <div className="plan-perks-header">
+                        <span className="plan-perks-badge">Chi tiết quyền lợi</span>
+                        <span className="plan-perks-price">{planPrice.toLocaleString('vi-VN')} đ</span>
+                      </div>
 
-                  <p className="plan-perks-desc">
-                    {currentPlan.description || 'Gói trải nghiệm workshop nặn tò he truyền thống cùng nghệ nhân làng nghề.'}
-                  </p>
+                      <p className="plan-perks-desc">
+                        {currentPlan.description || 'Gói trải nghiệm workshop nặn tò he truyền thống cùng nghệ nhân làng nghề.'}
+                      </p>
 
-                  <div className="plan-perks-list">
-                    <div className="plan-perk-item">
-                      <Users size={15} style={{ color: '#60a5fa' }} />
-                      <span>
-                        <strong>{currentPlan.people || 1}</strong> người tham gia
-                      </span>
+                      <div className="plan-perks-list">
+                        <div className="plan-perk-item">
+                          <Users size={15} style={{ color: '#60a5fa' }} />
+                          <span>
+                            <strong>{currentPlan.people || 1}</strong> người tham gia
+                          </span>
+                        </div>
+                        <div className="plan-perk-item">
+                          <Coffee size={15} style={{ color: '#34d399' }} />
+                          <span>
+                            <strong>{currentPlan.drink || 1}</strong> ly nước thơm mát
+                          </span>
+                        </div>
+                        <div className="plan-perk-item">
+                          <Palette size={15} style={{ color: '#f43f5e' }} />
+                          <span>
+                            <strong>{currentPlan.tohe || 1}</strong> tò he mang về
+                          </span>
+                        </div>
+                        <div className="plan-perk-item">
+                          <Sparkles size={15} style={{ color: 'var(--accent-gold)' }} />
+                          <span>Nghệ nhân kèm cặp tận tay</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="plan-perk-item">
-                      <Coffee size={15} style={{ color: '#34d399' }} />
-                      <span>
-                        <strong>{currentPlan.drink || 1}</strong> ly nước thơm mát
-                      </span>
-                    </div>
-                    <div className="plan-perk-item">
-                      <Palette size={15} style={{ color: '#f43f5e' }} />
-                      <span>
-                        <strong>{currentPlan.tohe || 1}</strong> tò he mang về
-                      </span>
-                    </div>
-                    <div className="plan-perk-item">
-                      <Sparkles size={15} style={{ color: 'var(--accent-gold)' }} />
-                      <span>Nghệ nhân kèm cặp tận tay</span>
-                    </div>
-                  </div>
-                </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1154,13 +1368,6 @@ export default function RegistrationForm({
               <div style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--accent-gold)' }}>
                 {finalPrice.toLocaleString('vi-VN')} <span style={{ fontSize: '0.9rem', fontWeight: '500' }}>VNĐ</span>
               </div>
-            </div>
-
-            <div>
-              <button type="submit" className="btn-submit-reg">
-                <span>Tiếp tục</span>
-                <ArrowRight size={18} className="btn-icon-arrow" />
-              </button>
             </div>
           </form>
         )}
@@ -1312,9 +1519,84 @@ export default function RegistrationForm({
                     </table>
                   </div>
 
+                  {/* Danh sách thẻ thành viên cho giao diện hẹp (Mobile / Tablet) chuẩn thiết kế trang Lookup */}
+                  <div className="members-mobile-cards">
+                    {members.length === 0 ? (
+                      <div className="members-empty-card">
+                        Chưa có thông tin thành viên nào. Bấm <strong>"Copy thông tin người mua"</strong> hoặc <strong>"Thêm thành viên"</strong> để nhập thông tin người đi!
+                      </div>
+                    ) : (
+                      members.map((mem, idx) => {
+                        const isBuyerRow =
+                          mem.phone === phone.replace(/\D/g, '') &&
+                          mem.name.trim().toLowerCase() === name.trim().toLowerCase();
+                        return (
+                          <div key={mem.id || idx} className="lookup-info-table-panel member-lookup-card">
+                            <div className="lookup-info-table-header member-card-header">
+                              <div className="member-card-header-left">
+                                <Users size={17} className="lookup-table-icon" />
+                                <h4 className="lookup-info-table-title">
+                                  Thành viên {idx + 1}
+                                  {isBuyerRow && <span className="buyer-mini-tag">Người mua</span>}
+                                </h4>
+                              </div>
+
+                              <div className="member-card-actions">
+                                <button
+                                  type="button"
+                                  className="btn-member-action edit"
+                                  onClick={() => handleOpenEditMember(idx)}
+                                  title="Sửa thông tin thành viên này"
+                                >
+                                  <Edit3 size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-member-action delete"
+                                  onClick={() => handleDeleteMember(idx)}
+                                  title="Xóa thành viên này"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="lookup-info-table-body">
+                              <div className="lookup-info-row">
+                                <span className="lookup-info-label">
+                                  <Users size={14} />
+                                  <span>Họ và tên</span>
+                                </span>
+                                <span className="lookup-info-value">{mem.name}</span>
+                              </div>
+
+                              <div className="lookup-info-row">
+                                <span className="lookup-info-label">
+                                  <Phone size={14} />
+                                  <span>Số điện thoại</span>
+                                </span>
+                                <span className="lookup-info-value">{mem.phone}</span>
+                              </div>
+
+                              <div className="lookup-info-row">
+                                <span className="lookup-info-label">
+                                  <Mail size={14} />
+                                  <span>Email liên hệ</span>
+                                </span>
+                                <span className="lookup-info-value" style={{ fontSize: '0.92rem' }}>
+                                  {mem.email || '—'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
                   {members.length < (Number(currentPlan?.people) || 1) && (
-                    <div className="members-note-alert">
-                      ℹ️ Gói <strong>{currentPlan.name}</strong> gồm <strong>{Number(currentPlan?.people) || 1} người</strong>. Hãy nhập đủ thông tin thành viên trước khi sang bước thanh toán.
+                    <div className="members-note-alert" style={{ color: '#f59e0b', fontWeight: 600 }}>
+                      ⚠️ Gói <strong>{currentPlan.name}</strong> gồm <strong>{Number(currentPlan?.people) || 1} người</strong>. Bạn cần nhập đủ {Number(currentPlan?.people) || 1} thành viên trước khi sang bước thanh toán (hiện có: {members.length}/{Number(currentPlan?.people) || 1}).
                     </div>
                   )}
                 </div>
@@ -1388,7 +1670,10 @@ export default function RegistrationForm({
                         className="form-input"
                         placeholder="VD: Nguyễn Văn B"
                         value={memberForm.name}
-                        onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
+                        onChange={(e) => {
+                          setMemberForm({ ...memberForm, name: e.target.value });
+                          if (memberFormError) setMemberFormError('');
+                        }}
                         autoFocus
                       />
                     </div>
@@ -1404,6 +1689,7 @@ export default function RegistrationForm({
                         onChange={(e) => {
                           const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
                           setMemberForm({ ...memberForm, phone: digitsOnly });
+                          if (memberFormError) setMemberFormError('');
                         }}
                       />
                     </div>
@@ -1459,30 +1745,6 @@ export default function RegistrationForm({
               <span>
                 Bấm "Xác nhận & Sang thanh toán" để hệ thống tạo đơn và sinh mã QR chuyển khoản SePay dành riêng cho bạn.
               </span>
-            </div>
-
-            <div className="reg-nav-buttons">
-              <button
-                type="button"
-                className="btn-reg-back"
-                onClick={() => setCurrentTab(1)}
-                disabled={submitting}
-              >
-                <ArrowLeft size={16} />
-                <span>Quay lại</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn-submit-reg"
-                style={{ flex: 1 }}
-                onClick={handleConfirmAndPay}
-                disabled={submitting}
-              >
-                <CreditCard size={18} />
-                <span>{submitting ? 'Đang tạo đơn...' : 'Xác nhận & Sang thanh toán'}</span>
-                <ArrowRight size={18} className="btn-icon-arrow" />
-              </button>
             </div>
           </div>
         )}
@@ -1665,22 +1927,6 @@ export default function RegistrationForm({
                   </div>
                 </div>
 
-                {/* NÚT QUAY LẠI SỬA THÔNG TIN: Xóa đơn pending trong database nhưng giữ nguyên form draft */}
-                <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
-                  <button
-                    type="button"
-                    className="btn-reg-back"
-                    style={{ display: 'inline-flex', padding: '0.65rem 1.25rem' }}
-                    onClick={handleCancelAndEditInfo}
-                    disabled={cancelingOrder}
-                  >
-                    <ArrowLeft size={16} />
-                    <span>{cancelingOrder ? 'Đang hủy đơn cũ...' : 'Sửa lại thông tin đặt chỗ'}</span>
-                  </button>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
-                    (Hệ thống sẽ hủy giao dịch tạm này và giữ nguyên thông tin bạn đã điền để chỉnh sửa tiếp)
-                  </p>
-                </div>
               </div>
             ) : (
               /* Payment Success Ticket */
@@ -1767,6 +2013,66 @@ export default function RegistrationForm({
                 </div>
               </div>
             )}
+          </div>
+        )}
+      </div>
+
+      {/* Nút bấm ở dưới đáy form (Đẩy ra ngoài form) */}
+      <div className="reg-bottom-actions">
+        {currentTab === 1 && (
+          <button
+            type="submit"
+            form="reg-info-form"
+            className="btn-submit-reg"
+            onClick={handleProceedToConfirm}
+            disabled={submitting}
+          >
+            <span>Tiếp tục: Xác nhận thông tin</span>
+            <ArrowRight size={18} className="btn-icon-arrow" />
+          </button>
+        )}
+
+        {currentTab === 2 && (
+          <div className="reg-nav-buttons">
+            <button
+              type="button"
+              className="btn-reg-back"
+              onClick={() => setCurrentTab(1)}
+              disabled={submitting}
+            >
+              <ArrowLeft size={16} />
+              <span>Quay lại</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn-submit-reg"
+              style={{ flex: 1 }}
+              onClick={handleConfirmAndPay}
+              disabled={submitting}
+            >
+              <CreditCard size={18} />
+              <span>{submitting ? 'Đang tạo đơn...' : 'Xác nhận & Sang thanh toán'}</span>
+              <ArrowRight size={18} className="btn-icon-arrow" />
+            </button>
+          </div>
+        )}
+
+        {currentTab === 3 && !paymentConfirmed && (
+          <div style={{ textAlign: 'center' }}>
+            <button
+              type="button"
+              className="btn-reg-back"
+              style={{ display: 'inline-flex', padding: '0.75rem 1.5rem', margin: '0 auto' }}
+              onClick={handleCancelAndEditInfo}
+              disabled={cancelingOrder}
+            >
+              <ArrowLeft size={16} />
+              <span>{cancelingOrder ? 'Đang hủy đơn cũ...' : 'Quay lại sửa thông tin đặt chỗ'}</span>
+            </button>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+              (Hệ thống sẽ hủy giao dịch tạm này và giữ nguyên thông tin bạn đã điền để chỉnh sửa tiếp)
+            </p>
           </div>
         )}
       </div>
