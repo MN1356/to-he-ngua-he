@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import '../landing.css';
 
@@ -37,6 +37,98 @@ import {
 import LookupModal from './LookupModal';
 import { restoreFromLocalStorage } from '../utils/lookupService';
 
+// Danh mục quyền lợi: Riêng gói Regular liệt kê đầy đủ tất cả quyền lợi ở cả các mức lượng người; các gói khác dùng "Các quyền lợi của gói Regular" + quyền lợi bổ sung
+export const SYNCHRONIZED_PERKS = {
+  'regular đơn': [
+    'Tham gia đầy đủ 4 phase workshop',
+    'Thưởng trà (do BTC chọn)',
+    'Nguyên liệu & dụng cụ nặn tò he',
+    'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
+    'Ảnh chụp cùng tác phẩm',
+    'Ảnh photobooth / ảnh film'
+  ],
+  'regular couple': [
+    'Tham gia đầy đủ 4 phase workshop',
+    'Thưởng trà (do BTC chọn)',
+    'Nguyên liệu & dụng cụ nặn tò he',
+    'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
+    'Ảnh chụp cùng tác phẩm',
+    'Ảnh photobooth / ảnh film',
+    'Tặng 02 sticker / bộ sticker chủ đề tò he'
+  ],
+  'regular group': [
+    'Tham gia đầy đủ 4 phase workshop',
+    'Thưởng trà (do BTC chọn)',
+    'Nguyên liệu & dụng cụ nặn tò he',
+    'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
+    'Ảnh chụp cùng tác phẩm',
+    'Ảnh photobooth / ảnh film',
+    'Tặng 03 sticker / bộ sticker chủ đề tò he'
+  ],
+  'early bird': [
+    'Các quyền lợi của gói Regular',
+    'Ưu tiên vị trí gần nghệ nhân',
+    'Mức giá ưu đãi đặc quyền mở bán sớm'
+  ],
+  'premium': [
+    'Các quyền lợi của gói Regular',
+    'Chọn nước theo menu',
+    'Ưu tiên vị trí đẹp gần nghệ nhân',
+    'Set quà mini (vòng tay/charm/gấu nhỏ)'
+  ]
+};
+
+export const parsePlanDescLines = (desc, plan = null) => {
+  const planName = (plan?.name || '').toLowerCase().trim();
+
+  // 1. Đối chiếu theo tên gói workshop chuẩn hóa (ưu tiên tên cụ thể trước)
+  const checkOrder = ['early bird', 'premium', 'regular couple', 'regular group', 'regular đơn', 'regular'];
+  for (const key of checkOrder) {
+    if (SYNCHRONIZED_PERKS[key] && (planName === key || (planName && planName.includes(key)))) {
+      return SYNCHRONIZED_PERKS[key];
+    }
+  }
+
+  // 2. Tự động nhận diện gói nếu planName chưa truyền nhưng desc có từ khóa đặc thù
+  if (desc) {
+    const lowerDesc = desc.toLowerCase();
+    if (lowerDesc.includes('vị trí gần nghệ nhân') && (lowerDesc.includes('regular') || lowerDesc.includes('early'))) {
+      return SYNCHRONIZED_PERKS['early bird'];
+    }
+    if (lowerDesc.includes('set quà mini') || lowerDesc.includes('theo menu')) {
+      return SYNCHRONIZED_PERKS['premium'];
+    }
+    if (lowerDesc.includes('02 sticker')) {
+      return SYNCHRONIZED_PERKS['regular couple'];
+    }
+    if (lowerDesc.includes('03 sticker')) {
+      return SYNCHRONIZED_PERKS['regular group'];
+    }
+    if (lowerDesc.includes('4 phase workshop') && !lowerDesc.includes('sticker')) {
+      return SYNCHRONIZED_PERKS['regular đơn'];
+    }
+  }
+
+  // 3. Fallback phân tích chuỗi nguyên bản nếu có gói tùy biến mới từ Admin
+  if (!desc) return ['Gói trải nghiệm workshop tò he tiêu chuẩn'];
+  let rawLines = [];
+  if (desc.includes('\n')) {
+    rawLines = desc.split('\n');
+  } else if (desc.includes(' - ')) {
+    rawLines = desc.split(/\s+-\s+/);
+  } else {
+    rawLines = [desc];
+  }
+
+  const cleaned = rawLines
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => line.replace(/^[-–—•*]\s*/, '').trim())
+    .filter(Boolean);
+
+  return cleaned.length > 0 ? cleaned : [desc];
+};
+
 export default function LandingPage({
   onGoAdmin,
   onGoRegister,
@@ -68,7 +160,93 @@ export default function LandingPage({
   const [plans, setPlans] = useState([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [selectedPlanId, setSelectedPlanId] = useState('');
-  
+  const [selectedRegularSubId, setSelectedRegularSubId] = useState('');
+
+  // Tách riêng danh sách các gói Regular (Đơn, Couple, Group)
+  const regularPlans = useMemo(() => {
+    return plans.filter(p => (p.name || '').toLowerCase().includes('regular'));
+  }, [plans]);
+
+  // Gói Regular con đang kích hoạt trong nhóm Regular
+  const activeRegularPlan = useMemo(() => {
+    if (regularPlans.length === 0) return null;
+    return (
+      regularPlans.find(p => p.id === selectedRegularSubId) ||
+      regularPlans.find(p => p.people === 1) ||
+      regularPlans[0]
+    );
+  }, [regularPlans, selectedRegularSubId]);
+
+  // Tự động khởi tạo gói Regular Đơn (1 người) khi nạp dữ liệu
+  useEffect(() => {
+    if (regularPlans.length > 0 && !selectedRegularSubId) {
+      const defaultSingle = regularPlans.find(p => p.people === 1) || regularPlans[0];
+      setSelectedRegularSubId(defaultSingle.id);
+    }
+  }, [regularPlans, selectedRegularSubId]);
+
+  // Gom các gói Regular thành 1 thẻ trung tâm duy nhất
+  const displayCards = useMemo(() => {
+    if (plans.length === 0) return [];
+
+    if (regularPlans.length > 0) {
+      const earlyBirdPlan = plans.find(p => (p.name || '').toLowerCase().includes('early bird'));
+      const premiumPlan = plans.find(p => (p.name || '').toLowerCase().includes('premium'));
+      const otherPlans = plans.filter(p => {
+        const n = (p.name || '').toLowerCase();
+        return !n.includes('regular') && !n.includes('early bird') && !n.includes('premium');
+      });
+
+      const cards = [];
+      if (earlyBirdPlan) {
+        cards.push({
+          id: earlyBirdPlan.id,
+          type: 'single',
+          badge: 'Vé Mở Bán Sớm',
+          plan: earlyBirdPlan
+        });
+      }
+
+      if (activeRegularPlan) {
+        cards.push({
+          id: 'group_regular',
+          type: 'regular_group',
+          badge: 'Phổ Biến Nhất',
+          isFeatured: true,
+          plan: activeRegularPlan,
+          subPlans: regularPlans
+        });
+      }
+
+      if (premiumPlan) {
+        cards.push({
+          id: premiumPlan.id,
+          type: 'single',
+          badge: 'Hạng Vé VIP',
+          plan: premiumPlan
+        });
+      }
+
+      otherPlans.forEach(p => {
+        cards.push({
+          id: p.id,
+          type: 'single',
+          badge: null,
+          plan: p
+        });
+      });
+
+      return cards;
+    }
+
+    return plans.map((p, idx) => ({
+      id: p.id,
+      type: 'single',
+      badge: p.featured || idx === 1 ? 'Phổ Biến Nhất' : null,
+      isFeatured: p.featured || idx === 1,
+      plan: p
+    }));
+  }, [plans, regularPlans, activeRegularPlan]);
 
   // Header Navigation Scrollspy Active Section State (chỉ kích hoạt khi lăn trang)
   const [activeSection, setActiveSection] = useState('');
@@ -186,12 +364,15 @@ export default function LandingPage({
   const [activePlanIdx, setActivePlanIdx] = useState(0);
 
   // Helper function to update scroll button disabled states (identical to News)
-  const updateScrollButtons = (container, setPrev, setNext) => {
+  const updateScrollButtons = (container, setPrev, setNext, setOverflow) => {
     if (!container) return;
     const { scrollLeft, scrollWidth, clientWidth } = container;
     const hasOverflow = scrollWidth > clientWidth + 8;
     setPrev(hasOverflow && scrollLeft > 8);
     setNext(hasOverflow && scrollLeft < scrollWidth - clientWidth - 8);
+    if (setOverflow) {
+      setOverflow(hasOverflow);
+    }
   };
 
   // Features Carousel State & Auto-scroll
@@ -204,6 +385,7 @@ export default function LandingPage({
   // Plans Carousel & Scroll State
   const [canScrollPrevPlans, setCanScrollPrevPlans] = useState(false);
   const [canScrollNextPlans, setCanScrollNextPlans] = useState(true);
+  const [hasPlansOverflow, setHasPlansOverflow] = useState(false);
   const isPlanInteracting = useRef(false);
 
   // Mouse Drag-to-Scroll State & Handlers for PC Desktop
@@ -374,7 +556,7 @@ export default function LandingPage({
       window.requestAnimationFrame(() => {
         if (plansGridRef.current) {
           const container = plansGridRef.current;
-          updateScrollButtons(container, setCanScrollPrevPlans, setCanScrollNextPlans);
+          updateScrollButtons(container, setCanScrollPrevPlans, setCanScrollNextPlans, setHasPlansOverflow);
 
           const { scrollLeft, scrollWidth, clientWidth } = container;
           if (scrollLeft <= 15) {
@@ -438,7 +620,7 @@ export default function LandingPage({
     if (plansGridRef.current) {
       const container = plansGridRef.current;
       if (window.innerWidth <= 768) {
-        const nextIdx = Math.min(plans.length - 1, activePlanIdx + 1);
+        const nextIdx = Math.min(displayCards.length - 1, activePlanIdx + 1);
         scrollToPlanIndex(nextIdx);
       } else {
         const card = container.querySelector('.plan-card') || container.querySelector('.feature-card');
@@ -453,7 +635,7 @@ export default function LandingPage({
   useEffect(() => {
     const checkScroll = () => {
       if (plansGridRef.current) {
-        updateScrollButtons(plansGridRef.current, setCanScrollPrevPlans, setCanScrollNextPlans);
+        updateScrollButtons(plansGridRef.current, setCanScrollPrevPlans, setCanScrollNextPlans, setHasPlansOverflow);
       }
     };
     checkScroll();
@@ -465,20 +647,20 @@ export default function LandingPage({
       clearTimeout(t2);
       window.removeEventListener('resize', checkScroll);
     };
-  }, [plans.length]);
+  }, [displayCards.length]);
 
   // Auto-scroll loop for plans on mobile
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.hidden) return;
       const container = plansGridRef.current;
-      if (window.innerWidth <= 768 && !isPlanInteracting.current && container && plans.length > 1) {
+      if (window.innerWidth <= 768 && !isPlanInteracting.current && container && displayCards.length > 1) {
         const rect = container.getBoundingClientRect();
         const isInView = rect.top < window.innerHeight && rect.bottom > 0;
         if (!isInView) return;
 
         setActivePlanIdx((prevIdx) => {
-          const nextIdx = (prevIdx + 1) % plans.length;
+          const nextIdx = (prevIdx + 1) % displayCards.length;
           const child = container.children[nextIdx];
           if (child) {
             const targetScrollLeft = child.offsetLeft - (container.clientWidth - child.clientWidth) / 2;
@@ -490,7 +672,7 @@ export default function LandingPage({
     }, 3600);
 
     return () => clearInterval(timer);
-  }, [plans.length]);
+  }, [displayCards.length]);
 
   // Fetch plans from Supabase or local cache (không dùng mock fallback)
   const fetchPlans = async () => {
@@ -535,7 +717,7 @@ export default function LandingPage({
     if (loadedPlans && loadedPlans.length > 0) {
       const activePlans = loadedPlans.filter(p => p.active !== false);
       setPlans(activePlans);
-      setSelectedPlanId(prev => (prev && activePlans.some(p => p.id === prev) ? prev : (activePlans[0]?.id || '')));
+      setSelectedPlanId(prev => (prev && activePlans.some(p => p.id === prev) ? prev : ''));
     } else {
       // Khi bị chặn quyền đọc (RLS) hoặc không kết nối được -> Không lấy từ cache
       setPlans([]);
@@ -1411,20 +1593,23 @@ export default function LandingPage({
         ) : (
           <div className="features-carousel-container plans-carousel-container">
             {/* Nút lướt sang trái < */}
-            <button
-              type="button"
-              className="carousel-nav-btn prev"
-              onClick={handleScrollPlansPrev}
-              disabled={!canScrollPrevPlans}
-              aria-label="Gói trước"
-              title="Xem gói trước"
-            >
-              <ChevronLeft size={22} />
-            </button>
+            {hasPlansOverflow && (
+              <button
+                type="button"
+                className="carousel-nav-btn prev"
+                onClick={handleScrollPlansPrev}
+                disabled={!canScrollPrevPlans}
+                aria-label="Gói trước"
+                title="Xem gói trước"
+              >
+                <ChevronLeft size={22} />
+              </button>
+            )}
 
             <div 
-              className="features-grid plans-grid"
+              className={`features-grid plans-grid ${hasPlansOverflow ? 'has-overflow' : 'no-overflow'}`}
               ref={plansGridRef}
+              style={{ '--plan-count': displayCards.length || 3 }}
               onScroll={handlePlansScroll}
               onTouchStart={() => { isPlanInteracting.current = true; }}
               onTouchEnd={() => {
@@ -1436,32 +1621,89 @@ export default function LandingPage({
               onMouseMove={(e) => handleMouseMove(e, plansGridRef)}
               onMouseUp={handleMouseUpOrLeave}
             >
-              {plans.map((plan, index) => {
-                const isFeatured = plan.featured || index === 1;
-                const isSelected = plan.id === selectedPlanId;
+              {displayCards.map((cardItem, index) => {
+                const isRegularGroup = cardItem.type === 'regular_group';
+                const plan = cardItem.plan;
+                if (!plan) return null;
+
+                const isFeatured = cardItem.isFeatured || index === 1;
+                const isSelected = isRegularGroup 
+                  ? (cardItem.subPlans?.some(sp => sp.id === selectedPlanId))
+                  : (plan.id === selectedPlanId);
                 const isActive = activePlanIdx === index;
+                const isPremium = (plan.name || '').toLowerCase().includes('premium');
+                const descLines = parsePlanDescLines(plan.description, plan);
+
                 return (
                   <div 
-                    key={plan.id} 
+                    key={cardItem.id} 
                     className={`feature-card plan-card ${isFeatured ? 'featured' : ''} ${isSelected ? 'selected' : ''} ${isActive ? 'is-active' : ''}`}
                     onClick={() => {
                       if (hasMouseDraggedRef.current) return;
                       scrollToPlanIndex(index);
                     }}
                   >
-                    {isFeatured && <div className="plan-ribbon">Phổ Biến Nhất</div>}
-                    <div className="feature-icon-box amber">
-                      <Sparkles size={24} />
-                    </div>
-                    <h3>{plan.name}</h3>
-                    <p style={{ minHeight: '2.4rem' }}>
-                      {plan.description || 'Gói trải nghiệm workshop tò he tiêu chuẩn'}
-                    </p>
+                    {isFeatured && <div className="plan-ribbon">{cardItem.badge || 'Phổ Biến Nhất'}</div>}
+                    <h3>{isRegularGroup ? 'Gói Regular' : plan.name}</h3>
+
+                    {/* Bộ chuyển đổi phân loại hoặc Nhãn định danh gói */}
+                    {isRegularGroup ? (
+                      <div className="plan-subgroup-tabs-container" onClick={(e) => e.stopPropagation()}>
+                        <div className="subgroup-tabs-header">
+                          <span className="subgroup-tabs-title">Số lượng tham gia:</span>
+                          <span className="subgroup-tabs-active-hint">
+                            {plan.people === 1 ? '1 người' : plan.people === 2 ? '2 người' : '3 người'}
+                          </span>
+                        </div>
+                        <div className="plan-subgroup-selector" role="tablist">
+                          {cardItem.subPlans.map((sub) => {
+                            const isSubSelected = sub.id === selectedRegularSubId;
+                            let subLabel = 'Đơn';
+                            if (sub.people === 2 || (sub.name || '').toLowerCase().includes('couple')) {
+                              subLabel = 'Cặp Đôi';
+                            } else if (sub.people === 3 || (sub.name || '').toLowerCase().includes('group')) {
+                              subLabel = 'Nhóm 3';
+                            }
+                            return (
+                              <button
+                                key={sub.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={isSubSelected}
+                                className={`subgroup-pill ${isSubSelected ? 'active' : ''}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedRegularSubId(sub.id);
+                                  if (isSelected) {
+                                    setSelectedPlanId(sub.id);
+                                  }
+                                }}
+                              >
+                                {subLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="plan-type-badge-container">
+                        <div className="type-badge-header">
+                          <span>Phân loại vé:</span>
+                        </div>
+                        <div className="plan-type-badge-wrapper">
+                          <span className="plan-type-badge">
+                            {cardItem.badge || (isPremium ? 'Trải Nghiệm VIP' : 'Cá Nhân (1 Người)')}
+                          </span>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="plan-price-wrapper">
                       <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
                       <span className="plan-unit">VNĐ / buổi</span>
                     </div>
+
+                    <div className="plan-divider" />
 
                     <ul className="plan-benefits">
                       <li className="plan-benefit-item">
@@ -1470,7 +1712,7 @@ export default function LandingPage({
                       </li>
                       <li className="plan-benefit-item">
                         <Check size={18} className="benefit-check" />
-                        <span>Tặng kèm: <strong>{plan.drink || 1} phần nước uống</strong></span>
+                        <span>Tặng kèm: <strong>{isPremium ? '1 ly nước theo menu' : `${plan.drink || 1} phần nước uống`}</strong></span>
                       </li>
                       <li className="plan-benefit-item">
                         <Check size={18} className="benefit-check" />
@@ -1480,6 +1722,22 @@ export default function LandingPage({
                         <Check size={18} className="benefit-check" />
                         <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
                       </li>
+                    </ul>
+
+                    <div className="plan-divider" />
+
+                    <ul className="plan-desc-list">
+                      {descLines.map((line, lIdx) => {
+                        const isBasePerk = line.includes('Các quyền lợi của gói Regular');
+                        return (
+                          <li key={lIdx} className={`plan-desc-item ${isBasePerk ? 'is-base-perk' : ''}`}>
+                            <Check size={15} className="benefit-check plan-desc-check" />
+                            <span className="plan-desc-text">
+                              {isBasePerk ? <strong>{line}</strong> : line}
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ul>
 
                     <button 
@@ -1499,24 +1757,26 @@ export default function LandingPage({
             </div>
 
             {/* Nút lướt sang phải > */}
-            <button
-              type="button"
-              className="carousel-nav-btn next"
-              onClick={handleScrollPlansNext}
-              disabled={!canScrollNextPlans}
-              aria-label="Gói tiếp theo"
-              title="Xem gói tiếp theo"
-            >
-              <ChevronRight size={22} />
-            </button>
+            {hasPlansOverflow && (
+              <button
+                type="button"
+                className="carousel-nav-btn next"
+                onClick={handleScrollPlansNext}
+                disabled={!canScrollNextPlans}
+                aria-label="Gói tiếp theo"
+                title="Xem gói tiếp theo"
+              >
+                <ChevronRight size={22} />
+              </button>
+            )}
 
             {/* Mobile Swipe Indicators & Hints */}
-            {plans.length > 1 && (
+            {hasPlansOverflow && displayCards.length > 1 && (
               <div className="mobile-features-controls" style={{ marginTop: '0.75rem', flexDirection: 'column', gap: '0.6rem' }}>
                 <div className="swipe-dots">
-                  {plans.map((p, idx) => (
+                  {displayCards.map((c, idx) => (
                     <button
-                      key={p.id}
+                      key={c.id}
                       type="button"
                       aria-label={`Gói ${idx + 1}`}
                       className={`swipe-dot ${activePlanIdx === idx ? 'active' : ''}`}

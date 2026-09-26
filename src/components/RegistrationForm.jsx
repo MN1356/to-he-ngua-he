@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import { triggerAutoCleanupThrottled } from '../utils/orderCleanup';
+import { parsePlanDescLines } from './LandingPage';
 import {
   Users,
   Check,
@@ -1302,9 +1303,19 @@ export default function RegistrationForm({
                         <span className="plan-perks-price">{planPrice.toLocaleString('vi-VN')} đ</span>
                       </div>
 
-                      <p className="plan-perks-desc">
-                        {currentPlan.description || 'Gói trải nghiệm workshop nặn tò he truyền thống cùng nghệ nhân làng nghề.'}
-                      </p>
+                      <ul className="plan-desc-list plan-perks-desc-list">
+                        {parsePlanDescLines(currentPlan.description, currentPlan).map((line, lIdx) => {
+                          const isBasePerk = line.includes('Các quyền lợi của gói Regular');
+                          return (
+                            <li key={lIdx} className={`plan-desc-item ${isBasePerk ? 'is-base-perk' : ''}`}>
+                              <Check size={15} className="benefit-check plan-desc-check" />
+                              <span className="plan-desc-text">
+                                {isBasePerk ? <strong>{line}</strong> : line}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
 
                       <div className="plan-perks-list">
                         <div className="plan-perk-item">
