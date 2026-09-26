@@ -1700,7 +1700,7 @@ export default function LandingPage({
 
                     <div className="plan-price-wrapper">
                       <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
-                      <span className="plan-unit">VNĐ / buổi</span>
+                      <span className="plan-unit">VNĐ</span>
                     </div>
 
                     <div className="plan-divider" />
