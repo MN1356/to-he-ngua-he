@@ -80,7 +80,7 @@ export default function Login({ onSuccess, onClose, onBack }) {
             background: 'rgba(255, 255, 255, 0.08)',
             border: 'none',
             color: 'var(--text-muted)',
-            borderRadius: '50%',
+            borderRadius: 'var(--radius-circle, 50%)',
             width: '32px',
             height: '32px',
             display: 'flex',

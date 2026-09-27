@@ -339,7 +339,7 @@ export default function LookupPage({
               alignItems: 'center',
               gap: '0.65rem',
               padding: '0.75rem 1.25rem',
-              borderRadius: '12px',
+              borderRadius: 'var(--radius-md, 12px)',
               marginBottom: '1.25rem',
               background: refreshToast.includes('chính xác')
                 ? 'rgba(239, 68, 68, 0.15)'

@@ -391,7 +391,7 @@ function AdminCheckin() {
                 className="btn"
                 style={{
                   padding: '0.35rem 0.65rem',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-xs, 6px)',
                   background: 'var(--box-secondary-bg)',
                   border: '1px solid var(--card-border)',
                   color: 'var(--text-main)',
@@ -411,7 +411,7 @@ function AdminCheckin() {
                 className="btn"
                 style={{
                   padding: '0.35rem 0.65rem',
-                  borderRadius: '6px',
+                  borderRadius: 'var(--radius-xs, 6px)',
                   background: 'var(--box-secondary-bg)',
                   border: '1px solid var(--card-border)',
                   color: 'var(--text-main)',

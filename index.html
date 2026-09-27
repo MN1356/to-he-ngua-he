@@ -107,13 +107,14 @@
         height: 155px;
         transform: translate(-50%, -50%);
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(245, 202, 86, 0.28) 0%, rgba(216, 90, 122, 0.1) 55%, transparent 70%);
+        background: rgba(245, 202, 86, 0.18);
+        filter: blur(14px);
         pointer-events: none;
         z-index: 0;
         animation: auraBreathe 2.4s ease-in-out infinite alternate;
       }
       html[data-theme="dark"] .mascot-aura-glow {
-        background: radial-gradient(circle, rgba(245, 202, 86, 0.32) 0%, rgba(74, 130, 47, 0.16) 55%, transparent 70%);
+        background: rgba(245, 202, 86, 0.22);
       }
       @keyframes auraBreathe {
         0% {
@@ -146,7 +147,7 @@
         left: 50%;
         width: 80px;
         height: 13px;
-        background: radial-gradient(ellipse at center, rgba(30, 20, 10, 0.5) 0%, rgba(30, 20, 10, 0.15) 50%, transparent 75%);
+        background: rgba(30, 20, 10, 0.35);
         border-radius: 50%;
         filter: blur(3px);
         z-index: 1;
@@ -155,7 +156,7 @@
         will-change: transform, opacity;
       }
       html[data-theme="dark"] .mascot-runner-shadow {
-        background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.25) 50%, transparent 75%);
+        background: rgba(0, 0, 0, 0.55);
       }
 
       /* Ground speed dash track */
@@ -174,12 +175,12 @@
         position: absolute;
         top: 0;
         height: 2px;
-        background: linear-gradient(90deg, transparent, rgba(168, 37, 24, 0.35), transparent);
+        background: rgba(168, 37, 24, 0.35);
         border-radius: 2px;
         animation: trackSprint 0.72s linear infinite;
       }
       html[data-theme="dark"] .track-line {
-        background: linear-gradient(90deg, transparent, rgba(245, 202, 86, 0.45), transparent);
+        background: rgba(245, 202, 86, 0.45);
       }
       .track-line.l-1 {
         width: 50px;
@@ -225,12 +226,12 @@
         bottom: 0;
         right: 0;
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(168, 37, 24, 0.28) 0%, rgba(168, 37, 24, 0.08) 60%, transparent 80%);
+        background: rgba(168, 37, 24, 0.22);
         opacity: 0;
         will-change: transform, opacity;
       }
       html[data-theme="dark"] .dust-puff {
-        background: radial-gradient(circle, rgba(245, 202, 86, 0.35) 0%, rgba(245, 202, 86, 0.1) 60%, transparent 80%);
+        background: rgba(245, 202, 86, 0.28);
       }
       .dust-puff.d-1 {
         width: 14px;
@@ -355,6 +356,8 @@
     </div>
 
     <div id="root"></div>
+    <!-- payOS Checkout SDK -->
+    <script src="https://cdn.payos.vn/payos-checkout/v1/stable/payos-initialize.js"></script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

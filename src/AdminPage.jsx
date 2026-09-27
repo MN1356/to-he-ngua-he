@@ -131,7 +131,7 @@ export default function AdminPage({ onGoHome, theme = 'dark', onToggleTheme }) {
               <pre style={{
                 background: 'rgba(0,0,0,0.3)',
                 padding: '0.85rem',
-                borderRadius: '8px',
+                borderRadius: 'var(--radius-sm, 8px)',
                 textAlign: 'left',
                 fontSize: '0.8rem',
                 border: '1px solid rgba(255,255,255,0.1)',
