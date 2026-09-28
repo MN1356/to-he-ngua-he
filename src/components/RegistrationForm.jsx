@@ -194,6 +194,21 @@ export default function RegistrationForm({
   });
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
+  // Thời hạn đơn hàng: 30 phút (1800 giây) tính từ lúc tạo đơn (create_booking)
+  const ORDER_LIFETIME_SECONDS = 30 * 60; // 1800s
+  const isOrderExpired = elapsedSeconds >= ORDER_LIFETIME_SECONDS;
+  const orderRemainingSecs = Math.max(0, ORDER_LIFETIME_SECONDS - elapsedSeconds);
+  const orderMm = Math.floor(orderRemainingSecs / 60);
+  const orderSs = orderRemainingSecs % 60;
+  const orderExpiryDisplay = `${orderMm.toString().padStart(2, '0')}:${orderSs.toString().padStart(2, '0')}`;
+
+  // Tính toán thời gian 5 phút cho chuyển khoản thủ công
+  const isManualAllowed = elapsedSeconds >= 300;
+  const remainingSeconds = Math.max(0, 300 - elapsedSeconds);
+  const mm = Math.floor(remainingSeconds / 60);
+  const ss = remainingSeconds % 60;
+  const timerDisplay = `${mm.toString().padStart(2, '0')}:${ss.toString().padStart(2, '0')}`;
+
   // Đếm thời gian kể từ khi tạo đơn / vào bước 3
   useEffect(() => {
     if (currentTab !== 3 || paymentConfirmed || payOSReceived) return;
@@ -1416,20 +1431,6 @@ export default function RegistrationForm({
     }
   };
 
-  // Thời hạn đơn hàng: 30 phút (1800 giây) tính từ lúc tạo đơn (create_booking)
-  const ORDER_LIFETIME_SECONDS = 30 * 60; // 1800s
-  const isOrderExpired = elapsedSeconds >= ORDER_LIFETIME_SECONDS;
-  const orderRemainingSecs = Math.max(0, ORDER_LIFETIME_SECONDS - elapsedSeconds);
-  const orderMm = Math.floor(orderRemainingSecs / 60);
-  const orderSs = orderRemainingSecs % 60;
-  const orderExpiryDisplay = `${orderMm.toString().padStart(2, '0')}:${orderSs.toString().padStart(2, '0')}`;
-
-  // Tính toán thời gian 5 phút cho chuyển khoản thủ công
-  const isManualAllowed = elapsedSeconds >= 300;
-  const remainingSeconds = Math.max(0, 300 - elapsedSeconds);
-  const mm = Math.floor(remainingSeconds / 60);
-  const ss = remainingSeconds % 60;
-  const timerDisplay = `${mm.toString().padStart(2, '0')}:${ss.toString().padStart(2, '0')}`;
 
   return (
     <section
