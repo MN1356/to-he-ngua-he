@@ -465,59 +465,87 @@ export default function RegistrationForm({
     if (!isSupabaseConfigured || currentTab !== 3 || paymentConfirmed) return;
 
     const currentPaymentId = pendingOrder?.paymentId;
+    const currentGroupId = orderCode || pendingOrder?.orderCode;
     let payChannel = null;
     let pollInterval = null;
 
-    if (currentPaymentId && !String(currentPaymentId).startsWith('mock-')) {
+    const onPaymentSuccessDetected = () => {
+      setpayOSReceived(true);
+      setPaymentConfirmed(true);
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+        localStorage.removeItem(PENDING_ORDER_KEY);
+        const pPhone = (phone ? phone.trim().replace(/\D/g, '') : '') || pendingOrder?.phone || '';
+        const pGroup = currentGroupId || '';
+        if (pPhone && pGroup) {
+          localStorage.setItem(
+            'cached_payment_lookup',
+            JSON.stringify({
+              phone: pPhone,
+              group_id: pGroup,
+              timestamp: new Date().toISOString()
+            })
+          );
+          localStorage.setItem('tohe_recent_phone', pPhone);
+          localStorage.setItem('tohe_recent_group_id', pGroup);
+        }
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent('payment-updated'));
+      window.dispatchEvent(new CustomEvent('registration-updated'));
+    };
+
+    if ((currentPaymentId && !String(currentPaymentId).startsWith('mock-')) || currentGroupId) {
       // 1. Supabase Realtime: Lắng nghe sự kiện UPDATE khi webhook payOS cập nhật paid = true
       try {
+        const filterStr = currentPaymentId ? `id=eq.${currentPaymentId}` : `group_id=eq.${currentGroupId}`;
         payChannel = supabase
-          .channel(`realtime:payment-${currentPaymentId}`)
+          .channel(`realtime:payment-${currentPaymentId || currentGroupId}`)
           .on(
             'postgres_changes',
             {
               event: 'UPDATE',
               schema: 'public',
               table: 'payment',
-              filter: `id=eq.${currentPaymentId}`
+              filter: filterStr
             },
             (payload) => {
               if (payload?.new?.paid === true) {
                 console.log('[Payment Realtime] Đơn hàng đã được xác nhận thanh toán thành công:', payload.new);
-                setpayOSReceived(true);
-                handlePaymentSuccessConfirm();
+                onPaymentSuccessDetected();
               }
             }
           )
-          .subscribe();
+          .subscribe((status) => {
+            console.log('[Payment Realtime Status]:', status);
+          });
       } catch (e) {
         console.warn('Realtime subscription note:', e);
       }
 
-      // 2. Cơ chế Polling chủ động mỗi 3.5 giây kiểm tra trạng thái thanh toán từ Database
+      // 2. Cơ chế Polling chủ động mỗi 3 giây kiểm tra trạng thái thanh toán từ Database
       // Đảm bảo không bao giờ bị nghẽn nếu WebSocket Realtime bị chặn hoặc ngắt kết nối
       pollInterval = setInterval(async () => {
         try {
-          const { data: pRec, error } = await supabase
-            .from('payment')
-            .select('paid')
-            .eq('id', currentPaymentId)
-            .maybeSingle();
+          let query = supabase.from('payment').select('paid, id, group_id');
+          if (currentPaymentId) {
+            query = query.eq('id', currentPaymentId);
+          } else if (currentGroupId) {
+            query = query.eq('group_id', currentGroupId);
+          }
+          const { data: pRec, error } = await query.maybeSingle();
 
           if (!error && pRec?.paid === true) {
             console.log('[Payment Poller] Đã nhận thanh toán thành công qua Polling!');
-            setpayOSReceived(true);
-            handlePaymentSuccessConfirm();
+            onPaymentSuccessDetected();
           }
         } catch (pollErr) {
           // Bỏ qua lỗi mạng chập chờn khi polling
         }
-      }, 3500);
+      }, 3000);
     }
 
     const handlepayOSEvent = () => {
-      setpayOSReceived(true);
-      handlePaymentSuccessConfirm();
+      onPaymentSuccessDetected();
     };
     window.addEventListener('payOS-payment-received', handlepayOSEvent);
 
@@ -526,7 +554,7 @@ export default function RegistrationForm({
       if (pollInterval) clearInterval(pollInterval);
       window.removeEventListener('payOS-payment-received', handlepayOSEvent);
     };
-  }, [currentTab, pendingOrder?.paymentId, paymentConfirmed]);
+  }, [currentTab, pendingOrder?.paymentId, orderCode, paymentConfirmed]);
 
   // Gói dịch vụ hiện tại (không dùng mock fallback)
   const currentPlan =
@@ -2436,6 +2464,58 @@ export default function RegistrationForm({
                   </div>
                 ) : (
                   <>
+                    {/* Thanh trạng thái Realtime đang lắng nghe thanh toán */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '0.65rem 1rem',
+                        borderRadius: 'var(--radius-md, 12px)',
+                        background: payOSReceived ? 'rgba(16, 185, 129, 0.12)' : 'var(--box-secondary-bg)',
+                        border: `1px solid ${payOSReceived ? 'rgba(16, 185, 129, 0.3)' : 'var(--card-border)'}`,
+                        marginBottom: '1rem',
+                        fontSize: '0.88rem'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <div
+                          style={{
+                            width: '9px',
+                            height: '9px',
+                            borderRadius: '50%',
+                            background: payOSReceived ? '#10b981' : '#3b82f6',
+                            boxShadow: payOSReceived ? '0 0 10px #10b981' : '0 0 8px #3b82f6',
+                            animation: 'pulse 1.8s infinite'
+                          }}
+                        />
+                        <span style={{ fontWeight: 600, color: payOSReceived ? '#10b981' : 'var(--text-main)' }}>
+                          {payOSReceived
+                            ? 'Đã nhận thanh toán thành công! Đang kích hoạt vé...'
+                            : 'Đang lắng nghe thanh toán Realtime tự động...'}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {payOSReceived ? 'Hoàn tất' : 'Chờ biến động số dư'}
+                      </span>
+                    </div>
+
+                    {/* Container ngầm duy trì kết nối WebSocket Realtime & postMessage của payOS SDK */}
+                    <div
+                      id="payos-checkout-container"
+                      style={{
+                        position: 'absolute',
+                        width: '1px',
+                        height: '1px',
+                        opacity: 0.01,
+                        pointerEvents: 'none',
+                        overflow: 'hidden',
+                        zIndex: -9999,
+                        left: '-9999px'
+                      }}
+                      aria-hidden="true"
+                    />
+
                     {/* Thanh chọn 2 Tab: Mặc định (Tự động) vs Duyệt thủ công */}
                     <div
                       style={{
