@@ -1,11 +1,11 @@
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 
 /**
- * Tự động xóa các đơn chưa thanh toán quá 24h:
- * 1. Tìm các bản ghi trong bảng `payment` có `paid = false` (hoặc chưa thanh toán) và `created_at < 24 giờ trước`
- * 2. Xóa các bản ghi trong bảng `registration` liên kết với các mã thanh toán này
- * 3. Xóa các bản ghi `payment` đó
- * 4. Đồng thời dọn dẹp các đơn đăng ký mồ côi (không có payment hoặc payment đã bị hủy) quá 24h
+ * Tự động hủy và dọn dẹp các đơn chưa thanh toán quá 30 phút tính từ create_booking:
+ * 1. Tìm các bản ghi trong bảng `payment` có `paid = false` và `created_at < 30 phút trước`
+ * 2. Gọi RPC `cancel_booking` để tự động hoàn trả slot tồn kho cho `plan` và hoàn lượt dùng cho `coupon`
+ * 3. Xóa các bản ghi `payment` và `registration` liên kết
+ * 4. Đồng thời dọn dẹp các đơn đăng ký mồ côi quá 30 phút
  */
 export async function cleanupExpiredOrders() {
   if (!isSupabaseConfigured) {
@@ -13,9 +13,10 @@ export async function cleanupExpiredOrders() {
   }
 
   try {
-    const cutoffTime = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    // Thời hạn tối đa: 30 phút tính từ thời điểm tạo đơn (create_booking)
+    const cutoffTime = new Date(Date.now() - 30 * 60 * 1000).toISOString();
 
-    // 1. Lấy danh sách payment chưa thanh toán quá 24h
+    // 1. Lấy danh sách payment chưa thanh toán quá 30 phút
     const { data: expiredPayments, error: payFetchErr } = await supabase
       .from('payment')
       .select('id, group_id, buyer_name, created_at')
@@ -31,35 +32,31 @@ export async function cleanupExpiredOrders() {
     let deletedRegsCount = 0;
 
     if (expiredPayments && expiredPayments.length > 0) {
-      const paymentIds = expiredPayments.map((p) => p.id);
-      const groupIds = expiredPayments.map((p) => p.group_id).filter(Boolean);
+      for (const p of expiredPayments) {
+        try {
+          // Ưu tiên dùng cancel_booking để hoàn lại slot tồn kho cho plan và hoàn lượt dùng coupon
+          const { error: cancelErr } = await supabase.rpc('cancel_booking', {
+            p_payment_id: p.id,
+            p_group_id: p.group_id
+          });
 
-      // 2. Xóa registration tương ứng theo group_id
-      if (groupIds.length > 0) {
-        const { data: delRegData, error: regDelErr } = await supabase
-          .from('registration')
-          .delete()
-          .in('group_id', groupIds)
-          .select('id');
-
-        if (!regDelErr && delRegData) {
-          deletedRegsCount += delRegData.length;
+          if (!cancelErr) {
+            deletedPaymentsCount++;
+          } else {
+            // Fallback: xóa thủ công nếu chưa có RPC cancel_booking
+            if (p.group_id) {
+              await supabase.from('registration').delete().eq('group_id', p.group_id);
+            }
+            await supabase.from('payment').delete().eq('id', p.id);
+            deletedPaymentsCount++;
+          }
+        } catch (itemErr) {
+          console.warn('[Auto-Cleanup] Lỗi dọn dẹp đơn #' + p.group_id, itemErr);
         }
-      }
-
-      // 3. Xóa payment chưa thanh toán
-      const { data: delPayData, error: payDelErr } = await supabase
-        .from('payment')
-        .delete()
-        .in('id', paymentIds)
-        .select('id');
-
-      if (!payDelErr && delPayData) {
-        deletedPaymentsCount = delPayData.length;
       }
     }
 
-    // 4. Dọn dẹp đăng ký mồ côi (không có group_id) quá 24h
+    // 4. Dọn dẹp đăng ký mồ côi (không có group_id) quá 30 phút
     try {
       const { data: orphanRegs, error: orphanErr } = await supabase
         .from('registration')
@@ -77,7 +74,7 @@ export async function cleanupExpiredOrders() {
 
     if (deletedPaymentsCount > 0 || deletedRegsCount > 0) {
       console.log(
-        `[Auto-Cleanup] Đã dọn dẹp thành công ${deletedPaymentsCount} giao dịch thanh toán và ${deletedRegsCount} đơn đăng ký quá 24h chưa hoàn thành.`
+        `[Auto-Cleanup] Đã dọn dẹp và hoàn slot thành công cho ${deletedPaymentsCount} giao dịch thanh toán và ${deletedRegsCount} đơn đăng ký quá 30 phút chưa hoàn thành.`
       );
       // Bắn event để màn hình Admin / DataManager cập nhật nếu đang mở
       if (typeof window !== 'undefined') {
@@ -100,9 +97,9 @@ export async function cleanupExpiredOrders() {
 /**
  * Trình kích hoạt tự động với giới hạn tần suất (throttle)
  * Tránh spam request mỗi lần component re-render
- * Mặc định: tối đa 1 lần mỗi 15 phút trên mỗi trình duyệt
+ * Mặc định: kiểm tra tối đa 1 lần mỗi 3 phút trên mỗi trình duyệt
  */
-export function triggerAutoCleanupThrottled(intervalMinutes = 15) {
+export function triggerAutoCleanupThrottled(intervalMinutes = 3) {
   if (typeof window === 'undefined') return;
 
   try {

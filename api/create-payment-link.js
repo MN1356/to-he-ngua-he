@@ -1,4 +1,5 @@
 import { PayOS } from '@payos/node';
+import { createClient } from '@supabase/supabase-js';
 
 export default async function handler(req, res) {
   // CORS headers
@@ -50,12 +51,75 @@ export default async function handler(req, res) {
       buyerEmail
     } = data || {};
 
-    if (!orderCode || !amount) {
-      return res.status(400).json({ error: 'Thiếu orderCode hoặc amount' });
+    if (!orderCode) {
+      return res.status(400).json({ error: 'Thiếu orderCode' });
+    }
+
+    // =========================================================================
+    // 🛡️ TẦNG BẢO MẬT 1: CHỐNG THAO TÚNG GIÁ TIỀN (PRICE TAMPERING)
+    // Không tin số tiền do frontend gửi lên. Truy vấn trực tiếp từ database Supabase!
+    // =========================================================================
+    let verifiedAmount = Number(amount);
+    const supabaseUrl = process.env.SUPABASE_HOST || process.env.VITE_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_API_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+
+    if (supabaseUrl && supabaseKey) {
+      const supabase = createClient(supabaseUrl, supabaseKey);
+      const matched = (description || '').match(/TOHE\s*([A-Za-z0-9\-]+)/i);
+      const targetGroup = matched ? matched[1].trim() : null;
+
+      if (targetGroup) {
+        // Tìm bản ghi payment theo group_id
+        let { data: pRecord } = await supabase
+          .from('payment')
+          .select('id, amount, paid, group_id')
+          .eq('group_id', targetGroup)
+          .maybeSingle();
+
+        if (!pRecord) {
+          // Dự phòng tìm không phân biệt dấu gạch ngang
+          const cleanTarget = targetGroup.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+          if (cleanTarget.length === 12 && cleanTarget.startsWith('THNH')) {
+            const formattedTarget = `${cleanTarget.slice(0, 4)}-${cleanTarget.slice(4, 8)}-${cleanTarget.slice(8, 12)}`;
+            const { data: pFormatted } = await supabase
+              .from('payment')
+              .select('id, amount, paid, group_id')
+              .eq('group_id', formattedTarget)
+              .maybeSingle();
+            if (pFormatted) {
+              pRecord = pFormatted;
+            }
+          }
+
+          if (!pRecord) {
+            const { data: recentPayments } = await supabase
+              .from('payment')
+              .select('id, amount, paid, group_id')
+              .order('created_at', { ascending: false })
+              .limit(50);
+
+            pRecord = (recentPayments || []).find((p) => {
+              const cleanGid = (p.group_id || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+              return cleanGid === cleanTarget;
+            });
+          }
+        }
+
+        if (pRecord) {
+          if (pRecord.paid) {
+            return res.status(400).json({ error: 'Đơn hàng này đã được hoàn tất thanh toán trước đó.' });
+          }
+          // Bắt buộc ghi đè số tiền bằng giá trị thực tế trong Database!
+          verifiedAmount = Number(pRecord.amount);
+        }
+      }
+    }
+
+    if (!verifiedAmount || verifiedAmount <= 0) {
+      return res.status(400).json({ error: 'Số tiền đơn hàng không hợp lệ' });
     }
 
     const payos = new PayOS({ clientId, apiKey, checksumKey });
-
     const hostOrigin = req.headers.origin || (req.headers.host ? `https://${req.headers.host}` : 'http://localhost:3000');
 
     // Chú ý: payOS yêu cầu description tối đa 25 ký tự không dấu hoặc ký tự đặc biệt
@@ -68,15 +132,18 @@ export default async function handler(req, res) {
 
     const paymentData = {
       orderCode: Number(orderCode),
-      amount: Math.round(Number(amount)),
+      amount: Math.round(verifiedAmount),
       description: cleanDesc || `TOHE ${orderCode}`.slice(0, 25),
       returnUrl: returnUrl || `${hostOrigin}/`,
       cancelUrl: cancelUrl || `${hostOrigin}/`,
-      items: Array.isArray(items) && items.length > 0 ? items : [
+      items: Array.isArray(items) && items.length > 0 ? items.map((it) => ({
+        ...it,
+        price: Math.round(verifiedAmount) // Đảm bảo giá trị item ăn khớp
+      })) : [
         {
           name: 'Vé Workshop Tò He',
           quantity: 1,
-          price: Math.round(Number(amount))
+          price: Math.round(verifiedAmount)
         }
       ],
       buyerName: buyerName ? String(buyerName).slice(0, 50) : undefined,

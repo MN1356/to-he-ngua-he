@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import LookupModal from './LookupModal';
 import { restoreFromLocalStorage } from '../utils/lookupService';
+import { cleanupExpiredOrders } from '../utils/orderCleanup';
 
 // Danh mục quyền lợi: Riêng gói Regular liệt kê đầy đủ tất cả quyền lợi ở cả các mức lượng người; các gói khác dùng "Các quyền lợi của gói Regular" + quyền lợi bổ sung
 export const SYNCHRONIZED_PERKS = {
@@ -703,6 +704,11 @@ export default function LandingPage({
 
   // Fetch plans from Supabase or local cache (không dùng mock fallback)
   const fetchPlans = async () => {
+    // Tự động giải phóng các đơn giữ slot quá 30 phút để khách luôn thấy số lượng vé thực tế chính xác
+    try {
+      await cleanupExpiredOrders();
+    } catch (e) {}
+
     setLoadingPlans(true);
     let loadedPlans = null;
 
@@ -1874,7 +1880,7 @@ export default function LandingPage({
             <div className="register-cta-info">
               <h3 className="register-cta-heading">Đặt chỗ trực tuyến nhanh chóng trong 3 bước</h3>
               <p className="register-cta-subtext">
-                Chọn gói trải nghiệm phù hợp, xác nhận thông tin và quét mã SePay QR để hoàn tất nhận vé ngay tức thì.
+                Chọn gói trải nghiệm phù hợp, xác nhận thông tin và quét mã payOS QR để hoàn tất nhận vé ngay tức thì.
               </p>
               <div className="register-cta-badges">
                 <div className="cta-badge-item">

@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/React-18.3.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18" />
   <img src="https://img.shields.io/badge/Vite-6.4.3-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 6" />
   <img src="https://img.shields.io/badge/Supabase-Database%20%26%20Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase" />
-  <img src="https://img.shields.io/badge/SePay-Realtime%20Payment-0066FF?style=for-the-badge" alt="SePay" />
+  <img src="https://img.shields.io/badge/payOS-Realtime%20Payment-0066FF?style=for-the-badge" alt="payOS" />
   <img src="https://img.shields.io/badge/License-Private-lightgrey?style=for-the-badge" alt="License" />
 </p>
 
@@ -33,7 +33,7 @@
   1. **Bước 1 - Chọn gói & Thông tin:** Nhập thông tin liên hệ, chọn gói workshop và áp dụng mã giảm giá (Coupon).
   2. **Bước 2 - Xác nhận đơn đăng ký:** Tự động tạo mã đơn hàng độc nhất (`THNHxxxx`), hiển thị chi tiết số tiền và chiết khấu.
   3. **Bước 3 - Thanh toán chuyển khoản thông minh:** 
-     - Tích hợp mã QR thanh toán ngân hàng (VietQR / SePay).
+     - Tích hợp mã QR thanh toán ngân hàng (VietQR / payOS).
      - Sao chép nhanh số tài khoản, số tiền và nội dung chuyển khoản chỉ với 1 click.
      - **Tự động nhận diện thanh toán:** Tích hợp Webhook Supabase Realtime, tự động phát hiện giao dịch thành công và xuất vé điện tử tức thì.
 
@@ -61,7 +61,7 @@
 | **Backend & Database** | [Supabase](https://supabase.com/) | PostgreSQL, Supabase Auth, Row Level Security (RLS), Realtime Broadcast |
 | **Icons & Visuals** | [Lucide React](https://lucide.dev/) | Bộ icon hiện đại, tải nhẹ và mượt mà |
 | **Styling** | Vanilla CSS + CSS Variables | Hỗ trợ Dual Theme (Light/Dark mode), Glassmorphism, Hiệu ứng chuyển động mượt mà |
-| **Cổng thanh toán** | VietQR / SePay Webhook | Tự động sinh mã QR chuyển khoản và bắt sự kiện thanh toán qua Realtime |
+| **Cổng thanh toán** | VietQR / payOS Webhook | Tự động sinh mã QR chuyển khoản và bắt sự kiện thanh toán qua Realtime |
 
 ---
 

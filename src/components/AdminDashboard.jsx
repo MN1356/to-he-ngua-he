@@ -108,7 +108,7 @@ function AdminDashboard({ onNavigateToSection }) {
 
   useEffect(() => {
     fetchAllStats();
-    triggerAutoCleanupThrottled(15);
+    triggerAutoCleanupThrottled(3);
   }, []);
 
   const handleRefresh = async () => {

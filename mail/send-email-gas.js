@@ -1,11 +1,70 @@
 /**
  * GOOGLE APPS SCRIPT: GỬI EMAIL VÉ VÀ MÃ QR WORKSHOP TÒ HE NGỰA HÉ
  * -------------------------------------------------------------
- * Hướng dẫn:
- * 1. Trên script.google.com, tạo file HTML tên là: lookup-gas-template (hoặc EmailTemplate)
- *    và dán nội dung từ file lookup-gas-template.html vào đó.
- * 2. Dán đoạn mã này vào Code.gs và chạy hàm testSendWorkshopEmail().
+ * Hướng dẫn triển khai Web App:
+ * 1. Truy cập https://script.google.com và tạo một Dự án mới.
+ * 2. Đổi tên dự án thành: "To He Ngua He - Email Service".
+ * 3. Tạo file HTML mới: bấm dấu (+) cạnh Các tệp -> chọn "HTML" -> đặt tên chính xác là:
+ *    lookup-gas-template
+ *    (Sau đó copy toàn bộ nội dung từ file lookup-gas-template.html dán đè vào).
+ * 4. Tại file Code.gs, dán toàn bộ nội dung mã nguồn file này vào.
+ * 5. Bấm "Triển khai" (Deploy) -> "Tùy chọn triển khai mới" (New deployment).
+ *    - Loại: Chọn "Ứng dụng web" (Web app).
+ *    - Mô tả: "Phát hành dịch vụ gửi mail tự động".
+ *    - Thực thi dưới dạng (Execute as): "Tôi" (Me - địa chỉ Gmail của bạn).
+ *    - Ai có quyền truy cập (Who has access): "Bất kỳ ai" (Anyone) -> RẤT QUAN TRỌNG!
+ * 6. Bấm "Triển khai" -> Cấp quyền truy cập tài khoản Google (Authorize Access).
+ * 7. Sao chép "URL ứng dụng web" (Web App URL) có dạng:
+ *    https://script.google.com/macros/s/AKfycb.../exec
+ * 8. Dán URL này vào biến môi trường:
+ *    GOOGLE_SCRIPT_WEBHOOK_URL=https://script.google.com/macros/s/AKfycb.../exec
  */
+
+// Hàm xử lý nhận HTTP POST từ PayOS Webhook / Backend Vercel
+function doPost(e) {
+  try {
+    const rawData = e.postData ? e.postData.contents : null;
+    if (!rawData) {
+      return ContentService.createTextOutput(JSON.stringify({ 
+        success: false, 
+        error: "Không nhận được dữ liệu (Empty request body)" 
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const orderData = JSON.parse(rawData);
+    
+    if (!orderData.buyerEmail) {
+      return ContentService.createTextOutput(JSON.stringify({ 
+        success: false, 
+        error: "Thiếu địa chỉ email người nhận (buyerEmail)" 
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    sendWorkshopTicketEmail(orderData);
+
+    return ContentService.createTextOutput(JSON.stringify({ 
+      success: true, 
+      message: "Gửi email xác nhận vé thành công!",
+      orderCode: orderData.orderCode,
+      recipient: orderData.buyerEmail
+    })).setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    Logger.log("Lỗi trong doPost: " + error.toString());
+    return ContentService.createTextOutput(JSON.stringify({ 
+      success: false, 
+      error: error.toString() 
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+// Hỗ trợ kiểm tra khi mở link trực tiếp trên trình duyệt
+function doGet(e) {
+  return ContentService.createTextOutput(JSON.stringify({
+    status: "online",
+    message: "Google Apps Script Web App gửi email Workshop Tò He Ngựa Hé đang hoạt động bình thường!"
+  })).setMimeType(ContentService.MimeType.JSON);
+}
 
 function sendWorkshopTicketEmail(orderData) {
   const recipient = orderData.buyerEmail;

@@ -2668,8 +2668,8 @@ html {
     grid-column: span 1;
   }
 
-  /* SePay QR mobile layout */
-  .sepay-wrapper {
+  /* payOS QR mobile layout */
+  .payOS-wrapper {
     grid-template-columns: 1fr;
     gap: 1.5rem;
   }
@@ -3538,8 +3538,8 @@ html {
   color: var(--accent-gold);
 }
 
-/* ================= Step 3: SePay Payment ================= */
-.sepay-wrapper {
+/* ================= Step 3: payOS Payment ================= */
+.payOS-wrapper {
   display: grid;
   grid-template-columns: 1fr 1.3fr;
   gap: 2rem;
@@ -3683,7 +3683,7 @@ html {
   color: var(--wood-dark);
 }
 
-.sepay-badge-status {
+.payOS-badge-status {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -3712,7 +3712,7 @@ html {
   100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(45, 122, 140, 0); }
 }
 
-.sepay-tip-box {
+.payOS-tip-box {
   background: var(--tag-bg);
   border: 1px dashed var(--tag-border);
   border-radius: var(--radius-md, 12px);
@@ -3724,8 +3724,8 @@ html {
   line-height: 1.6;
 }
 
-/* Nút hoàn thành SePay Bước 3: Trạng thái chờ vs Trạng thái sáng lên */
-.btn-sepay-waiting {
+/* Nút hoàn thành payOS Bước 3: Trạng thái chờ vs Trạng thái sáng lên */
+.btn-payOS-waiting {
   width: 100%;
   padding: 1rem;
   border-radius: var(--radius-md, 12px);
@@ -3743,7 +3743,7 @@ html {
   transition: all 0.3s ease;
 }
 
-.btn-sepay-ready {
+.btn-payOS-ready {
   width: 100%;
   padding: 1rem;
   border-radius: var(--radius-md, 12px);
@@ -3762,7 +3762,7 @@ html {
   transition: all 0.3s ease;
 }
 
-.btn-sepay-ready:hover {
+.btn-payOS-ready:hover {
   transform: translateY(-2px);
   box-shadow: 0 0 32px rgba(16, 185, 129, 0.7), 0 12px 28px rgba(16, 185, 129, 0.45);
 }
@@ -3779,18 +3779,18 @@ html {
   }
 }
 
-.sepay-badge-status.success {
+.payOS-badge-status.success {
   background: rgba(16, 185, 129, 0.15);
   border-color: rgba(16, 185, 129, 0.4);
   color: #10b981;
 }
 
-.sepay-badge-status.success .pulse-dot {
+.payOS-badge-status.success .pulse-dot {
   background: #10b981;
   box-shadow: 0 0 8px #10b981;
 }
 
-.sepay-dev-box {
+.payOS-dev-box {
   margin-top: 0.85rem;
   padding: 0.75rem 0.9rem;
   background: rgba(245, 158, 11, 0.08);
@@ -3803,7 +3803,7 @@ html {
   flex-wrap: wrap;
 }
 
-.sepay-dev-text {
+.payOS-dev-text {
   font-size: 0.78rem;
   color: var(--accent-gold);
   font-weight: 600;
@@ -3812,7 +3812,7 @@ html {
   gap: 0.4rem;
 }
 
-.btn-sepay-simulate {
+.btn-payOS-simulate {
   background: transparent;
   border: 1px solid var(--accent-gold);
   color: var(--accent-gold);
@@ -3824,13 +3824,13 @@ html {
   transition: all 0.2s;
 }
 
-.btn-sepay-simulate:hover {
+.btn-payOS-simulate:hover {
   background: var(--accent-gold);
   color: #1a1510;
 }
 
 @media (max-width: 680px) {
-  .sepay-wrapper {
+  .payOS-wrapper {
     grid-template-columns: 1fr;
   }
   .step-title {
@@ -4167,7 +4167,7 @@ html {
   background: rgba(0, 0, 0, 0.1);
 }
 
-[data-theme="light"] .sepay-badge-status {
+[data-theme="light"] .payOS-badge-status {
   background: rgba(54, 124, 37, 0.12);
   border-color: rgba(54, 124, 37, 0.3);
   color: #367c25;

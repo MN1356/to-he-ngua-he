@@ -34,6 +34,13 @@ DECLARE
   v_mem jsonb;
   v_inserted_count integer := 0;
 BEGIN
+  -- [TỰ ĐỘNG HỦY ĐƠN QUÁ HẠN 30 PHÚT]:
+  -- Tự động hủy và hoàn trả slot kho (plan) & mã giảm giá (coupon) cho tất cả các đơn chưa thanh toán quá 30 phút tính từ lúc tạo đơn
+  PERFORM public.cancel_booking(p.id, p.group_id)
+  FROM public.payment p
+  WHERE p.paid = false 
+    AND p.created_at < (NOW() - INTERVAL '30 minutes');
+
   -- [CHỐNG SPAM 1]: Chống double-click (thao tác cách nhau dưới 5 giây trên cùng SĐT)
   IF EXISTS (
     SELECT 1 FROM public.payment 
@@ -50,7 +57,7 @@ BEGIN
       AND paid = false 
       AND created_at > (NOW() - INTERVAL '10 minutes')
   ) THEN
-    RAISE EXCEPTION 'Số điện thoại này đang có một đơn hàng chờ thanh toán. Vui lòng hoàn tất hoặc hủy đơn cũ trước khi đặt đơn mới!';
+    RAISE EXCEPTION 'Số điện thoại này đang có một đơn hàng chờ thanh toán trong vòng 10 phút. Vui lòng hoàn tất hoặc hủy đơn cũ trước khi đặt đơn mới!';
   END IF;
   
   -- 1. Chuẩn hóa và kiểm tra số lượng gói (p_quantity)
@@ -275,3 +282,43 @@ BEGIN
   RETURN true;
 END;
 $$;
+
+-- ==============================================================================
+-- 3. HÀM TỰ ĐỘNG DỌN DẸP TOÀN BỘ ĐƠN QUÁ 30 PHÚT (cleanup_expired_bookings)
+--    Tự động hoàn lại slot kho cho plan và mã giảm giá cho coupon
+--    Có thể gọi từ Cron, Edge Function, Vercel Cron hoặc Web client
+-- ==============================================================================
+CREATE OR REPLACE FUNCTION public.cleanup_expired_bookings()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_rec record;
+  v_count integer := 0;
+BEGIN
+  FOR v_rec IN 
+    SELECT id, group_id 
+    FROM public.payment 
+    WHERE paid = false 
+      AND created_at < (NOW() - INTERVAL '30 minutes')
+  LOOP
+    PERFORM public.cancel_booking(v_rec.id, v_rec.group_id);
+    v_count := v_count + 1;
+  END LOOP;
+
+  -- Đồng thời xóa các đơn đăng ký mồ côi (không có group_id) quá 30 phút
+  DELETE FROM public.registration 
+  WHERE group_id IS NULL 
+    AND created_at < (NOW() - INTERVAL '30 minutes');
+
+  RETURN v_count;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.cleanup_expired_bookings() TO anon, authenticated, service_role;
+
+-- Cấu hình pg_cron tự động chạy mỗi 5 phút trên Supabase (nếu đã bật extension pg_cron):
+-- SELECT cron.schedule('cleanup-expired-bookings-5m', '*/5 * * * *', 'SELECT public.cleanup_expired_bookings();');
+
