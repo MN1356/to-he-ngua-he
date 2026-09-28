@@ -18,7 +18,8 @@ import {
   Sun,
   Moon,
   ExternalLink,
-  ChevronRight
+  ChevronRight,
+  Ticket
 } from 'lucide-react';
 import { lookupPayment, restoreFromLocalStorage, clearCachedLookup, CACHE_KEY } from './utils/lookupService';
 import LookupModal from './components/LookupModal';
@@ -244,6 +245,11 @@ export default function LookupPage({
 
     const createdAt = payment.created_at || payment.payment_date || payment.createdAt;
 
+    const basePeople = Number(plan?.people) || 1;
+    const registeredCount = Array.isArray(participants) ? participants.length : 0;
+    const ticketCount = registeredCount > 0 ? registeredCount : (root.quantity ? root.quantity * basePeople : basePeople);
+    const packageCount = Math.max(1, Math.round(ticketCount / basePeople));
+
     return {
       isPaid,
       code,
@@ -253,7 +259,12 @@ export default function LookupPage({
       totalAmount,
       createdAt,
       plan,
-      participants
+      participants,
+      basePeople,
+      ticketCount,
+      packageCount,
+      participantCount: registeredCount,
+      quantity: packageCount
     };
   };
 
@@ -418,13 +429,8 @@ export default function LookupPage({
                   {parsed.isPaid ? <CheckCircle2 size={30} /> : <Clock size={30} />}
                 </div>
                 <div>
-                  <span className="lookup-status-badge">
-                    {parsed.isPaid ? 'Thanh toán thành công' : 'Chờ xác nhận thanh toán'}
-                  </span>
                   <h1 className="lookup-status-title">
-                    {parsed.isPaid
-                      ? 'Đơn Hàng Đã Xác Nhận Tham Gia'
-                      : 'Đơn Hàng Đang Chờ Thanh Toán'}
+                    {parsed.isPaid ? 'Đã thanh toán' : 'Chờ thanh toán'}
                   </h1>
                   <p className="lookup-status-desc">
                     {parsed.isPaid
@@ -513,6 +519,27 @@ export default function LookupPage({
                             parsed.plan.tohe ? `${parsed.plan.tohe} tò he` : null
                           ].filter(Boolean).join(' • ')}
                         </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <Ticket size={14} />
+                      <span>Số lượng vé</span>
+                    </span>
+                    <div className="lookup-info-value" style={{ textAlign: 'right' }}>
+                      <span style={{ fontWeight: 700, color: 'var(--accent-gold, #f59e0b)' }}>
+                        {parsed.ticketCount} vé
+                      </span>
+                      {parsed.packageCount > 1 && parsed.basePeople === 1 && (
+                        <span style={{ fontSize: '0.8rem', opacity: 0.85, marginLeft: '0.35rem' }}>
+                          ({parsed.packageCount} vé đơn)
+                        </span>
+                      )}
+                      {parsed.basePeople > 1 && (
+                        <span style={{ fontSize: '0.8rem', opacity: 0.85, marginLeft: '0.35rem' }}>
+                          (Gói {parsed.basePeople} người)
+                        </span>
                       )}
                     </div>
                   </div>

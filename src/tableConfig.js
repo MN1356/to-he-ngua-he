@@ -31,6 +31,8 @@ export const TABLE_CONFIGS = {
       { key: 'drink', label: 'Số nước uống', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
       { key: 'tohe', label: 'Số tò he', type: 'number', dataType: 'int', required: false, placeholder: 'VD: 1' },
       { key: 'description', label: 'Mô tả chi tiết', type: 'textarea', required: false, placeholder: 'Mô tả quyền lợi gói...' },
+      { key: 'remaining', label: 'Slot còn lại', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 50 (số nguyên)' },
+      { key: 'max_per_order', label: 'Tối đa / đơn', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 1 hoặc 4 (số nguyên)' },
       { key: 'active', label: 'Kích hoạt', type: 'boolean', required: false }
     ]
   },

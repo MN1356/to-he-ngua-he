@@ -73,6 +73,9 @@ export default function RegistrationForm({
   const [couponMsg, setCouponMsg] = useState({ text: '', type: '' });
   const [checkingCoupon, setCheckingCoupon] = useState(false);
 
+  // Số lượng gói / vé đăng ký (mặc định là 1)
+  const [quantity, setQuantity] = useState(1);
+
   // Quản lý danh sách thành viên (khi mua vé nhiều người)
   const [members, setMembers] = useState([]);
   const [memberModal, setMemberModal] = useState({
@@ -193,6 +196,7 @@ export default function RegistrationForm({
         if (parsed.appliedCoupon) setAppliedCoupon(parsed.appliedCoupon);
         if (parsed.appliedCouponId) setAppliedCouponId(parsed.appliedCouponId);
         if (parsed.couponDiscount) setCouponDiscount(Number(parsed.couponDiscount) || 0);
+        if (parsed.quantity) setQuantity(Math.max(1, Number(parsed.quantity)));
         if (Array.isArray(parsed.members)) setMembers(parsed.members);
       }
     } catch (e) {
@@ -221,6 +225,7 @@ export default function RegistrationForm({
         phone,
         email,
         currentPlanId,
+        quantity,
         couponInput,
         appliedCoupon,
         appliedCouponId,
@@ -237,6 +242,7 @@ export default function RegistrationForm({
     phone,
     email,
     currentPlanId,
+    quantity,
     couponInput,
     appliedCoupon,
     appliedCouponId,
@@ -251,6 +257,7 @@ export default function RegistrationForm({
       setName('');
       setPhone('');
       setEmail('');
+      setQuantity(1);
       setCouponInput('');
       setCouponDiscount(0);
       setAppliedCoupon('');
@@ -297,7 +304,7 @@ export default function RegistrationForm({
 
   // Mở modal thêm thành viên mới
   const handleOpenAddMember = () => {
-    const maxPeople = Number(currentPlan?.people) || 1;
+    const maxPeople = (Number(currentPlan?.people) || 1) * quantity;
     if (members.length >= maxPeople) {
       setRegError(`Gói này tối đa ${maxPeople} người tham gia!`);
       return;
@@ -387,7 +394,7 @@ export default function RegistrationForm({
     };
 
     if (memberModal.mode === 'add') {
-      const maxPeople = Number(currentPlan?.people) || 1;
+      const maxPeople = (Number(currentPlan?.people) || 1) * quantity;
       if (members.length >= maxPeople) {
         setMemberFormError(`Đã đủ số lượng tối đa ${maxPeople} người của gói!`);
         return;
@@ -442,8 +449,26 @@ export default function RegistrationForm({
     plans.find((p) => p.id === currentPlanId) ||
     (plans && plans.length > 0 ? plans[0] : null);
 
+  const maxPerOrder = Number(currentPlan?.max_per_order) || 1;
+  const remainingSlots =
+    currentPlan?.remaining !== undefined && currentPlan?.remaining !== null
+      ? Number(currentPlan.remaining)
+      : 9999;
+  const isSoldOut = remainingSlots <= 0;
+  const maxAllowedQuantity = Math.max(1, Math.min(maxPerOrder, Math.max(1, remainingSlots)));
+
+  // Tự động kiểm tra và clamp lại quantity nếu vượt quá giới hạn khi đổi gói
+  useEffect(() => {
+    if (quantity > maxAllowedQuantity) {
+      setQuantity(maxAllowedQuantity);
+    } else if (quantity < 1) {
+      setQuantity(1);
+    }
+  }, [maxAllowedQuantity, currentPlanId]);
+
   const planPrice = currentPlan ? (Number(currentPlan.price) || 0) : 0;
-  const finalPrice = Math.max(0, planPrice - couponDiscount);
+  const totalPlanPrice = planPrice * quantity;
+  const finalPrice = Math.max(0, totalPlanPrice - couponDiscount);
 
   // Xử lý áp dụng mã coupon
   const handleApplyCoupon = async () => {
@@ -628,9 +653,18 @@ export default function RegistrationForm({
 
     setEmailError('');
 
+    if (isSoldOut) {
+      setRegError(`Gói "${currentPlan?.name}" hiện đã hết chỗ (Sold Out). Vui lòng chọn gói khác!`);
+      return;
+    }
+    if (quantity > maxAllowedQuantity) {
+      setRegError(`Số lượng đặt (${quantity} gói) vượt quá giới hạn cho phép (${maxAllowedQuantity} gói) của gói này!`);
+      return;
+    }
+
     // Nếu là gói nhiều người và chưa có thành viên nào trong danh sách,
     // tự động lấy thông tin người mua đưa vào thành viên 1 để người mua không phải gõ lại
-    const maxPeople = Number(currentPlan?.people) || 1;
+    const maxPeople = (Number(currentPlan?.people) || 1) * quantity;
     if (maxPeople > 1 && members.length === 0) {
       setMembers([
         {
@@ -687,7 +721,7 @@ export default function RegistrationForm({
           cancelUrl: window.location.href,
           items: [
             {
-              name: currentPlan?.name || 'Vé Workshop Tò He',
+              name: `${currentPlan?.name || 'Vé Workshop Tò He'}${quantity > 1 ? ` (x${quantity} vé)` : ''}`,
               quantity: 1,
               price: targetPrice || finalPrice
             }
@@ -824,7 +858,7 @@ export default function RegistrationForm({
       const validEmail = email.trim() || `${cleanPhone || 'khach'}@tohenguahe.vn`;
       const validPlanId = currentPlan && !String(currentPlan.id).startsWith('default') ? currentPlan.id : null;
 
-      const maxPeople = Number(currentPlan?.people) || 1;
+      const maxPeople = (Number(currentPlan?.people) || 1) * quantity;
       const isMulti = maxPeople > 1;
 
       // Kiểm tra danh sách thành viên nếu là gói nhiều người
@@ -891,10 +925,11 @@ export default function RegistrationForm({
         const { data: bookingResult, error: bookingErr } = await supabase.rpc('create_booking', {
           p_buyer_name: trimmedName,
           p_buyer_phone: cleanPhone,
-          p_buyer_email: validEmail,
           p_plan_id: validPlanId,
+          p_buyer_email: validEmail,
           p_coupon_id: appliedCouponId || null,
-          p_members: memberPayloads
+          p_members: memberPayloads,
+          p_quantity: quantity
         });
 
         if (bookingErr) {
@@ -1513,6 +1548,55 @@ export default function RegistrationForm({
                       </div>
                     </div>
 
+                    {/* Trạng thái slot & Giới hạn */}
+                    {isSoldOut ? (
+                      <div className="alert alert-error" style={{ marginBottom: '1rem', padding: '0.65rem 0.95rem', fontSize: '0.85rem' }}>
+                        <AlertCircle size={16} />
+                        <span>Gói <strong>{currentPlan.name}</strong> hiện đã hết chỗ (Sold Out). Vui lòng chọn gói khác!</span>
+                      </div>
+                    ) : remainingSlots <= 5 && remainingSlots > 0 ? (
+                      <div style={{ marginBottom: '0.85rem', padding: '0.5rem 0.85rem', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#f59e0b', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+                        <Sparkles size={15} />
+                        <span>🔥 Nhanh tay! Chỉ còn {remainingSlots} suất cuối cùng cho gói này!</span>
+                      </div>
+                    ) : null}
+
+                    {/* Bộ chọn số lượng vé (Quantity Selector) */}
+                    {maxPerOrder > 1 && !isSoldOut && (
+                      <div className="form-group" style={{ marginBottom: '1rem' }}>
+                        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span>Số lượng vé muốn đặt *</span>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                            (Tối đa {maxAllowedQuantity} vé / đơn)
+                          </span>
+                        </label>
+                        <div className="quantity-selector-box">
+                          <button
+                            type="button"
+                            className="btn-qty"
+                            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                            disabled={quantity <= 1 || isSoldOut}
+                            aria-label="Giảm số lượng vé"
+                          >
+                            –
+                          </button>
+                          <span className="qty-number">{quantity}</span>
+                          <button
+                            type="button"
+                            className="btn-qty"
+                            onClick={() => setQuantity((q) => Math.min(maxAllowedQuantity, q + 1))}
+                            disabled={quantity >= maxAllowedQuantity || isSoldOut}
+                            aria-label="Tăng số lượng vé"
+                          >
+                            +
+                          </button>
+                          <div className="qty-subtotal">
+                            = {(planPrice * quantity).toLocaleString('vi-VN')} đ
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Khung quyền lợi gói */}
                     <div className="plan-perks-box">
                       <div className="plan-perks-header">
@@ -1636,7 +1720,9 @@ export default function RegistrationForm({
             {/* Price Estimation Row */}
             <div className="tab1-price-estimate-box">
               <div className="tab1-price-label-col">
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Số tiền thanh toán dự kiến:</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  Số tiền thanh toán dự kiến {quantity > 1 ? `(${quantity} vé)` : ''}:
+                </div>
                 {couponDiscount > 0 && (
                   <div style={{ fontSize: '0.78rem', color: '#10b981' }}>
                     Đã áp dụng mã {appliedCoupon} (-{couponDiscount.toLocaleString('vi-VN')} đ)
@@ -1694,8 +1780,8 @@ export default function RegistrationForm({
                 <span className="confirm-value">{currentPlan.tohe || 1} tác phẩm</span>
               </div>
 
-              {/* BƯỚC 2: KIỂM TRA VÉ NHIỀU NGƯỜI (currentPlan.people > 1) */}
-              {(Number(currentPlan?.people) || 1) > 1 && (
+              {/* BƯỚC 2: KIỂM TRA VÉ NHIỀU NGƯỜI ((currentPlan.people * quantity) > 1) */}
+              {((Number(currentPlan?.people) || 1) * quantity) > 1 && (
                 <div className="members-confirm-panel" style={{ marginTop: '1.75rem' }}>
                   <div className="members-panel-header">
                     <div className="members-title-group">
@@ -1703,8 +1789,8 @@ export default function RegistrationForm({
                       <span className="confirm-section-title" style={{ margin: 0 }}>
                         3. Danh sách thành viên tham gia
                       </span>
-                      <span className={`members-count-pill ${members.length === (Number(currentPlan?.people) || 1) ? 'full' : 'pending'}`}>
-                        {members.length}/{Number(currentPlan?.people) || 1} người
+                      <span className={`members-count-pill ${members.length === ((Number(currentPlan?.people) || 1) * quantity) ? 'full' : 'pending'}`}>
+                        {members.length}/{(Number(currentPlan?.people) || 1) * quantity} người
                       </span>
                     </div>
 
@@ -1719,7 +1805,7 @@ export default function RegistrationForm({
                         <span>Copy thông tin người mua</span>
                       </button>
 
-                      {members.length < (Number(currentPlan?.people) || 1) && (
+                      {members.length < ((Number(currentPlan?.people) || 1) * quantity) && (
                         <button
                           type="button"
                           className="btn-member-tool add-member"
@@ -1872,9 +1958,9 @@ export default function RegistrationForm({
                     )}
                   </div>
 
-                  {members.length < (Number(currentPlan?.people) || 1) && (
+                  {members.length < ((Number(currentPlan?.people) || 1) * quantity) && (
                     <div className="members-note-alert" style={{ color: '#f59e0b', fontWeight: 600 }}>
-                      ⚠️ Gói <strong>{currentPlan.name}</strong> gồm <strong>{Number(currentPlan?.people) || 1} người</strong>. Bạn cần nhập đủ {Number(currentPlan?.people) || 1} thành viên trước khi sang bước thanh toán (hiện có: {members.length}/{Number(currentPlan?.people) || 1}).
+                      ⚠️ Gói <strong>{currentPlan.name}</strong> {quantity > 1 ? `x${quantity}` : ''} gồm <strong>{(Number(currentPlan?.people) || 1) * quantity} người</strong>. Bạn cần nhập đủ {(Number(currentPlan?.people) || 1) * quantity} thành viên trước khi sang bước thanh toán (hiện có: {members.length}/{(Number(currentPlan?.people) || 1) * quantity}).
                     </div>
                   )}
                 </div>
@@ -1882,12 +1968,22 @@ export default function RegistrationForm({
 
               <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
                 <CreditCard size={18} />
-                <span>{(Number(currentPlan?.people) || 1) > 1 ? '4' : '3'}. Chi tiết chi phí</span>
+                <span>{((Number(currentPlan?.people) || 1) * quantity) > 1 ? '4' : '3'}. Chi tiết chi phí</span>
+              </div>
+              <div className="confirm-row">
+                <span className="confirm-label">Gói trải nghiệm:</span>
+                <span className="confirm-value">{currentPlan?.name} {quantity > 1 ? `(x${quantity} vé)` : ''}</span>
               </div>
               <div className="confirm-row">
                 <span className="confirm-label">Đơn giá gói:</span>
                 <span className="confirm-value">{planPrice.toLocaleString('vi-VN')} đ</span>
               </div>
+              {quantity > 1 && (
+                <div className="confirm-row">
+                  <span className="confirm-label">Tạm tính ({quantity} vé):</span>
+                  <span className="confirm-value">{totalPlanPrice.toLocaleString('vi-VN')} đ</span>
+                </div>
+              )}
               {couponDiscount > 0 && (
                 <div className="confirm-row">
                   <span className="confirm-label">Ưu đãi giảm giá ({appliedCoupon}):</span>

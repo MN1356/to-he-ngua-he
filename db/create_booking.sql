@@ -166,15 +166,13 @@ BEGIN
         phone,
         email,
         plan_id,
-        group_id,
-        payment_id
+        group_id
       ) VALUES (
         COALESCE(NULLIF(TRIM(v_mem->>'name'), ''), p_buyer_name),
         COALESCE(NULLIF(TRIM(v_mem->>'phone'), ''), p_buyer_phone),
         COALESCE(NULLIF(TRIM(v_mem->>'email'), ''), p_buyer_email),
         p_plan_id,
-        v_group_id,
-        v_payment_id
+        v_group_id
       );
       v_inserted_count := v_inserted_count + 1;
       EXIT WHEN v_inserted_count >= v_total_people;
@@ -188,15 +186,13 @@ BEGIN
       phone,
       email,
       plan_id,
-      group_id,
-      payment_id
+      group_id
     ) VALUES (
       CASE WHEN v_inserted_count = 0 THEN p_buyer_name ELSE p_buyer_name || ' (Người đi cùng ' || v_inserted_count || ')' END,
       p_buyer_phone,
       p_buyer_email,
       p_plan_id,
-      v_group_id,
-      v_payment_id
+      v_group_id
     );
     v_inserted_count := v_inserted_count + 1;
   END LOOP;
@@ -249,27 +245,31 @@ BEGIN
     WHERE id = v_payment.coupon_id AND remaining IS NOT NULL;
   END IF;
 
-  -- 3. Xác định gói và số lượng để hoàn lại slot (remaining) cho bảng plan
-  SELECT plan_id, COUNT(*) INTO v_plan_id, v_reg_count
-  FROM public.registration 
-  WHERE payment_id = v_payment.id 
-  GROUP BY plan_id 
-  LIMIT 1;
+  -- 3. Xác định gói và số lượng để hoàn lại slot (remaining) cho bảng plan (liên kết qua group_id)
+  IF v_payment.group_id IS NOT NULL AND v_payment.group_id <> '' THEN
+    SELECT plan_id, COUNT(*) INTO v_plan_id, v_reg_count
+    FROM public.registration 
+    WHERE group_id = v_payment.group_id 
+    GROUP BY plan_id 
+    LIMIT 1;
 
-  IF v_plan_id IS NOT NULL THEN
-    SELECT COALESCE(people, 1) INTO v_plan_people FROM public.plan WHERE id = v_plan_id;
-    -- Số gói đã mua = tổng số người đăng ký / số người mỗi gói
-    IF v_plan_people > 0 AND v_reg_count > 0 THEN
-      v_quantity_to_refund := GREATEST(1, CEIL(v_reg_count::numeric / v_plan_people));
+    IF v_plan_id IS NOT NULL THEN
+      SELECT COALESCE(people, 1) INTO v_plan_people FROM public.plan WHERE id = v_plan_id;
+      -- Số gói đã mua = tổng số người đăng ký / số người mỗi gói
+      IF v_plan_people > 0 AND v_reg_count > 0 THEN
+        v_quantity_to_refund := GREATEST(1, CEIL(v_reg_count::numeric / v_plan_people));
+      END IF;
+
+      UPDATE public.plan 
+      SET remaining = remaining + v_quantity_to_refund 
+      WHERE id = v_plan_id AND remaining IS NOT NULL;
     END IF;
 
-    UPDATE public.plan 
-    SET remaining = remaining + v_quantity_to_refund 
-    WHERE id = v_plan_id AND remaining IS NOT NULL;
+    -- 4. Xóa registration theo group_id
+    DELETE FROM public.registration WHERE group_id = v_payment.group_id;
   END IF;
 
-  -- 4. Xóa registration và payment
-  DELETE FROM public.registration WHERE payment_id = v_payment.id;
+  -- Xóa payment
   DELETE FROM public.payment WHERE id = v_payment.id;
 
   RETURN true;

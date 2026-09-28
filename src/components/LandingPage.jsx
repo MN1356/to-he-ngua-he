@@ -1767,16 +1767,37 @@ export default function LandingPage({
                       })}
                     </ul>
 
+                    {plan.remaining !== undefined && plan.remaining !== null && (
+                      <div className="plan-remaining-badge-wrap" style={{ margin: '0.6rem 0 0.8rem', textAlign: 'center' }}>
+                        {Number(plan.remaining) <= 0 ? (
+                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#ef4444', fontSize: '0.8rem', fontWeight: '700' }}>
+                            Đã hết chỗ (Sold Out)
+                          </span>
+                        ) : Number(plan.remaining) <= 5 ? (
+                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.4)', color: '#f59e0b', fontSize: '0.8rem', fontWeight: '700' }}>
+                            🔥 Chỉ còn {plan.remaining} slot!
+                          </span>
+                        ) : (
+                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid var(--card-border)', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: '600' }}>
+                            Còn lại: {plan.remaining} slot
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <button 
                       type="button"
-                      className="btn-select-plan"
+                      className={`btn-select-plan ${Number(plan.remaining) <= 0 ? 'disabled' : ''}`}
+                      disabled={Number(plan.remaining) <= 0}
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleSelectPlan(plan.id);
+                        if (plan.remaining === undefined || plan.remaining === null || Number(plan.remaining) > 0) {
+                          handleSelectPlan(plan.id);
+                        }
                       }}
                     >
-                      <span>{isSelected ? 'Đã chọn' : 'Chọn gói'}</span>
-                      <ArrowRight size={16} className="btn-icon-arrow" />
+                      <span>{Number(plan.remaining) <= 0 ? 'Đã hết vé' : isSelected ? 'Đã chọn' : 'Chọn gói'}</span>
+                      {(!plan.remaining || Number(plan.remaining) > 0) && <ArrowRight size={16} className="btn-icon-arrow" />}
                     </button>
                   </div>
                 );

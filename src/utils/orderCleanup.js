@@ -18,7 +18,7 @@ export async function cleanupExpiredOrders() {
     // 1. Lấy danh sách payment chưa thanh toán quá 24h
     const { data: expiredPayments, error: payFetchErr } = await supabase
       .from('payment')
-      .select('id, buyer_name, created_at')
+      .select('id, group_id, buyer_name, created_at')
       .eq('paid', false)
       .lt('created_at', cutoffTime);
 
@@ -32,16 +32,19 @@ export async function cleanupExpiredOrders() {
 
     if (expiredPayments && expiredPayments.length > 0) {
       const paymentIds = expiredPayments.map((p) => p.id);
+      const groupIds = expiredPayments.map((p) => p.group_id).filter(Boolean);
 
-      // 2. Xóa registration tương ứng
-      const { data: delRegData, error: regDelErr } = await supabase
-        .from('registration')
-        .delete()
-        .in('payment_id', paymentIds)
-        .select('id');
+      // 2. Xóa registration tương ứng theo group_id
+      if (groupIds.length > 0) {
+        const { data: delRegData, error: regDelErr } = await supabase
+          .from('registration')
+          .delete()
+          .in('group_id', groupIds)
+          .select('id');
 
-      if (!regDelErr && delRegData) {
-        deletedRegsCount += delRegData.length;
+        if (!regDelErr && delRegData) {
+          deletedRegsCount += delRegData.length;
+        }
       }
 
       // 3. Xóa payment chưa thanh toán
@@ -56,12 +59,12 @@ export async function cleanupExpiredOrders() {
       }
     }
 
-    // 4. Dọn dẹp đăng ký mồ côi (không có payment_id) quá 24h
+    // 4. Dọn dẹp đăng ký mồ côi (không có group_id) quá 24h
     try {
       const { data: orphanRegs, error: orphanErr } = await supabase
         .from('registration')
         .delete()
-        .is('payment_id', null)
+        .is('group_id', null)
         .lt('created_at', cutoffTime)
         .select('id');
 
