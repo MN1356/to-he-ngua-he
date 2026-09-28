@@ -160,7 +160,14 @@ export default async function handler(req, res) {
       throw new Error('Không tìm thấy phương thức tạo link thanh toán trên SDK payOS');
     }
 
-    return res.status(200).json(paymentLink);
+    const qrLink = paymentLink?.bin && paymentLink?.accountNumber
+      ? `https://img.vietqr.io/image/${paymentLink.bin}-${paymentLink.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(paymentLink.description || '')}&amount=${paymentLink.amount}`
+      : null;
+
+    return res.status(200).json({
+      ...paymentLink,
+      qrLink
+    });
   } catch (error) {
     console.error('Lỗi khi tạo payment link payOS:', error);
     return res.status(500).json({
