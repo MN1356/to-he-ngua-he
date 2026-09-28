@@ -848,11 +848,35 @@ export default function RegistrationForm({
           }
         };
 
-        const payos = window.PayOSCheckout.upayOSOS(payosConfig);
-        payos.open();
-        payosInstanceRef.current = payos;
+        if (window.PayOSCheckout && typeof window.PayOSCheckout.usePayOS === 'function') {
+          const payos = window.PayOSCheckout.usePayOS(payosConfig);
+          payos.open();
+          payosInstanceRef.current = payos;
+        } else {
+          // Fallback chèn iframe trực tiếp nếu SDK khởi tạo chậm
+          const iframe = document.createElement('iframe');
+          iframe.src = `${payosCheckoutUrl.replace('/web/', '/embedded/')}?redirect_uri=${encodeURIComponent(window.location.href)}`;
+          iframe.style.width = '100%';
+          iframe.style.height = '600px';
+          iframe.style.border = 'none';
+          iframe.allow = 'clipboard-write';
+          container.appendChild(iframe);
+        }
       } catch (err) {
         console.error('Lỗi khi mở form payOS:', err);
+        // Fallback khẩn cấp nếu có ngoại lệ
+        try {
+          const container = document.getElementById('payos-checkout-container');
+          if (container && !container.querySelector('iframe')) {
+            const iframe = document.createElement('iframe');
+            iframe.src = `${payosCheckoutUrl.replace('/web/', '/embedded/')}?redirect_uri=${encodeURIComponent(window.location.href)}`;
+            iframe.style.width = '100%';
+            iframe.style.height = '600px';
+            iframe.style.border = 'none';
+            iframe.allow = 'clipboard-write';
+            container.appendChild(iframe);
+          }
+        } catch (fallbackErr) {}
       }
     };
 
@@ -2432,6 +2456,36 @@ export default function RegistrationForm({
                       className="payos-embedded-wrapper"
                       style={{ display: payosCheckoutUrl ? 'block' : 'none' }}
                     >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: '0.65rem',
+                          padding: '0 0.25rem'
+                        }}
+                      >
+                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                          Quét mã QR payOS để thanh toán
+                        </div>
+                        <a
+                          href={payosCheckoutUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            fontSize: '0.82rem',
+                            color: 'var(--accent-gold, #c89b3c)',
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            fontWeight: 500
+                          }}
+                        >
+                          <span>Mở tab riêng</span>
+                          <ExternalLink size={13} />
+                        </a>
+                      </div>
                       <div id="payos-checkout-container" className="payos-checkout-container" />
                     </div>
 
