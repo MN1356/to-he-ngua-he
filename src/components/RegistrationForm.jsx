@@ -2907,34 +2907,6 @@ export default function RegistrationForm({
                         </button>
                       )}
 
-                      {/* Chế độ giả lập test */}
-                      <div className="payOS-dev-box" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-                        <span className="payOS-dev-text">
-                          <Zap size={14} />
-                          <span>Thử nghiệm:</span>
-                        </span>
-                        <button
-                          type="button"
-                          className="btn-payOS-simulate"
-                          onClick={() => setpayOSReceived((prev) => !prev)}
-                        >
-                          {payOSReceived ? '🔄 Chờ chuyển tiền' : '⚡ Giả lập thanh toán'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-payOS-simulate"
-                          onClick={() => setElapsedSeconds((prev) => (prev >= 300 ? 0 : 300))}
-                        >
-                          {isManualAllowed ? '⏱️ Đặt lại 5 phút' : '⏩ Giả lập qua 5 phút'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-payOS-simulate"
-                          onClick={() => setElapsedSeconds((prev) => (prev >= 1800 ? 0 : 1800))}
-                        >
-                          {isOrderExpired ? '⏱️ Đặt lại 30 phút' : '⏩ Giả lập hết hạn 30p'}
-                        </button>
-                      </div>
                     </div>
                   </>
                 )}

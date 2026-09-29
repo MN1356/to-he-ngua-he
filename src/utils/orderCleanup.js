@@ -13,8 +13,8 @@ export async function cleanupExpiredOrders() {
   }
 
   try {
-    // Thời hạn tối đa: 30 phút tính từ thời điểm tạo đơn (create_booking)
-    const cutoffTime = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    // Thời hạn tối đa: 15 phút tính từ thời điểm tạo đơn (create_booking)
+    const cutoffTime = new Date(Date.now() - 15 * 60 * 1000).toISOString();
 
     // 1. Lấy danh sách payment chưa thanh toán quá 30 phút
     const { data: expiredPayments, error: payFetchErr } = await supabase
