@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import { triggerAutoCleanupThrottled } from '../utils/orderCleanup';
-import { parsePlanDescLines } from './LandingPage';
+import { parsePlanDescLines, sortWorkshopPlans } from './LandingPage';
 import {
   Users,
   Check,
@@ -27,7 +27,8 @@ import {
   Mail,
   ReceiptText,
   ExternalLink,
-  Lock
+  Lock,
+  ChevronDown
 } from 'lucide-react';
 
 const DRAFT_STORAGE_KEY = 'tohe_registration_draft';
@@ -152,6 +153,27 @@ export default function RegistrationForm({
   const [copiedField, setCopiedField] = useState('');
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [payOSReceived, setpayOSReceived] = useState(false);
+  const [isConfirmed, setIsConfirmed] = useState(false);
+  const [isPlanDropdownOpen, setIsPlanDropdownOpen] = useState(false);
+  const planDropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (!isPlanDropdownOpen) return;
+    const handleClickOutside = (e) => {
+      if (planDropdownRef.current && !planDropdownRef.current.contains(e.target)) {
+        setIsPlanDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsPlanDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isPlanDropdownOpen]);
 
   // 2 Tab phương thức ở Bước 3: 'default' (Mặc định - Tự động payOS) vs 'manual' (Duyệt thủ công)
   const [paymentSubTab, setPaymentSubTab] = useState('default');
@@ -556,10 +578,13 @@ export default function RegistrationForm({
     };
   }, [currentTab, pendingOrder?.paymentId, orderCode, paymentConfirmed]);
 
+  // Sắp xếp các gói theo đúng thứ tự: Early Bird -> 3 gói Regular (Đơn -> Couple -> Nhóm) -> Premium
+  const sortedPlans = React.useMemo(() => sortWorkshopPlans(plans), [plans]);
+
   // Gói dịch vụ hiện tại (không dùng mock fallback)
   const currentPlan =
-    plans.find((p) => p.id === currentPlanId) ||
-    (plans && plans.length > 0 ? plans[0] : null);
+    sortedPlans.find((p) => p.id === currentPlanId) ||
+    (sortedPlans && sortedPlans.length > 0 ? sortedPlans[0] : null);
 
   const maxPerOrder = Number(currentPlan?.max_per_order) || 1;
   const remainingSlots =
@@ -976,6 +1001,10 @@ export default function RegistrationForm({
   // Bước 2 -> Bước 3: Đăng ký thì THÊM LUÔN THÔNG TIN VÀO CẢ 2 BẢNG (payment, registration)
   const handleConfirmAndPay = async () => {
     try {
+      if (!isConfirmed) {
+        throw new Error('Vui lòng tích chọn xác nhận đã kiểm tra thông tin trước khi tiếp tục!');
+      }
+
       setSubmitting(true);
       setRegError('');
 
@@ -1479,7 +1508,7 @@ export default function RegistrationForm({
           <span className="ornament-line" />
         </div>
         <p className="section-desc">
-          Quy trình 3 bước đơn giản: Chọn gói, xác nhận thông tin và thanh toán quét mã payOS nhanh chóng.
+          Quy trình đăng kí 3 bước đơn giản: Chọn gói trải nghiệm, xác nhận thông tin và thanh toán nhanh chóng
         </p>
       </div>
 
@@ -1501,8 +1530,8 @@ export default function RegistrationForm({
               {currentTab > 1 ? <Check size={18} /> : 1}
             </div>
             <span className="step-title">
-              <span className="step-title-full">1. Thông tin</span>
-              <span className="step-title-short">1. Thông tin</span>
+              <span className="step-title-full">Thông tin</span>
+              <span className="step-title-short">Thông tin</span>
             </span>
           </button>
 
@@ -1521,8 +1550,8 @@ export default function RegistrationForm({
               {currentTab > 2 ? <Check size={18} /> : 2}
             </div>
             <span className="step-title">
-              <span className="step-title-full">2. Xác nhận</span>
-              <span className="step-title-short">2. Xác nhận</span>
+              <span className="step-title-full">Xác nhận</span>
+              <span className="step-title-short">Xác nhận</span>
             </span>
           </button>
 
@@ -1536,8 +1565,8 @@ export default function RegistrationForm({
               {paymentConfirmed ? <Check size={18} /> : 3}
             </div>
             <span className="step-title">
-              <span className="step-title-full">3. Thanh toán</span>
-              <span className="step-title-short">3. Thanh toán</span>
+              <span className="step-title-full">Thanh toán</span>
+              <span className="step-title-short">Thanh toán</span>
             </span>
           </button>
         </div>
@@ -1553,21 +1582,6 @@ export default function RegistrationForm({
         <div className="card-traditional-corner top-right" aria-hidden="true" />
         <div className="card-traditional-corner bottom-left" aria-hidden="true" />
         <div className="card-traditional-corner bottom-right" aria-hidden="true" />
-
-        {/* Thanh công cụ phụ: Nút Xóa toàn bộ form (chỉ hiện khi chưa thanh toán thành công) */}
-        {!paymentConfirmed && (
-          <div className="form-clear-bar">
-            <button
-              type="button"
-              className="btn-clear-entire-form"
-              onClick={handleClearWholeForm}
-              title="Xóa toàn bộ dữ liệu đã nhập trên form và đặt lại từ đầu"
-            >
-              <RotateCcw size={13} />
-              <span>Xóa toàn bộ form</span>
-            </button>
-          </div>
-        )}
 
         {regError && (
           <div className="alert alert-error" style={{ marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -1658,12 +1672,11 @@ export default function RegistrationForm({
               {/* Cột 1 (Bên trái): Thông tin người đặt */}
               <div className="tab1-col-left">
                 <h4 className="tab1-col-title">
-                  <Users size={16} />
-                  <span>1. Thông tin người đặt</span>
+                  <span>Thông tin người đặt</span>
                 </h4>
 
                 <div className="form-group">
-                  <label>Họ và tên *</label>
+                  <label>Họ và tên <span className="req">*</span></label>
                   <div className="input-wrapper">
                     <input
                       type="text"
@@ -1697,7 +1710,7 @@ export default function RegistrationForm({
                 </div>
 
                 <div className="form-group">
-                  <label>Số điện thoại liên hệ *</label>
+                  <label>Số điện thoại liên hệ <span className="req">*</span></label>
                   <div className="input-wrapper">
                     <input
                       type="tel"
@@ -1761,13 +1774,99 @@ export default function RegistrationForm({
                     </div>
                   )}
                 </div>
+
+                {/* Nút Xóa toàn bộ form đặt dưới ô điền email */}
+                {!paymentConfirmed && (
+                  <div style={{ marginTop: '0.25rem' }}>
+                    <button
+                      type="button"
+                      className="btn-clear-entire-form"
+                      onClick={handleClearWholeForm}
+                      title="Xóa toàn bộ dữ liệu đã nhập trên form và đặt lại từ đầu"
+                    >
+                      <RotateCcw size={13} />
+                      <span>Xóa toàn bộ form</span>
+                    </button>
+                  </div>
+                )}
+                {/* Khối Mã ưu đãi & Số tiền thanh toán dự kiến đặt dưới email, sát nhau */}
+                <div className="tab1-checkout-group">
+                  {/* Mã ưu đãi */}
+                  <div className="tab1-coupon-col">
+                    <label className="tab1-bottom-label">Mã ưu đãi</label>
+                    <div className="tab1-coupon-input-row">
+                      <div className="input-wrapper" style={{ flex: 1 }}>
+                        <Tag size={15} className="input-icon" />
+                        <input
+                          type="text"
+                          placeholder=""
+                          className="form-input"
+                          value={couponInput}
+                          onChange={(e) => setCouponInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleApplyCoupon();
+                            }
+                          }}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-apply-coupon"
+                        onClick={handleApplyCoupon}
+                        disabled={checkingCoupon}
+                      >
+                        {checkingCoupon ? '...' : 'Áp dụng'}
+                      </button>
+                    </div>
+
+                    {couponMsg.text && (
+                      <div className="coupon-msg-row">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          {couponMsg.type === 'success' ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                          <span>{couponMsg.text}</span>
+                        </div>
+                        {couponMsg.type === 'success' && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveCoupon}
+                            className="btn-remove-coupon"
+                          >
+                            Gỡ bỏ mã
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Số tiền thanh toán dự kiến đặt sát ngay dưới mã ưu đãi */}
+                  <div className="tab1-price-col">
+                    <label className="tab1-bottom-label">
+                      Số tiền thanh toán dự kiến {quantity > 1 ? `(${quantity} vé)` : ''}
+                    </label>
+                    <div className="tab1-price-estimate-box">
+                      <div className="tab1-price-meta">
+                        {couponDiscount > 0 ? (
+                          <span className="price-discount-tag">
+                            Mã {appliedCoupon} (-{couponDiscount.toLocaleString('vi-VN')} đ)
+                          </span>
+                        ) : (
+                          <span className="price-standard-tag">Tổng tạm tính</span>
+                        )}
+                      </div>
+                      <div className="tab1-price-val">
+                        {finalPrice.toLocaleString('vi-VN')} <span className="tab1-currency">VNĐ</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Cột 2 (Bên phải): Gói mong muốn & Quyền lợi chi tiết */}
               <div className="tab1-col-right">
                 <h4 className="tab1-col-title">
-                  <Palette size={16} />
-                  <span>2. Gói trải nghiệm & Quyền lợi</span>
+                  <span>Gói trải nghiệm</span>
                 </h4>
 
                 {(!currentPlan || plans.length === 0) ? (
@@ -1790,85 +1889,102 @@ export default function RegistrationForm({
                   </div>
                 ) : (
                   <>
-                    <div className="form-group">
-                      <label>Gói trải nghiệm mong muốn *</label>
-                      <div className="input-wrapper">
-                        <select
-                          className="form-input"
-                          value={currentPlanId}
-                          onChange={(e) => {
-                            setCurrentPlanId(e.target.value);
-                            if (onSelectPlan) onSelectPlan(e.target.value);
-                          }}
-                          style={{ background: 'var(--input-bg)', color: 'var(--text-main)', fontWeight: '600' }}
+                    {/* Hàng chọn gói và số lượng vé đặt cạnh nhau gọn gàng */}
+                    <div className="tab1-package-row">
+                      <div className="form-group tab1-plan-select-group" ref={planDropdownRef} style={{ marginBottom: 0, position: 'relative' }}>
+                        <label>Gói trải nghiệm mong muốn <span className="req">*</span></label>
+                        <button
+                          type="button"
+                          className={`form-input custom-plan-select-trigger ${isPlanDropdownOpen ? 'is-open' : ''}`}
+                          onClick={() => setIsPlanDropdownOpen((prev) => !prev)}
+                          aria-haspopup="listbox"
+                          aria-expanded={isPlanDropdownOpen}
                         >
-                          {plans.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} — {Number(p.price).toLocaleString('vi-VN')} đ
-                            </option>
-                          ))}
-                        </select>
+                          <span className="selected-plan-name">
+                            {currentPlan?.name || sortedPlans.find(p => p.id === currentPlanId)?.name || 'Chọn gói trải nghiệm'}
+                          </span>
+                          <ChevronDown
+                            size={18}
+                            className={`plan-select-chevron ${isPlanDropdownOpen ? 'open' : ''}`}
+                          />
+                        </button>
+
+                        {isPlanDropdownOpen && (
+                          <div className="custom-plan-dropdown-menu" role="listbox">
+                            {sortedPlans.map((p) => {
+                              const isSelected = p.id === currentPlanId;
+                              return (
+                                <div
+                                  key={p.id}
+                                  role="option"
+                                  aria-selected={isSelected}
+                                  className={`custom-plan-dropdown-item ${isSelected ? 'selected' : ''}`}
+                                  onClick={() => {
+                                    setCurrentPlanId(p.id);
+                                    if (onSelectPlan) onSelectPlan(p.id);
+                                    setIsPlanDropdownOpen(false);
+                                  }}
+                                >
+                                  <span>{p.name}</span>
+                                  {isSelected && <Check size={16} className="plan-check-icon" />}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
+
+                      {/* Bộ chọn số lượng vé (Quantity Selector) */}
+                      {maxPerOrder > 1 && !isSoldOut && (
+                        <div className="form-group tab1-qty-group" style={{ marginBottom: 0 }}>
+                          <label>Số lượng vé <span className="req">*</span></label>
+                          <div className="quantity-selector-box compact">
+                            <button
+                              type="button"
+                              className="btn-qty"
+                              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                              disabled={quantity <= 1 || isSoldOut}
+                              aria-label="Giảm số lượng vé"
+                            >
+                              –
+                            </button>
+                            <span className="qty-number">{quantity}</span>
+                            <button
+                              type="button"
+                              className="btn-qty"
+                              onClick={() => setQuantity((q) => Math.min(maxAllowedQuantity, q + 1))}
+                              disabled={quantity >= maxAllowedQuantity || isSoldOut}
+                              aria-label="Tăng số lượng vé"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Trạng thái slot & Giới hạn */}
-                    {isSoldOut ? (
-                      <div className="alert alert-error" style={{ marginBottom: '1rem', padding: '0.65rem 0.95rem', fontSize: '0.85rem' }}>
+                    {isSoldOut && (
+                      <div className="alert alert-error" style={{ marginBottom: 0, padding: '0.5rem 0.85rem', fontSize: '0.85rem' }}>
                         <AlertCircle size={16} />
                         <span>Gói <strong>{currentPlan.name}</strong> hiện đã hết chỗ (Sold Out). Vui lòng chọn gói khác!</span>
-                      </div>
-                    ) : remainingSlots <= 5 && remainingSlots > 0 ? (
-                      <div style={{ marginBottom: '0.85rem', padding: '0.5rem 0.85rem', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#f59e0b', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                        <Sparkles size={15} />
-                        <span>🔥 Nhanh tay! Chỉ còn {remainingSlots} suất cuối cùng cho gói này!</span>
-                      </div>
-                    ) : null}
-
-                    {/* Bộ chọn số lượng vé (Quantity Selector) */}
-                    {maxPerOrder > 1 && !isSoldOut && (
-                      <div className="form-group" style={{ marginBottom: '1rem' }}>
-                        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span>Số lượng vé muốn đặt *</span>
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                            (Tối đa {maxAllowedQuantity} vé / đơn)
-                          </span>
-                        </label>
-                        <div className="quantity-selector-box">
-                          <button
-                            type="button"
-                            className="btn-qty"
-                            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                            disabled={quantity <= 1 || isSoldOut}
-                            aria-label="Giảm số lượng vé"
-                          >
-                            –
-                          </button>
-                          <span className="qty-number">{quantity}</span>
-                          <button
-                            type="button"
-                            className="btn-qty"
-                            onClick={() => setQuantity((q) => Math.min(maxAllowedQuantity, q + 1))}
-                            disabled={quantity >= maxAllowedQuantity || isSoldOut}
-                            aria-label="Tăng số lượng vé"
-                          >
-                            +
-                          </button>
-                          <div className="qty-subtotal">
-                            = {(planPrice * quantity).toLocaleString('vi-VN')} đ
-                          </div>
-                        </div>
                       </div>
                     )}
 
                     {/* Khung quyền lợi gói */}
                     <div className="plan-perks-box">
                       <div className="plan-perks-header">
-                        <span className="plan-perks-badge">Chi tiết quyền lợi</span>
+                        <div className="plan-perks-header-left">
+                          <span className="plan-perks-badge">Chi tiết quyền lợi</span>
+                          <span className="plan-perks-people-badge">
+                            {currentPlan.people || 1} <Users size={13} />
+                          </span>
+                        </div>
                         <span className="plan-perks-price">{planPrice.toLocaleString('vi-VN')} đ</span>
                       </div>
 
                       <ul className="plan-desc-list plan-perks-desc-list">
-                        {parsePlanDescLines(currentPlan.description, currentPlan).map((line, lIdx) => {
+                        {parsePlanDescLines(currentPlan.description, currentPlan, { isBookingPage: true }).map((line, lIdx) => {
                           const isBasePerk = line.includes('Các quyền lợi của gói Regular');
                           return (
                             <li key={lIdx} className={`plan-desc-item ${isBasePerk ? 'is-base-perk' : ''}`}>
@@ -1880,120 +1996,9 @@ export default function RegistrationForm({
                           );
                         })}
                       </ul>
-
-                      <div className="plan-perks-list">
-                        <div className="plan-perk-item">
-                          <Users size={15} style={{ color: '#60a5fa' }} />
-                          <span>
-                            <strong>{currentPlan.people || 1}</strong> người tham gia
-                          </span>
-                        </div>
-                        <div className="plan-perk-item">
-                          <Coffee size={15} style={{ color: '#34d399' }} />
-                          <span>
-                            <strong>{currentPlan.drink || 1}</strong> ly nước thơm mát
-                          </span>
-                        </div>
-                        <div className="plan-perk-item">
-                          <Palette size={15} style={{ color: '#f43f5e' }} />
-                          <span>
-                            <strong>{currentPlan.tohe || 1}</strong> tò he mang về
-                          </span>
-                        </div>
-                        <div className="plan-perk-item">
-                          <Sparkles size={15} style={{ color: 'var(--accent-gold)' }} />
-                          <span>Nghệ nhân kèm cặp tận tay</span>
-                        </div>
-                      </div>
                     </div>
                   </>
                 )}
-              </div>
-            </div>
-
-            {/* Phần ưu đãi Coupon (Full-width bên dưới) */}
-            <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-              <label>Mã ưu đãi / Giảm giá (Coupon)</label>
-              <div style={{ display: 'flex', gap: '0.6rem' }}>
-                <div className="input-wrapper" style={{ flex: 1 }}>
-                  <Tag size={16} className="input-icon" />
-                  <input
-                    type="text"
-                    placeholder="VD: TEST, TET2026, HE2026..."
-                    className="form-input"
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleApplyCoupon();
-                      }
-                    }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleApplyCoupon}
-                  disabled={checkingCoupon}
-                  style={{ padding: '0 1.25rem', borderRadius: 'var(--radius-md, 12px)', fontSize: '0.88rem', whiteSpace: 'nowrap' }}
-                >
-                  {checkingCoupon ? 'Đang kiểm tra...' : 'Áp dụng'}
-                </button>
-              </div>
-
-              {couponMsg.text && (
-                <div
-                  style={{
-                    marginTop: '0.5rem',
-                    fontSize: '0.85rem',
-                    color: couponMsg.type === 'success' ? '#10b981' : '#ef4444',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    flexWrap: 'wrap'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    {couponMsg.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
-                    <span>{couponMsg.text}</span>
-                  </div>
-                  {couponMsg.type === 'success' && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveCoupon}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--text-muted)',
-                        fontSize: '0.8rem',
-                        textDecoration: 'underline',
-                        cursor: 'pointer',
-                        padding: '0.1rem 0.3rem'
-                      }}
-                    >
-                      Gỡ bỏ mã
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Price Estimation Row */}
-            <div className="tab1-price-estimate-box">
-              <div className="tab1-price-label-col">
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  Số tiền thanh toán dự kiến {quantity > 1 ? `(${quantity} vé)` : ''}:
-                </div>
-                {couponDiscount > 0 && (
-                  <div style={{ fontSize: '0.78rem', color: '#10b981' }}>
-                    Đã áp dụng mã {appliedCoupon} (-{couponDiscount.toLocaleString('vi-VN')} đ)
-                  </div>
-                )}
-              </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--accent-gold)' }}>
-                {finalPrice.toLocaleString('vi-VN')} <span style={{ fontSize: '0.9rem', fontWeight: '500' }}>VNĐ</span>
               </div>
             </div>
           </form>
@@ -2003,44 +2008,67 @@ export default function RegistrationForm({
         {currentTab === 2 && (
           <div className="tab-pane-fade">
             <div className="confirm-box">
-              <div className="confirm-section-title">
-                <Users size={18} />
-                <span>1. Thông tin người đặt</span>
+              {/* Header tóm tắt đơn đăng ký theo layout mẫu */}
+              <div className="confirm-summary-header">
+                <h3 className="confirm-summary-title">Tóm tắt đơn đăng ký</h3>
+                <p className="confirm-summary-subtitle">Bước 2 – Vui lòng kiểm tra lại trước khi thanh toán.</p>
               </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Họ và tên:</span>
-                <span className="confirm-value">{name}</span>
-              </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Số điện thoại:</span>
-                <span className="confirm-value">{phone}</span>
-              </div>
-              {email && (
-                <div className="confirm-row">
-                  <span className="confirm-label">Email:</span>
-                  <span className="confirm-value">{email}</span>
-                </div>
-              )}
 
-              <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
-                <Palette size={18} />
-                <span>2. Chi tiết gói workshop đã chọn</span>
+              {/* Thẻ tóm tắt gói & chi phí theo layout mẫu */}
+              <div className="confirm-summary-card">
+                <div className="summary-card-top">
+                  <div className="summary-card-plan-name">
+                    {currentPlan?.name} {quantity > 1 ? `(x${quantity} vé)` : ''}
+                  </div>
+                  <div className="summary-card-meta">
+                    {String((Number(currentPlan?.people) || 1) * quantity).padStart(2, '0')} người · {String((Number(currentPlan?.drink) || 1) * quantity).padStart(2, '0')} đồ uống · {String((Number(currentPlan?.tohe) || 1) * quantity).padStart(2, '0')} tác phẩm tò he
+                  </div>
+                  <div className="summary-card-plan-price">
+                    {totalPlanPrice.toLocaleString('vi-VN')}đ
+                  </div>
+                </div>
+
+                <div className="summary-card-divider" />
+
+                {couponDiscount > 0 && (
+                  <div className="summary-card-discount-row">
+                    <span className="summary-discount-label">Ưu đãi giảm giá ({appliedCoupon}):</span>
+                    <span className="summary-discount-val">-{couponDiscount.toLocaleString('vi-VN')}đ</span>
+                  </div>
+                )}
+
+                <div className="summary-card-bottom">
+                  <span className="summary-total-label">Tổng thanh toán</span>
+                  <span className="summary-total-val">{finalPrice.toLocaleString('vi-VN')}đ</span>
+                </div>
               </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Tên gói:</span>
-                <span className="confirm-value">{currentPlan.name}</span>
-              </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Số người tham gia:</span>
-                <span className="confirm-value">{currentPlan.people || 1} người</span>
-              </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Đồ uống kèm theo:</span>
-                <span className="confirm-value">{currentPlan.drink || 1} phần</span>
-              </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Tác phẩm tò he mang về:</span>
-                <span className="confirm-value">{currentPlan.tohe || 1} tác phẩm</span>
+
+              {/* Thông tin cơ bản người đặt & địa điểm giữ nguyên */}
+              <div className="confirm-user-info-grid">
+                <div className="confirm-info-item">
+                  <span className="confirm-info-lbl">Họ tên:</span>
+                  <span className="confirm-info-val">{name}</span>
+                </div>
+                <div className="confirm-info-item">
+                  <span className="confirm-info-lbl">SĐT:</span>
+                  <span className="confirm-info-val">{phone}</span>
+                </div>
+                {email ? (
+                  <div className="confirm-info-item">
+                    <span className="confirm-info-lbl">Email:</span>
+                    <span className="confirm-info-val">{email}</span>
+                  </div>
+                ) : null}
+                <div className="confirm-info-item">
+                  <span className="confirm-info-lbl">Quyền lợi:</span>
+                  <span className="confirm-info-val">
+                    {(Number(currentPlan?.drink) || 1) * quantity} đồ uống, {(Number(currentPlan?.tohe) || 1) * quantity} tác phẩm tò he mang về
+                  </span>
+                </div>
+                <div className="confirm-info-item confirm-info-full">
+                  <span className="confirm-info-lbl">Địa điểm:</span>
+                  <span className="confirm-info-val">Xưởng Cafe, Thor Complex, 456C Bạch Mai, Hà Nội</span>
+                </div>
               </div>
 
               {/* BƯỚC 2: KIỂM TRA VÉ NHIỀU NGƯỜI ((currentPlan.people * quantity) > 1) */}
@@ -2050,7 +2078,7 @@ export default function RegistrationForm({
                     <div className="members-title-group">
                       <Users size={18} className="members-header-icon" />
                       <span className="confirm-section-title" style={{ margin: 0 }}>
-                        3. Danh sách thành viên tham gia
+                        Danh sách thành viên tham gia
                       </span>
                       <span className={`members-count-pill ${members.length === ((Number(currentPlan?.people) || 1) * quantity) ? 'full' : 'pending'}`}>
                         {members.length}/{(Number(currentPlan?.people) || 1) * quantity} người
@@ -2229,36 +2257,21 @@ export default function RegistrationForm({
                 </div>
               )}
 
-              <div className="confirm-section-title" style={{ marginTop: '1.5rem' }}>
-                <CreditCard size={18} />
-                <span>{((Number(currentPlan?.people) || 1) * quantity) > 1 ? '4' : '3'}. Chi tiết chi phí</span>
-              </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Gói trải nghiệm:</span>
-                <span className="confirm-value">{currentPlan?.name} {quantity > 1 ? `(x${quantity} vé)` : ''}</span>
-              </div>
-              <div className="confirm-row">
-                <span className="confirm-label">Đơn giá gói:</span>
-                <span className="confirm-value">{planPrice.toLocaleString('vi-VN')} đ</span>
-              </div>
-              {quantity > 1 && (
-                <div className="confirm-row">
-                  <span className="confirm-label">Tạm tính ({quantity} vé):</span>
-                  <span className="confirm-value">{totalPlanPrice.toLocaleString('vi-VN')} đ</span>
+              {/* Checkbox xác nhận thông tin theo mẫu */}
+              <label className={`confirm-agreement-box ${isConfirmed ? 'is-checked' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={isConfirmed}
+                  onChange={(e) => setIsConfirmed(e.target.checked)}
+                  style={{ display: 'none' }}
+                />
+                <div className="confirm-custom-circle" aria-hidden="true">
+                  {isConfirmed && <Check size={12} strokeWidth={3} style={{ color: '#fff' }} />}
                 </div>
-              )}
-              {couponDiscount > 0 && (
-                <div className="confirm-row">
-                  <span className="confirm-label">Ưu đãi giảm giá ({appliedCoupon}):</span>
-                  <span className="confirm-value" style={{ color: '#10b981' }}>
-                    -{couponDiscount.toLocaleString('vi-VN')} đ
-                  </span>
-                </div>
-              )}
-              <div className="confirm-total-row">
-                <span style={{ fontWeight: '700', fontSize: '1.1rem' }}>Tổng tiền thanh toán:</span>
-                <span className="confirm-total-amount">{finalPrice.toLocaleString('vi-VN')} đ</span>
-              </div>
+                <span className="confirm-agreement-text">
+                  Tôi đã kiểm tra đúng hạng vé, số tiền, nội dung chuyển khoản và đã thực hiện thanh toán.
+                </span>
+              </label>
             </div>
 
             {/* Modal Thêm / Sửa thành viên */}
@@ -2301,7 +2314,7 @@ export default function RegistrationForm({
                     )}
 
                     <div className="form-group" style={{ marginBottom: '0.85rem' }}>
-                      <label>Họ và tên thành viên *</label>
+                      <label>Họ và tên thành viên <span className="req">*</span></label>
                       <input
                         type="text"
                         className="form-input"
@@ -2316,7 +2329,7 @@ export default function RegistrationForm({
                     </div>
 
                     <div className="form-group" style={{ marginBottom: '0.85rem' }}>
-                      <label>Số điện thoại * (10 chữ số)</label>
+                      <label>Số điện thoại <span className="req">*</span> (10 chữ số)</label>
                       <input
                         type="tel"
                         className="form-input"
@@ -2492,12 +2505,14 @@ export default function RegistrationForm({
                         <span style={{ fontWeight: 600, color: payOSReceived ? '#10b981' : 'var(--text-main)' }}>
                           {payOSReceived
                             ? 'Đã nhận thanh toán thành công! Đang kích hoạt vé...'
-                            : 'Đang lắng nghe thanh toán Realtime tự động...'}
+                            : 'Đang chờ duyệt thanh toán'}
                         </span>
                       </div>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        {payOSReceived ? 'Hoàn tất' : 'Chờ biến động số dư'}
-                      </span>
+                      {payOSReceived && (
+                        <span style={{ fontSize: '0.78rem', color: '#10b981', fontWeight: 600 }}>
+                          Hoàn tất
+                        </span>
+                      )}
                     </div>
 
                     {/* Container ngầm duy trì kết nối WebSocket Realtime & postMessage của payOS SDK */}
@@ -2580,14 +2595,11 @@ export default function RegistrationForm({
                     {/* ================= TAB 1: MẶC ĐỊNH (TỰ ĐỘNG PAYOS) ================= */}
                     {paymentSubTab === 'default' && (
                       <div>
-                        {/* Trạng thái đang tải payOS */}
+                        {/* Trạng thái đang tải payOS (gọn 1 dòng) */}
                         {loadingPayos && !payosPaymentData && (
-                          <div className="payos-loading-state" style={{ marginBottom: '1.5rem' }}>
+                          <div className="payos-loading-state">
                             <div className="payos-spinner" />
-                            <p style={{ fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-                              Đang khởi tạo mã thanh toán payOS...
-                            </p>
-                            <span style={{ fontSize: '0.85rem' }}>Vui lòng đợi trong giây lát</span>
+                            <span>Đang khởi tạo mã thanh toán payOS, vui lòng đợi trong giây lát...</span>
                           </div>
                         )}
 
@@ -3042,7 +3054,7 @@ export default function RegistrationForm({
             onClick={handleProceedToConfirm}
             disabled={submitting}
           >
-            <span>Tiếp tục: Xác nhận thông tin</span>
+            <span>Xác nhận thông tin</span>
             <ArrowRight size={18} className="btn-icon-arrow" />
           </button>
         )}
@@ -3062,9 +3074,9 @@ export default function RegistrationForm({
             <button
               type="button"
               className="btn-submit-reg"
-              style={{ flex: 1 }}
+              style={{ flex: 1, opacity: !isConfirmed ? 0.65 : 1, transition: 'all 0.25s ease' }}
               onClick={handleConfirmAndPay}
-              disabled={submitting}
+              disabled={submitting || !isConfirmed}
             >
               <CreditCard size={18} />
               <span>{submitting ? 'Đang tạo đơn...' : 'Xác nhận & Sang thanh toán'}</span>

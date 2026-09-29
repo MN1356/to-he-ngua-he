@@ -19,7 +19,8 @@ import {
   Moon,
   ExternalLink,
   ChevronRight,
-  Ticket
+  Ticket,
+  MapPin
 } from 'lucide-react';
 import { lookupPayment, restoreFromLocalStorage, clearCachedLookup, CACHE_KEY } from './utils/lookupService';
 import LookupModal from './components/LookupModal';
@@ -64,6 +65,55 @@ export default function LookupPage({
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [loadedFromCache, setLoadedFromCache] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailNotice, setEmailNotice] = useState(null);
+
+  // Hàm gửi lại email vé nhóm hoặc vé cá nhân
+  const handleResendEmail = async (mode = 'all', targetEmail = null) => {
+    const code = parsed?.code || currentGroupId;
+    const phone = parsed?.buyerPhone || currentPhone;
+    if (!code || !phone) return;
+
+    setSendingEmail(true);
+    setEmailNotice(null);
+
+    try {
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          groupId: code,
+          phone: phone,
+          force: true,
+          sendMode: mode,
+          targetEmail: targetEmail
+        })
+      });
+
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data?.success) {
+        setEmailNotice({
+          type: 'success',
+          message: data.message || (mode === 'all'
+            ? 'Đã gửi thành công toàn bộ vé nhóm và vé thành viên qua email!'
+            : `Đã gửi vé thành công tới ${targetEmail || 'thành viên'}!`)
+        });
+      } else {
+        setEmailNotice({
+          type: 'error',
+          message: data?.error || 'Không thể gửi email lúc này. Vui lòng kiểm tra lại địa chỉ email hoặc thử lại sau.'
+        });
+      }
+    } catch (err) {
+      setEmailNotice({
+        type: 'error',
+        message: err.message || 'Lỗi kết nối khi gửi email.'
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  };
 
   // Cập nhật tiêu đề trang
   useEffect(() => {
@@ -561,6 +611,15 @@ export default function LookupPage({
                       {formatDateTime(parsed.createdAt)}
                     </span>
                   </div>
+                  <div className="lookup-info-row">
+                    <span className="lookup-info-label">
+                      <MapPin size={14} />
+                      <span>Địa điểm tổ chức</span>
+                    </span>
+                    <span className="lookup-info-value" style={{ fontSize: '0.86rem', color: 'var(--color-primary, #b83a28)', fontWeight: 600, textAlign: 'right' }}>
+                      Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -644,7 +703,34 @@ export default function LookupPage({
                             </td>
                             <td style={{ fontWeight: 600 }}>{personName}</td>
                             <td>{personPhone}</td>
-                            <td>{personEmail}</td>
+                            <td>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                <span>{personEmail}</span>
+                                {parsed.isPaid && personEmail && !personEmail.includes('@tohenguahe.vn') && personEmail !== '---' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResendEmail('single_member', personEmail)}
+                                    disabled={sendingEmail}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '3px',
+                                      fontSize: '0.72rem',
+                                      padding: '2px 7px',
+                                      borderRadius: '4px',
+                                      background: 'rgba(229, 193, 88, 0.18)',
+                                      border: '1px solid rgba(229, 193, 88, 0.4)',
+                                      color: 'inherit',
+                                      cursor: 'pointer',
+                                      whiteSpace: 'nowrap'
+                                    }}
+                                    title={`Gửi riêng vé cá nhân đến ${personEmail}`}
+                                  >
+                                    <Mail size={11} /> Gửi vé
+                                  </button>
+                                )}
+                              </div>
+                            </td>
                             <td style={{ textAlign: 'center' }}>
                               {isCheckedIn ? (
                                 <div>
@@ -673,6 +759,35 @@ export default function LookupPage({
               </div>
             </div>
 
+            {/* Thông báo trạng thái gửi email */}
+            {emailNotice && (
+              <div style={{
+                margin: '1.25rem 0',
+                padding: '0.9rem 1.25rem',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '0.92rem',
+                background: emailNotice.type === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                border: `1px solid ${emailNotice.type === 'success' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`,
+                color: emailNotice.type === 'success' ? '#059669' : '#dc2626',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {emailNotice.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+                  <span>{emailNotice.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmailNotice(null)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 'bold', fontSize: '1rem', padding: '0 4px' }}
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
             {/* Action Toolbar */}
             <div className="lookup-action-toolbar">
               <div className="lookup-btn-group-left">
@@ -685,6 +800,19 @@ export default function LookupPage({
                   <Printer size={16} />
                   <span>In vé / Lưu phiếu xác nhận</span>
                 </button>
+
+                {parsed.isPaid && (
+                  <button
+                    type="button"
+                    className="lookup-btn lookup-btn-secondary"
+                    onClick={() => handleResendEmail('all')}
+                    disabled={sendingEmail}
+                    title="Gửi lại toàn bộ vé nhóm và vé thành viên qua email"
+                  >
+                    {sendingEmail ? <RefreshCw size={16} className="animate-spin" /> : <Mail size={16} />}
+                    <span>{sendingEmail ? 'Đang gửi email...' : 'Gửi lại email vé'}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -742,6 +870,10 @@ export default function LookupPage({
             </p>
             <div className="footer-lead-contacts">
               <div className="footer-lead-item">
+                <span className="lead-role">Địa điểm:</span>{' '}
+                <span className="lead-name">Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội</span>
+              </div>
+              <div className="footer-lead-item">
                 <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}
                 <a href="tel:0349081365" className="lead-phone">0349081365</a>{' '}
                 <span className="lead-name">(Ms. Trần Oanh)</span>
@@ -755,14 +887,14 @@ export default function LookupPage({
           </div>
 
           <div className="footer-col footer-col-social">
-            <h4>Liên hệ & Hỗ trợ</h4>
+            <h4>Liên hệ & Kênh truyền thông</h4>
             <div className="social-pill-list">
               <a
                 href="https://facebook.com/tohenguahe"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-pill-item facebook"
-                title="Facebook: Tò He Ngựa Hé"
+                title="Theo dõi Facebook: Tò He Ngựa Hé"
               >
                 <span className="social-pill-icon">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -771,6 +903,81 @@ export default function LookupPage({
                 </span>
                 <span className="social-pill-name">Tò He Ngựa Hé</span>
               </a>
+
+              <a
+                href="https://www.tiktok.com/@tohenguahe"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-pill-item tiktok"
+                title="Theo dõi TikTok: @tohenguahe"
+              >
+                <span className="social-pill-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">@tohenguahe</span>
+              </a>
+
+              <a
+                href="https://www.threads.net/@_tohenguahe_"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="social-pill-item threads"
+                title="Theo dõi Threads: @_tohenguahe_"
+              >
+                <span className="social-pill-icon">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"/>
+                  </svg>
+                </span>
+                <span className="social-pill-name">@_tohenguahe_</span>
+              </a>
+            </div>
+
+            <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
+              {onGoRegister && (
+                <button
+                  type="button"
+                  onClick={onGoRegister}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    fontSize: '0.86rem',
+                    textDecoration: 'underline',
+                    padding: 0,
+                    opacity: 0.85,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px'
+                  }}
+                >
+                  <Ticket size={14} />
+                  <span>Đăng ký vé tham gia workshop</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onGoHome}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  fontSize: '0.86rem',
+                  textDecoration: 'underline',
+                  padding: 0,
+                  opacity: 0.85,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <ArrowLeft size={14} />
+                <span>Về trang chủ</span>
+              </button>
             </div>
           </div>
         </div>

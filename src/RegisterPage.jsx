@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import RegistrationForm from './components/RegistrationForm';
+import { sortWorkshopPlans } from './components/LandingPage';
 import { ArrowLeft, Sun, Moon, Clock, RefreshCw, AlertCircle } from 'lucide-react';
 import './landing.css';
 
@@ -65,7 +66,7 @@ export default function RegisterPage({
 
     if (loadedPlans && loadedPlans.length > 0) {
       const activeOnly = loadedPlans.filter(p => p.active !== false);
-      setPlans(activeOnly);
+      setPlans(sortWorkshopPlans(activeOnly));
     } else {
       // Khi bị chặn quyền đọc (RLS) hoặc không kết nối được -> Không lấy từ cache
       setPlans([]);
@@ -259,6 +260,10 @@ export default function RegisterPage({
             </p>
             <div className="footer-lead-contacts">
               <div className="footer-lead-item">
+                <span className="lead-role">Địa điểm:</span>{' '}
+                <span className="lead-name">Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội</span>
+              </div>
+              <div className="footer-lead-item">
                 <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}
                 <a href="tel:0349081365" className="lead-phone">0349081365</a>{' '}
                 <span className="lead-name">(Ms. Trần Oanh)</span>
@@ -272,7 +277,7 @@ export default function RegisterPage({
           </div>
 
           <div className="footer-col footer-col-social">
-            <h4>Liên hệ</h4>
+            <h4>Liên hệ & Kênh truyền thông</h4>
             <div className="social-pill-list">
               <a
                 href="https://facebook.com/tohenguahe"
@@ -305,7 +310,7 @@ export default function RegisterPage({
               </a>
 
               <a
-                href="https://www.threads.com/@_tohenguahe_?hl=vi"
+                href="https://www.threads.net/@_tohenguahe_"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="social-pill-item threads"
@@ -318,6 +323,29 @@ export default function RegisterPage({
                 </span>
                 <span className="social-pill-name">@_tohenguahe_</span>
               </a>
+            </div>
+
+            <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
+              <button
+                type="button"
+                onClick={onGoHome}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'inherit',
+                  cursor: 'pointer',
+                  fontSize: '0.86rem',
+                  textDecoration: 'underline',
+                  padding: 0,
+                  opacity: 0.85,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <ArrowLeft size={14} />
+                <span>Về trang chủ</span>
+              </button>
             </div>
           </div>
         </div>

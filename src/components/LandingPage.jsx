@@ -41,7 +41,6 @@ import { cleanupExpiredOrders } from '../utils/orderCleanup';
 // Danh mục quyền lợi: Riêng gói Regular liệt kê đầy đủ tất cả quyền lợi ở cả các mức lượng người; các gói khác dùng "Các quyền lợi của gói Regular" + quyền lợi bổ sung
 export const SYNCHRONIZED_PERKS = {
   'regular đơn': [
-    'Tham gia đầy đủ 4 phase workshop',
     'Thưởng trà (do BTC chọn)',
     'Nguyên liệu & dụng cụ nặn tò he',
     'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
@@ -50,7 +49,6 @@ export const SYNCHRONIZED_PERKS = {
     'Tặng 01 sticker / bộ sticker chủ đề tò he'
   ],
   'regular': [
-    'Tham gia đầy đủ 4 phase workshop',
     'Thưởng trà (do BTC chọn)',
     'Nguyên liệu & dụng cụ nặn tò he',
     'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
@@ -59,7 +57,6 @@ export const SYNCHRONIZED_PERKS = {
     'Tặng 01 sticker / bộ sticker chủ đề tò he'
   ],
   'regular couple': [
-    'Tham gia đầy đủ 4 phase workshop',
     'Thưởng trà (do BTC chọn)',
     'Nguyên liệu & dụng cụ nặn tò he',
     'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
@@ -68,7 +65,14 @@ export const SYNCHRONIZED_PERKS = {
     'Tặng 02 sticker / bộ sticker chủ đề tò he'
   ],
   'regular group': [
-    'Tham gia đầy đủ 4 phase workshop',
+    'Thưởng trà (do BTC chọn)',
+    'Nguyên liệu & dụng cụ nặn tò he',
+    'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
+    'Ảnh chụp cùng tác phẩm',
+    'Ảnh photobooth / ảnh film',
+    'Tặng 03 sticker / bộ sticker chủ đề tò he'
+  ],
+  'regular nhóm': [
     'Thưởng trà (do BTC chọn)',
     'Nguyên liệu & dụng cụ nặn tò he',
     'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
@@ -77,7 +81,6 @@ export const SYNCHRONIZED_PERKS = {
     'Tặng 03 sticker / bộ sticker chủ đề tò he'
   ],
   'early bird': [
-    'Tham gia đầy đủ 4 phase workshop',
     'Thưởng trà (do BTC chọn)',
     'Nguyên liệu & dụng cụ nặn tò he',
     'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
@@ -88,7 +91,6 @@ export const SYNCHRONIZED_PERKS = {
     'Mức giá ưu đãi đặc quyền mở bán sớm'
   ],
   'earlybird': [
-    'Tham gia đầy đủ 4 phase workshop',
     'Thưởng trà (do BTC chọn)',
     'Nguyên liệu & dụng cụ nặn tò he',
     'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
@@ -99,62 +101,143 @@ export const SYNCHRONIZED_PERKS = {
     'Mức giá ưu đãi đặc quyền mở bán sớm'
   ],
   'premium': [
-    'Các quyền lợi của gói Regular',
     'Chọn nước theo menu',
+    'Nguyên liệu & dụng cụ nặn tò he',
+    'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
+    'Ảnh chụp cùng tác phẩm',
+    'Ảnh photobooth / ảnh film',
+    'Tặng 01 sticker / bộ sticker chủ đề tò he',
     'Ưu tiên vị trí đẹp gần nghệ nhân',
     'Set quà mini (vòng tay/charm/gấu nhỏ)'
   ]
 };
 
-export const parsePlanDescLines = (desc, plan = null) => {
+// Thứ tự hiển thị chuẩn hóa: Early Bird -> 3 gói Regular (Đơn -> Couple -> Nhóm) -> Premium
+export const sortWorkshopPlans = (plansList) => {
+  if (!Array.isArray(plansList)) return [];
+
+  const getRank = (plan) => {
+    const name = (plan?.name || '').toLowerCase().trim();
+    if (name.includes('early')) return 1;
+    if (name.includes('regular') && (name.includes('đơn') || name.includes('single') || (!name.includes('couple') && !name.includes('đôi') && !name.includes('nhóm') && !name.includes('group')))) return 2;
+    if (name.includes('regular') && (name.includes('couple') || name.includes('đôi'))) return 3;
+    if (name.includes('regular') && (name.includes('nhóm') || name.includes('group'))) return 4;
+    if (name.includes('premium')) return 5;
+    return 10;
+  };
+
+  return [...plansList].sort((a, b) => {
+    const rankA = getRank(a);
+    const rankB = getRank(b);
+    if (rankA !== rankB) return rankA - rankB;
+    return (Number(a.price) || 0) - (Number(b.price) || 0);
+  });
+};
+
+export const parsePlanDescLines = (desc, plan = null, options = {}) => {
+  let result = [];
   const planName = (plan?.name || '').toLowerCase().trim();
 
-  // 1. Đối chiếu theo tên gói workshop chuẩn hóa (ưu tiên tên cụ thể trước)
-  const checkOrder = ['early bird', 'earlybird', 'premium', 'regular couple', 'regular group', 'regular đơn', 'regular'];
-  for (const key of checkOrder) {
-    if (SYNCHRONIZED_PERKS[key] && (planName === key || (planName && planName.includes(key)))) {
-      return SYNCHRONIZED_PERKS[key];
-    }
+  // 1. Đối chiếu theo tên gói & số người (ưu tiên phân loại chính xác Nhóm / Couple / Đơn / Early / Premium)
+  const isEarly = planName.includes('early');
+  const isPrem = planName.includes('premium');
+  const isGroup = planName.includes('nhóm') || planName.includes('group') || plan?.people === 3;
+  const isCouple = planName.includes('couple') || planName.includes('đôi') || plan?.people === 2;
+  const isSingle = planName.includes('đơn') || planName.includes('single') || (!isGroup && !isCouple && planName.includes('regular'));
+
+  if (isEarly) {
+    result = [...SYNCHRONIZED_PERKS['early bird']];
+  } else if (isPrem) {
+    result = [...SYNCHRONIZED_PERKS['premium']];
+  } else if (isGroup) {
+    result = [...SYNCHRONIZED_PERKS['regular group']];
+  } else if (isCouple) {
+    result = [...SYNCHRONIZED_PERKS['regular couple']];
+  } else if (isSingle) {
+    result = [...SYNCHRONIZED_PERKS['regular đơn']];
   }
 
   // 2. Tự động nhận diện gói nếu planName chưa truyền nhưng desc có từ khóa đặc thù
-  if (desc) {
+  if (result.length === 0 && desc) {
     const lowerDesc = desc.toLowerCase();
     if (lowerDesc.includes('vị trí gần nghệ nhân') && (lowerDesc.includes('regular') || lowerDesc.includes('early'))) {
-      return SYNCHRONIZED_PERKS['early bird'];
-    }
-    if (lowerDesc.includes('set quà mini') || lowerDesc.includes('theo menu')) {
-      return SYNCHRONIZED_PERKS['premium'];
-    }
-    if (lowerDesc.includes('02 sticker')) {
-      return SYNCHRONIZED_PERKS['regular couple'];
-    }
-    if (lowerDesc.includes('03 sticker')) {
-      return SYNCHRONIZED_PERKS['regular group'];
-    }
-    if (lowerDesc.includes('01 sticker') || (lowerDesc.includes('4 phase workshop') && !lowerDesc.includes('02 sticker') && !lowerDesc.includes('03 sticker'))) {
-      return SYNCHRONIZED_PERKS['regular đơn'];
+      result = [...SYNCHRONIZED_PERKS['early bird']];
+    } else if (lowerDesc.includes('set quà mini') || lowerDesc.includes('theo menu')) {
+      result = [...SYNCHRONIZED_PERKS['premium']];
+    } else if (lowerDesc.includes('03 sticker') || lowerDesc.includes('3 sticker')) {
+      result = [...SYNCHRONIZED_PERKS['regular group']];
+    } else if (lowerDesc.includes('02 sticker') || lowerDesc.includes('2 sticker')) {
+      result = [...SYNCHRONIZED_PERKS['regular couple']];
+    } else if (lowerDesc.includes('01 sticker') || lowerDesc.includes('1 sticker') || (lowerDesc.includes('4 phase workshop') && !lowerDesc.includes('02 sticker') && !lowerDesc.includes('03 sticker'))) {
+      result = [...SYNCHRONIZED_PERKS['regular đơn']];
     }
   }
 
   // 3. Fallback phân tích chuỗi nguyên bản nếu có gói tùy biến mới từ Admin
-  if (!desc) return ['Gói trải nghiệm workshop tò he tiêu chuẩn'];
-  let rawLines = [];
-  if (desc.includes('\n')) {
-    rawLines = desc.split('\n');
-  } else if (desc.includes(' - ')) {
-    rawLines = desc.split(/\s+-\s+/);
-  } else {
-    rawLines = [desc];
+  if (result.length === 0) {
+    if (!desc) return ['Gói trải nghiệm workshop tò he tiêu chuẩn'];
+    let rawLines = [];
+    if (desc.includes('\n')) {
+      rawLines = desc.split('\n');
+    } else if (desc.includes(' - ')) {
+      rawLines = desc.split(/\s+-\s+/);
+    } else {
+      rawLines = [desc];
+    }
+
+    const cleaned = rawLines
+      .map(line => line.trim())
+      .filter(Boolean)
+      .map(line => line.replace(/^[-–—•*]\s*/, '').trim())
+      .filter(Boolean);
+
+    const expanded = [];
+    cleaned.forEach(line => {
+      if (line.toLowerCase().includes('các quyền lợi của gói regular')) {
+        expanded.push(
+          'Nguyên liệu & dụng cụ nặn tò he',
+          'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
+          'Ảnh chụp cùng tác phẩm',
+          'Ảnh photobooth / ảnh film',
+          'Tặng 01 sticker / bộ sticker chủ đề tò he'
+        );
+      } else if (!line.toLowerCase().includes('4 phase') && !line.toLowerCase().includes('tham gia đầy đủ')) {
+        expanded.push(line);
+      }
+    });
+
+    result = expanded.length > 0 ? expanded : [desc];
   }
 
-  const cleaned = rawLines
-    .map(line => line.trim())
-    .filter(Boolean)
-    .map(line => line.replace(/^[-–—•*]\s*/, '').trim())
-    .filter(Boolean);
+  // Luôn lọc bỏ quyền lợi "Tham gia đầy đủ 4 phase workshop"
+  result = result.filter(l => !l.toLowerCase().includes('4 phase') && !l.toLowerCase().includes('tham gia đầy đủ'));
 
-  return cleaned.length > 0 ? cleaned : [desc];
+  // Tại trang đặt chỗ (booking page): bổ sung các quyền lợi chung
+  if (options.isBookingPage) {
+    const hasTohe = result.some(l => l.toLowerCase().includes('tò he tự làm') || l.toLowerCase().includes('tò he mang về'));
+    const hasArtisan = result.some(l => l.toLowerCase().includes('nghệ nhân hướng dẫn'));
+
+    let insertIdx = result.findIndex(l => l.toLowerCase().includes('nguyên liệu'));
+    if (insertIdx !== -1) {
+      insertIdx += 1;
+    } else {
+      insertIdx = Math.min(2, result.length);
+    }
+
+    const additions = [];
+    if (!hasTohe) {
+      additions.push('1 tò he tự làm mang về/ người');
+    }
+    if (!hasArtisan) {
+      additions.push('Được nghệ nhân hướng dẫn');
+    }
+
+    if (additions.length > 0) {
+      result.splice(insertIdx, 0, ...additions);
+    }
+  }
+
+  return result;
 };
 
 export default function LandingPage({
@@ -749,7 +832,7 @@ export default function LandingPage({
 
     if (loadedPlans && loadedPlans.length > 0) {
       const activePlans = loadedPlans.filter(p => p.active !== false);
-      setPlans(activePlans);
+      setPlans(sortWorkshopPlans(activePlans));
       setSelectedPlanId(prev => (prev && activePlans.some(p => p.id === prev) ? prev : ''));
     } else {
       // Khi bị chặn quyền đọc (RLS) hoặc không kết nối được -> Không lấy từ cache
@@ -1203,9 +1286,9 @@ export default function LandingPage({
                 <Clock size={16} className="strip-icon" />
                 <span>14:00 - 17:00, 25/10/2026</span>
               </div>
-              <div className="hero-strip-item" title="Địa điểm">
+              <div className="hero-strip-item" title="Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội">
                 <MapPin size={16} className="strip-icon" />
-                <span>Hà Nội</span>
+                <span>Xưởng Cafe 456C Bạch Mai</span>
               </div>
               <div className="hero-strip-item" title="Quy mô">
                 <Users size={16} className="strip-icon" />
@@ -1773,21 +1856,11 @@ export default function LandingPage({
                       })}
                     </ul>
 
-                    {plan.remaining !== undefined && plan.remaining !== null && (
+                    {plan.remaining !== undefined && plan.remaining !== null && Number(plan.remaining) <= 0 && (
                       <div className="plan-remaining-badge-wrap" style={{ margin: '0.6rem 0 0.8rem', textAlign: 'center' }}>
-                        {Number(plan.remaining) <= 0 ? (
-                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#ef4444', fontSize: '0.8rem', fontWeight: '700' }}>
-                            Đã hết chỗ (Sold Out)
-                          </span>
-                        ) : Number(plan.remaining) <= 5 ? (
-                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.4)', color: '#f59e0b', fontSize: '0.8rem', fontWeight: '700' }}>
-                            🔥 Chỉ còn {plan.remaining} slot!
-                          </span>
-                        ) : (
-                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid var(--card-border)', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: '600' }}>
-                            Còn lại: {plan.remaining} slot
-                          </span>
-                        )}
+                        <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#ef4444', fontSize: '0.8rem', fontWeight: '700' }}>
+                          Đã hết chỗ (Sold Out)
+                        </span>
                       </div>
                     )}
 
@@ -1859,14 +1932,14 @@ export default function LandingPage({
       <section id="register-cta" className="landing-section register-cta-section" style={{ borderTop: '1px solid var(--card-border)', paddingBottom: '3.5rem' }}>
         <div className="section-header">
           <span className="section-badge">Khởi đầu hành trình</span>
-          <h2 className="section-title">Sẵn Sàng Nặn Nên Chú Ngựa Của Riêng Bạn?</h2>
+          <h2 className="section-title">Sẵn Sàng Nặn Lên Những Con Tò He Của Riêng Bạn?</h2>
           <div className="section-divider-ornament" aria-hidden="true">
             <span className="ornament-line" />
             <span className="ornament-diamond">❖</span>
             <span className="ornament-line" />
           </div>
           <p className="section-desc">
-            Không gian trải nghiệm giới hạn số lượng người tham gia trong mỗi khung giờ để đảm bảo nghệ nhân kèm cặp tận tay.
+            Số lượng vé có hạn, nhanh tay đặt ngay để được tận tay nặn lên những con tò he độc đáo của riêng bạn
           </p>
         </div>
 
@@ -1878,9 +1951,9 @@ export default function LandingPage({
 
           <div className="register-cta-content">
             <div className="register-cta-info">
-              <h3 className="register-cta-heading">Đặt chỗ trực tuyến nhanh chóng trong 3 bước</h3>
+              <h3 className="register-cta-heading">Đặt chỗ trực tuyến ngay</h3>
               <p className="register-cta-subtext">
-                Chọn gói trải nghiệm phù hợp, xác nhận thông tin và quét mã payOS QR để hoàn tất nhận vé ngay tức thì.
+                Chọn gói trải nghiệm phù hợp để nhận vé và giữ chỗ tham gia workshop ngay hôm nay.
               </p>
               <div className="register-cta-badges">
                 <div className="cta-badge-item">
@@ -1895,10 +1968,6 @@ export default function LandingPage({
                   <CheckCircle2 size={16} className="cta-badge-icon" />
                   <span>Tự tay nặn & mang tác phẩm về</span>
                 </div>
-                <div className="cta-badge-item">
-                  <CheckCircle2 size={16} className="cta-badge-icon" />
-                  <span>Hỗ trợ bảo lưu & đổi lịch hẹn linh hoạt</span>
-                </div>
               </div>
             </div>
 
@@ -1911,9 +1980,6 @@ export default function LandingPage({
                 <span>Đăng ký đặt chỗ ngay</span>
                 <ArrowRight size={18} />
               </button>
-              <span className="register-cta-note">
-                ⚡ Thanh toán quét mã VietQR tự động ghi nhận
-              </span>
             </div>
           </div>
         </div>
@@ -1936,6 +2002,10 @@ export default function LandingPage({
             </p>
             <div className="footer-lead-contacts">
               <div className="footer-lead-item">
+                <span className="lead-role">Địa điểm:</span>{' '}
+                <span className="lead-name">Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội</span>
+              </div>
+              <div className="footer-lead-item">
                 <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}
                 <a href="tel:0349081365" className="lead-phone">0349081365</a>{' '}
                 <span className="lead-name">(Ms. Trần Oanh)</span>
@@ -1949,7 +2019,7 @@ export default function LandingPage({
           </div>
 
           <div className="footer-col footer-col-social">
-            <h4>Liên hệ</h4>
+            <h4>Liên hệ & Kênh truyền thông</h4>
             <div className="social-pill-list">
               <a 
                 href="https://facebook.com/tohenguahe" 
@@ -1982,7 +2052,7 @@ export default function LandingPage({
               </a>
 
               <a 
-                href="https://www.threads.com/@_tohenguahe_?hl=vi" 
+                href="https://www.threads.net/@_tohenguahe_" 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="social-pill-item threads"
@@ -1995,29 +2065,6 @@ export default function LandingPage({
                 </span>
                 <span className="social-pill-name">@_tohenguahe_</span>
               </a>
-            </div>
-
-            <div style={{ marginTop: '0.85rem' }}>
-              <button
-                type="button"
-                onClick={handleOpenLookup}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'inherit',
-                  cursor: 'pointer',
-                  fontSize: '0.88rem',
-                  textDecoration: 'underline',
-                  padding: 0,
-                  opacity: 0.85,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                <Search size={14} />
-                <span>Tra cứu thông tin vé đã đăng ký</span>
-              </button>
             </div>
           </div>
         </div>
