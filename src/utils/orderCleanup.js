@@ -16,7 +16,7 @@ export async function cleanupExpiredOrders() {
     // Thời hạn tối đa: 15 phút tính từ thời điểm tạo đơn (create_booking)
     const cutoffTime = new Date(Date.now() - 15 * 60 * 1000).toISOString();
 
-    // 1. Lấy danh sách payment chưa thanh toán quá 30 phút
+    // 1. Lấy danh sách payment chưa thanh toán quá 15 phút
     const { data: expiredPayments, error: payFetchErr } = await supabase
       .from('payment')
       .select('id, group_id, buyer_name, created_at')
@@ -56,7 +56,7 @@ export async function cleanupExpiredOrders() {
       }
     }
 
-    // 4. Dọn dẹp đăng ký mồ côi (không có group_id) quá 30 phút
+    // 4. Dọn dẹp đăng ký mồ côi (không có group_id) quá 15 phút
     try {
       const { data: orphanRegs, error: orphanErr } = await supabase
         .from('registration')
@@ -74,7 +74,7 @@ export async function cleanupExpiredOrders() {
 
     if (deletedPaymentsCount > 0 || deletedRegsCount > 0) {
       console.log(
-        `[Auto-Cleanup] Đã dọn dẹp và hoàn slot thành công cho ${deletedPaymentsCount} giao dịch thanh toán và ${deletedRegsCount} đơn đăng ký quá 30 phút chưa hoàn thành.`
+        `[Auto-Cleanup] Đã dọn dẹp và hoàn slot thành công cho ${deletedPaymentsCount} giao dịch thanh toán và ${deletedRegsCount} đơn đăng ký quá 15 phút chưa hoàn thành.`
       );
       // Bắn event để màn hình Admin / DataManager cập nhật nếu đang mở
       if (typeof window !== 'undefined') {
