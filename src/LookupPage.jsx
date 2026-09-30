@@ -3,7 +3,6 @@ import {
   Search,
   CheckCircle2,
   Clock,
-  ArrowLeft,
   Copy,
   Check,
   Printer,
@@ -65,55 +64,6 @@ export default function LookupPage({
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [loadedFromCache, setLoadedFromCache] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
-  const [sendingEmail, setSendingEmail] = useState(false);
-  const [emailNotice, setEmailNotice] = useState(null);
-
-  // Hàm gửi lại email vé nhóm hoặc vé cá nhân
-  const handleResendEmail = async (mode = 'all', targetEmail = null) => {
-    const code = parsed?.code || currentGroupId;
-    const phone = parsed?.buyerPhone || currentPhone;
-    if (!code || !phone) return;
-
-    setSendingEmail(true);
-    setEmailNotice(null);
-
-    try {
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          groupId: code,
-          phone: phone,
-          force: true,
-          sendMode: mode,
-          targetEmail: targetEmail
-        })
-      });
-
-      const data = await res.json().catch(() => null);
-
-      if (res.ok && data?.success) {
-        setEmailNotice({
-          type: 'success',
-          message: data.message || (mode === 'all'
-            ? 'Đã gửi thành công toàn bộ vé nhóm và vé thành viên qua email!'
-            : `Đã gửi vé thành công tới ${targetEmail || 'thành viên'}!`)
-        });
-      } else {
-        setEmailNotice({
-          type: 'error',
-          message: data?.error || 'Không thể gửi email lúc này. Vui lòng kiểm tra lại địa chỉ email hoặc thử lại sau.'
-        });
-      }
-    } catch (err) {
-      setEmailNotice({
-        type: 'error',
-        message: err.message || 'Lỗi kết nối khi gửi email.'
-      });
-    } finally {
-      setSendingEmail(false);
-    }
-  };
 
   // Cập nhật tiêu đề trang
   useEffect(() => {
@@ -325,17 +275,6 @@ export default function LookupPage({
       {/* Top Navbar */}
       <nav className="landing-navbar">
         <div className="lookup-nav-left">
-          <button
-            type="button"
-            className="btn-lookup-back"
-            onClick={onGoHome}
-            title="Quay lại"
-            aria-label="Quay lại"
-          >
-            <ArrowLeft size={16} />
-            <span className="btn-lookup-back-text">Quay lại</span>
-          </button>
-
           <div
             className="landing-brand"
             onClick={onGoHome}
@@ -516,7 +455,7 @@ export default function LookupPage({
               <div className="lookup-info-table-panel">
                 <div className="lookup-info-table-header">
                   <Users size={18} className="lookup-table-icon" />
-                  <h3 className="lookup-info-table-title">Thông Tin Người Mua</h3>
+                  <h3 className="lookup-info-table-title">Thông tin người mua</h3>
                 </div>
                 <div className="lookup-info-table-body">
                   <div className="lookup-info-row">
@@ -549,7 +488,7 @@ export default function LookupPage({
               <div className="lookup-info-table-panel">
                 <div className="lookup-info-table-header">
                   <CreditCard size={18} className="lookup-table-icon" />
-                  <h3 className="lookup-info-table-title">Thông Tin Đơn Hàng & Dịch Vụ</h3>
+                  <h3 className="lookup-info-table-title">Thông tin đơn hàng & dịch vụ</h3>
                 </div>
                 <div className="lookup-info-table-body">
                   <div className="lookup-info-row">
@@ -664,7 +603,7 @@ export default function LookupPage({
               <div className="lookup-table-header">
                 <div className="lookup-table-title-group">
                   <Sparkles size={20} className="lookup-table-icon" />
-                  <h2 className="lookup-table-title">Bảng Thông Tin Người Tham Gia Workshop</h2>
+                  <h2 className="lookup-table-title">Danh sách người tham gia</h2>
                 </div>
                 <span className="lookup-participant-count-badge">
                   {parsed.participants.length} người tham gia
@@ -703,34 +642,7 @@ export default function LookupPage({
                             </td>
                             <td style={{ fontWeight: 600 }}>{personName}</td>
                             <td>{personPhone}</td>
-                            <td>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                                <span>{personEmail}</span>
-                                {parsed.isPaid && personEmail && !personEmail.includes('@tohenguahe.vn') && personEmail !== '---' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleResendEmail('single_member', personEmail)}
-                                    disabled={sendingEmail}
-                                    style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '3px',
-                                      fontSize: '0.72rem',
-                                      padding: '2px 7px',
-                                      borderRadius: '4px',
-                                      background: 'rgba(229, 193, 88, 0.18)',
-                                      border: '1px solid rgba(229, 193, 88, 0.4)',
-                                      color: 'inherit',
-                                      cursor: 'pointer',
-                                      whiteSpace: 'nowrap'
-                                    }}
-                                    title={`Gửi riêng vé cá nhân đến ${personEmail}`}
-                                  >
-                                    <Mail size={11} /> Gửi vé
-                                  </button>
-                                )}
-                              </div>
-                            </td>
+                            <td>{personEmail}</td>
                             <td style={{ textAlign: 'center' }}>
                               {isCheckedIn ? (
                                 <div>
@@ -759,34 +671,15 @@ export default function LookupPage({
               </div>
             </div>
 
-            {/* Thông báo trạng thái gửi email */}
-            {emailNotice && (
-              <div style={{
-                margin: '1.25rem 0',
-                padding: '0.9rem 1.25rem',
-                borderRadius: '12px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: '0.92rem',
-                background: emailNotice.type === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                border: `1px solid ${emailNotice.type === 'success' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`,
-                color: emailNotice.type === 'success' ? '#059669' : '#dc2626',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {emailNotice.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
-                  <span>{emailNotice.message}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEmailNotice(null)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 'bold', fontSize: '1rem', padding: '0 4px' }}
-                >
-                  ✕
-                </button>
+            {/* Bảng cảnh báo liên hệ BTC nếu xóa nhầm hoặc chưa nhận được email */}
+            <div className="lookup-alert-notice-box">
+              <AlertCircle size={20} className="lookup-alert-notice-icon" />
+              <div className="lookup-alert-notice-text">
+                <strong>Lưu ý:</strong> Nếu vô tình xóa nhầm hoặc chưa nhận được email vé, vui lòng liên hệ Ban Tổ chức qua hotline{' '}
+                <a href="tel:0349081365" className="lookup-alert-notice-phone">0349081365</a> (Ms. Trần Oanh) hoặc{' '}
+                <a href="tel:0393029010" className="lookup-alert-notice-phone">0393029010</a> (Ms. Mai Trang) để được hỗ trợ gửi lại.
               </div>
-            )}
+            </div>
 
             {/* Action Toolbar */}
             <div className="lookup-action-toolbar">
@@ -800,32 +693,10 @@ export default function LookupPage({
                   <Printer size={16} />
                   <span>In vé / Lưu phiếu xác nhận</span>
                 </button>
-
-                {parsed.isPaid && (
-                  <button
-                    type="button"
-                    className="lookup-btn lookup-btn-secondary"
-                    onClick={() => handleResendEmail('all')}
-                    disabled={sendingEmail}
-                    title="Gửi lại toàn bộ vé nhóm và vé thành viên qua email"
-                  >
-                    {sendingEmail ? <RefreshCw size={16} className="animate-spin" /> : <Mail size={16} />}
-                    <span>{sendingEmail ? 'Đang gửi email...' : 'Gửi lại email vé'}</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="lookup-btn lookup-btn-secondary"
-                  onClick={() => setShowSearchModal(true)}
-                >
-                  <Search size={16} />
-                  <span>Tra cứu đơn khác</span>
-                </button>
               </div>
 
-              <div className="lookup-btn-group-right">
-                {onGoRegister && (
+              {onGoRegister && (
+                <div className="lookup-btn-group-right">
                   <button
                     type="button"
                     className="lookup-btn lookup-btn-secondary"
@@ -833,17 +704,8 @@ export default function LookupPage({
                   >
                     <span>Đăng ký thêm vé mới</span>
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  className="lookup-btn lookup-btn-secondary"
-                  onClick={onGoHome}
-                >
-                  <ArrowLeft size={16} />
-                  <span>Về trang chủ</span>
-                </button>
-              </div>
+                </div>
+              )}
             </div>
           </>
         )}
@@ -933,51 +795,6 @@ export default function LookupPage({
                 </span>
                 <span className="social-pill-name">@_tohenguahe_</span>
               </a>
-            </div>
-
-            <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
-              {onGoRegister && (
-                <button
-                  type="button"
-                  onClick={onGoRegister}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'inherit',
-                    cursor: 'pointer',
-                    fontSize: '0.86rem',
-                    textDecoration: 'underline',
-                    padding: 0,
-                    opacity: 0.85,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px'
-                  }}
-                >
-                  <Ticket size={14} />
-                  <span>Đăng ký vé tham gia workshop</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onGoHome}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'inherit',
-                  cursor: 'pointer',
-                  fontSize: '0.86rem',
-                  textDecoration: 'underline',
-                  padding: 0,
-                  opacity: 0.85,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                <ArrowLeft size={14} />
-                <span>Về trang chủ</span>
-              </button>
             </div>
           </div>
         </div>
