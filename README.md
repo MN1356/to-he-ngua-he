@@ -26,7 +26,7 @@
 
 ## ✨ Tính năng nổi bật chính
 
-### 🌟 1. Dành cho Khách hàng (Landing Page).
+### 🌟 1. Dành cho Khách hàn9 (Landing Page).
 - **Giao diện đậm chất văn hoá & hiện đại:** Thiết kế responsive chuẩn mực trên Mobile, Tablet và Desktop. Hỗ trợ chuyển đổi giao diện **Sáng / Tối (Dark / Light Mode)** linh hoạt lưu trữ theo trình duyệt.
 - **Giới thiệu gói trải nghiệm (Plans):** Hiển thị danh sách các gói dịch vụ cập nhật trực tiếp theo thời gian thực từ cơ sở dữ liệu (giá vé, số người, phần nước, số lượng tò he mang về).
 - **Quy trình đăng ký 3 bước mượt mà (Stepper Wizard):**
