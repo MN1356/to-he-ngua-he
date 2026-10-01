@@ -606,13 +606,16 @@ export default function CheckinPage({
           />
           <div className="checkin-brand-text">
             <div className="checkin-brand-title">
-              <span>TRẠM CHECK-IN SỰ KIỆN</span>
+              <span>TRẠM CHECK-IN</span>
               <span className="badge-localhost">
                 <span className="pulse-dot" />
-                Localhost
+                {typeof window !== 'undefined' &&
+                (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+                  ? 'Localhost'
+                  : 'Trực tiếp'}
               </span>
             </div>
-            <span className="checkin-brand-subtitle">
+            <span className="checkin-brand-subtitle hide-mobile">
               Workshop Nghệ Thuật Nặn Tò He Truyền Thống
             </span>
           </div>
@@ -849,17 +852,19 @@ export default function CheckinPage({
             <div className="fast-search-label">
               <span>Tìm kiếm & Tra cứu vé</span>
               <span className="scanner-hint-badge">
-                <span className="live-dot-mini" /> Sẵn sàng nhận tín hiệu
+                <span className="live-dot-mini" />
+                <span className="hide-mobile">Sẵn sàng nhận tín hiệu</span>
+                <span className="show-mobile">Sẵn sàng</span>
               </span>
             </div>
 
             <div className="search-input-box">
-              <Search size={20} className="search-leading-icon" />
+              <Search size={18} className="search-leading-icon" />
               <input
                 ref={searchInputRef}
                 type="text"
                 className="fast-search-input"
-                placeholder="Quét mã QR, nhập SĐT, mã THNH-... hoặc tên khách..."
+                placeholder="Quét mã QR, nhập SĐT, mã đơn..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
@@ -883,7 +888,12 @@ export default function CheckinPage({
                   onClick={() => executeSearch()}
                   disabled={isSearching}
                 >
-                  {isSearching ? 'Đang tra...' : 'Tìm vé (Enter)'}
+                  {isSearching ? 'Đang tra...' : (
+                    <>
+                      <span>Tìm vé</span>
+                      <span className="hide-mobile"> (Enter)</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>

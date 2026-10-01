@@ -550,7 +550,10 @@ export default function CheckinQrScanner({
       <div className="scanner-card-header">
         <div className="scanner-header-title">
           <Camera size={18} className="scanner-icon" />
-          <span>Camera Quét Mã QR</span>
+          <span className="scanner-title-text">
+            <span className="hide-mobile">Camera Quét Mã QR</span>
+            <span className="show-mobile">Quét QR</span>
+          </span>
           {isRunning && <span className="scanner-live-badge">Trực tiếp</span>}
           {scanSuccessFlash && (
             <span className="scanner-success-badge">
@@ -564,7 +567,7 @@ export default function CheckinQrScanner({
             type="button"
             className="scanner-cam-power-btn"
             onClick={handleFlipCamera}
-            title="Đổi camera trước / sau (Hữu ích khi dùng điện thoại)"
+            title="Đổi camera trước / sau"
           >
             <SwitchCamera size={14} />
             <span className="hide-mobile">Đổi Camera</span>
@@ -590,12 +593,12 @@ export default function CheckinQrScanner({
               title={torchOn ? 'Tắt đèn Flash' : 'Bật đèn Flash trợ sáng'}
             >
               <Zap size={14} />
-              <span>{torchOn ? 'Tắt Flash' : 'Bật Flash'}</span>
+              <span className="hide-mobile">{torchOn ? 'Tắt Flash' : 'Bật Flash'}</span>
             </button>
           )}
 
           {cameras.length > 1 && (
-            <div className="camera-selector-box">
+            <div className="camera-selector-box hide-mobile">
               <select
                 value={selectedCameraId}
                 onChange={(e) => setSelectedCameraId(e.target.value)}

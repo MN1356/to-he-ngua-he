@@ -1917,28 +1917,310 @@
   }
 }
 
+.show-mobile {
+  display: none;
+}
+
 @media (max-width: 640px) {
+  /* Helper show/hide */
+  .hide-mobile {
+    display: none !important;
+  }
+  .show-mobile {
+    display: inline !important;
+  }
+
+  /* Top Navbar */
   .checkin-station-nav {
-    padding: 0.65rem 1rem;
+    padding: 0.5rem 0.75rem !important;
+    gap: 0.5rem !important;
   }
+  .checkin-brand-logo {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .checkin-brand-title {
+    font-size: 0.86rem !important;
+    gap: 0.35rem !important;
+  }
+  .badge-localhost {
+    font-size: 0.65rem !important;
+    padding: 0.12rem 0.4rem !important;
+  }
+  .checkin-brand-subtitle {
+    display: none !important;
+  }
+  .checkin-nav-actions {
+    gap: 0.35rem !important;
+  }
+  .live-clock-badge {
+    padding: 0.25rem 0.45rem !important;
+    font-size: 0.74rem !important;
+  }
+  .nav-icon-btn {
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+  }
+  .nav-action-link {
+    padding: 0.25rem 0.5rem !important;
+    font-size: 0.74rem !important;
+  }
+
+  /* Metrics Strip: 2x2 Clean Compact Grid */
   .checkin-metrics-strip {
-    grid-template-columns: 1fr;
-    padding: 1rem 1rem 0;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.45rem !important;
+    padding: 0.45rem 0.65rem 0 !important;
   }
+  .metric-pill-card {
+    padding: 0.45rem 0.6rem !important;
+    gap: 0.45rem !important;
+    border-radius: 12px !important;
+  }
+  .metric-icon-box {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 8px !important;
+  }
+  .metric-icon-box svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  .metric-label {
+    font-size: 0.64rem !important;
+    letter-spacing: 0 !important;
+    line-height: 1.1 !important;
+  }
+  .metric-main-number {
+    font-size: 1.15rem !important;
+    line-height: 1.1 !important;
+  }
+  .metric-sub-text {
+    font-size: 0.7rem !important;
+  }
+
+  /* Progress Bar */
+  .checkin-progress-bar-wrapper {
+    padding: 0.35rem 0.65rem 0.5rem !important;
+  }
+  .progress-info-text {
+    font-size: 0.72rem !important;
+  }
+  .progress-remaining-hint {
+    display: inline !important;
+  }
+  .progress-percentage-badge {
+    font-size: 0.72rem !important;
+    padding: 0.12rem 0.35rem !important;
+  }
+
+  /* Main Workspace */
   .checkin-main-body {
-    padding: 0 1rem 2rem;
+    padding: 0 0.65rem 1.5rem !important;
+    gap: 0.75rem !important;
+  }
+  .checkin-console-panel {
+    gap: 0.75rem !important;
+  }
+
+  /* Camera Scanner Card */
+  .checkin-scanner-card {
+    padding: 0.65rem !important;
+    border-radius: 16px !important;
+  }
+  .scanner-card-header {
+    margin-bottom: 0.45rem !important;
+    flex-wrap: wrap !important;
+    gap: 0.35rem !important;
+  }
+  .scanner-header-title {
+    font-size: 0.86rem !important;
+    gap: 0.35rem !important;
+  }
+  .scanner-controls-right {
+    gap: 0.3rem !important;
+  }
+  .scanner-cam-power-btn,
+  .scanner-torch-btn {
+    padding: 0.3rem 0.55rem !important;
+    font-size: 0.75rem !important;
+    border-radius: 10px !important;
+  }
+  .scanner-viewport-wrapper {
+    max-height: 240px !important;
+    aspect-ratio: 4 / 3 !important;
+    border-radius: 12px !important;
+  }
+  .scanner-overlay-reticle {
+    width: min(170px, 60%) !important;
+  }
+  .reticle-hint {
+    font-size: 0.66rem !important;
+    bottom: 6px !important;
+    padding: 0.15rem 0.45rem !important;
+  }
+  .scanner-quick-tools {
+    margin-top: 0.45rem !important;
+    gap: 0.45rem !important;
+  }
+  .upload-photo-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 0.6rem 1rem !important;
+    font-size: 0.85rem !important;
+    border-radius: 12px !important;
+  }
+  .scanner-paste-hint,
+  .scanner-footer-tips {
+    display: none !important;
+  }
+
+  /* Search Input Card */
+  .fast-search-card {
+    padding: 0.65rem !important;
+    border-radius: 16px !important;
+  }
+  .fast-search-label {
+    margin-bottom: 0.35rem !important;
+    font-size: 0.78rem !important;
+  }
+  .scanner-hint-badge {
+    font-size: 0.66rem !important;
+    padding: 0.1rem 0.35rem !important;
+  }
+  .fast-search-input {
+    padding: 0.65rem 4.5rem 0.65rem 2.2rem !important;
+    font-size: 0.88rem !important;
+    border-radius: 12px !important;
+  }
+  .search-leading-icon {
+    left: 0.65rem !important;
+    width: 16px !important;
+    height: 16px !important;
+  }
+  .search-action-btns {
+    right: 0.3rem !important;
+    gap: 0.2rem !important;
+  }
+  .btn-submit-search {
+    padding: 0.45rem 0.65rem !important;
+    font-size: 0.78rem !important;
+    border-radius: 10px !important;
+  }
+  .btn-clear-search {
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  /* Active Booking Card */
+  .active-booking-card {
+    padding: 0.75rem !important;
+    border-radius: 16px !important;
+  }
+  .booking-header-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.45rem !important;
+  }
+  .payment-alert-banner {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.5rem !important;
+    padding: 0.6rem 0.75rem !important;
+  }
+  .btn-collect-cash {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 0.55rem 1rem !important;
   }
   .buyer-info-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr !important;
+    gap: 0.35rem !important;
+    padding: 0.55rem 0.65rem !important;
+  }
+  .participants-section-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0.45rem !important;
+  }
+  .btn-checkin-all-group {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 0.55rem 1rem !important;
   }
   .participant-ticket-card {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 0.6rem 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+  .participant-left {
+    min-width: 0 !important;
+    flex: 1 !important;
+    gap: 0.45rem !important;
+  }
+  .participant-name {
+    font-size: 0.88rem !important;
   }
   .participant-right {
-    width: 100%;
-    justify-content: space-between;
+    flex-shrink: 0 !important;
+    gap: 0.45rem !important;
+  }
+  .btn-next-guest {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 0.6rem 1rem !important;
+  }
+
+  /* Right Feed Panel */
+  .checkin-feed-panel {
+    border-radius: 16px !important;
+    max-height: 400px !important;
+  }
+  .feed-header-tabs {
+    padding: 0.35rem 0.55rem !important;
+  }
+  .feed-tab-btn {
+    padding: 0.3rem 0.55rem !important;
+    font-size: 0.76rem !important;
+    gap: 0.25rem !important;
+  }
+  .feed-content-body {
+    padding: 0.55rem !important;
+  }
+  .feed-item-card {
+    padding: 0.55rem 0.65rem !important;
+    gap: 0.45rem !important;
+  }
+  .feed-item-left {
+    min-width: 0 !important;
+    flex: 1 !important;
+    gap: 0.45rem !important;
+  }
+  .feed-item-info {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  .feed-guest-name {
+    font-size: 0.82rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .feed-guest-sub {
+    font-size: 0.68rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .feed-item-right {
+    flex-shrink: 0 !important;
+    gap: 0.4rem !important;
+  }
+  .feed-time-text {
+    font-size: 0.7rem !important;
   }
 }
 
