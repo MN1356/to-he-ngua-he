@@ -23,7 +23,11 @@ const roleEnforcingFetch = (url, options = {}) => {
   const isAdminRoute =
     typeof window !== 'undefined' &&
     (window.location.pathname.startsWith('/admin') ||
-     window.location.hash.startsWith('#/admin'))
+     window.location.hash.startsWith('#/admin') ||
+     window.location.pathname.startsWith('/checkin') ||
+     window.location.hash.startsWith('#checkin') ||
+     window.location.pathname.startsWith('/check-in') ||
+     window.location.hash.startsWith('#check-in'))
 
   // Nếu KHÔNG PHẢI trang admin: Ghi đè Authorization thành Bearer <anonKey>
   // Chặn hoàn toàn việc vô tình gửi token đăng nhập của Admin sang các trang công cộng

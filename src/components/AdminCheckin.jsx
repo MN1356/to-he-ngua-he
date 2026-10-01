@@ -13,7 +13,8 @@ import {
   Clock,
   CheckCircle2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Zap
 } from 'lucide-react';
 
 function AdminCheckin() {
@@ -211,9 +212,20 @@ function AdminCheckin() {
             />
           </div>
 
+          <a
+            href="/checkin"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary-action"
+            title="Mở trạm check-in quét QR & tra cứu vé chuyên dụng cho sự kiện"
+          >
+            <Zap size={15} />
+            <span><span className="hide-mobile">Mở </span>Trạm Check-in</span>
+          </a>
+
           <button
             type="button"
-            className="btn btn-secondary-action"
+            className="btn-secondary-action"
             onClick={handleExportCSV}
             disabled={filteredCheckins.length === 0}
             title="Tải danh sách check-in dưới dạng file CSV"

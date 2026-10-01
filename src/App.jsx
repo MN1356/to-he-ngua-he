@@ -6,6 +6,7 @@ import './index.css';
 const AdminPage = lazy(() => import('./AdminPage'));
 const RegisterPage = lazy(() => import('./RegisterPage'));
 const LookupPage = lazy(() => import('./LookupPage'));
+const CheckinPage = lazy(() => import('./CheckinPage'));
 
 // Helper phân tích URL và trả về thông tin route hiện tại
 const getRouteInfo = () => {
@@ -17,6 +18,14 @@ const getRouteInfo = () => {
 
   if (path.startsWith('/admin') || hash.startsWith('#admin')) {
     return { route: 'admin', planId: '' };
+  }
+  if (
+    path.startsWith('/checkin') ||
+    hash.startsWith('#checkin') ||
+    path.startsWith('/check-in') ||
+    hash.startsWith('#check-in')
+  ) {
+    return { route: 'checkin', planId: '' };
   }
   if (
     path.startsWith('/register') ||
@@ -141,6 +150,26 @@ export default function App() {
     setRouteInfo({ route: 'lookup', planId: '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const navigateToCheckin = () => {
+    window.history.pushState(null, '', '/checkin');
+    setRouteInfo({ route: 'checkin', planId: '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Trang Check-in Sự Kiện riêng biệt (CheckinPage.jsx)
+  if (routeInfo.route === 'checkin') {
+    return (
+      <Suspense fallback={<LoadingScreen message="Đang khởi tạo trạm điểm danh sự kiện..." />}>
+        <CheckinPage
+          onGoHome={navigateToHome}
+          onGoAdmin={navigateToAdmin}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      </Suspense>
+    );
+  }
 
   // Trang Admin riêng biệt (AdminPage.jsx)
   if (routeInfo.route === 'admin') {

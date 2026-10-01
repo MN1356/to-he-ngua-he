@@ -78,6 +78,111 @@ function payosDevPlugin(env) {
   };
 }
 
+function localhostCheckinPlugin(env) {
+  return {
+    name: 'localhost-checkin-api',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url || !req.url.startsWith('/api/localhost-checkin')) {
+          return next();
+        }
+
+        const supabaseHost = env.SUPABASE_HOST || env.VITE_SUPABASE_URL || '';
+        const apiKey = env.SUPABASE_API_KEY || env.SUPABASE_ANON_PUBLIC_KEY || env.VITE_SUPABASE_ANON_KEY || '';
+
+        if (!supabaseHost || !apiKey) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Chưa cấu hình Supabase URL hoặc API Key' }));
+          return;
+        }
+
+        const { createClient } = await import('@supabase/supabase-js');
+        const supabase = createClient(supabaseHost, apiKey);
+
+        const urlObj = new URL(req.url, 'http://localhost');
+        const pathname = urlObj.pathname;
+
+        const parseBody = () => new Promise((resolve) => {
+          let data = '';
+          req.on('data', chunk => { data += chunk; });
+          req.on('end', () => {
+            try {
+              resolve(JSON.parse(data || '{}'));
+            } catch (e) {
+              resolve({});
+            }
+          });
+        });
+
+        res.setHeader('Content-Type', 'application/json');
+
+        try {
+          if (pathname === '/api/localhost-checkin/checkin' && req.method === 'POST') {
+            const body = await parseBody();
+            const { registrationId } = body;
+            const nowIso = new Date().toISOString();
+            const { error } = await supabase
+              .from('checkin')
+              .upsert({ user_id: registrationId, checkin_time: nowIso }, { onConflict: 'user_id' });
+            if (error) throw error;
+            res.statusCode = 200;
+            res.end(JSON.stringify({ success: true, checkinTime: nowIso }));
+            return;
+          }
+
+          if (pathname === '/api/localhost-checkin/undo' && req.method === 'POST') {
+            const body = await parseBody();
+            const { registrationId } = body;
+            const { error } = await supabase
+              .from('checkin')
+              .delete()
+              .eq('user_id', registrationId);
+            if (error) throw error;
+            res.statusCode = 200;
+            res.end(JSON.stringify({ success: true }));
+            return;
+          }
+
+          if (pathname === '/api/localhost-checkin/checkin-all' && req.method === 'POST') {
+            const body = await parseBody();
+            const { registrationIds = [] } = body;
+            const nowIso = new Date().toISOString();
+            const rows = registrationIds.map(id => ({ user_id: id, checkin_time: nowIso }));
+            const { error } = await supabase
+              .from('checkin')
+              .upsert(rows, { onConflict: 'user_id' });
+            if (error) throw error;
+            res.statusCode = 200;
+            res.end(JSON.stringify({ success: true, count: rows.length, checkinTime: nowIso }));
+            return;
+          }
+
+          if (pathname === '/api/localhost-checkin/mark-paid' && req.method === 'POST') {
+            const body = await parseBody();
+            const { groupId, paymentId } = body;
+            if (paymentId) {
+              await supabase.from('payment').update({ paid: true }).eq('id', paymentId);
+            }
+            if (groupId) {
+              await supabase.from('payment').update({ paid: true }).eq('group_id', groupId);
+            }
+            res.statusCode = 200;
+            res.end(JSON.stringify({ success: true }));
+            return;
+          }
+
+          next();
+        } catch (err) {
+          console.error('Lỗi localhost checkin middleware:', err);
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: err.message || 'Lỗi server' }));
+        }
+      });
+    }
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -87,7 +192,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     envPrefix: ['VITE_', 'SUPABASE_', 'PAYOS_'],
-    plugins: [react(), payosDevPlugin(env)],
+    plugins: [react(), payosDevPlugin(env), localhostCheckinPlugin(env)],
     build: {
       target: 'esnext',
       minify: 'esbuild',
