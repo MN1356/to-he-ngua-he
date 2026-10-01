@@ -16,9 +16,6 @@ import {
   Copy,
   RefreshCw,
   Zap,
-  Palette,
-  Coffee,
-  Sparkles,
   Plus,
   Trash2,
   Edit3,
@@ -27,7 +24,6 @@ import {
   Mail,
   ReceiptText,
   ExternalLink,
-  Lock,
   ChevronDown,
   Info
 } from 'lucide-react';
@@ -530,6 +526,22 @@ export default function RegistrationForm({
             if (!rpcError && rpcData?.paid === true) {
               console.log('[Payment Poller] Đã nhận thanh toán thành công qua RPC!');
               onPaymentSuccessDetected();
+              return;
+            }
+
+            // Fallback nếu hàm RPC chưa được cài đặt (rpcError) và RLS cho phép query
+            if (rpcError) {
+              let query = supabase.from('payment').select('paid');
+              if (currentPaymentId && !String(currentPaymentId).startsWith('mock-')) {
+                query = query.eq('id', currentPaymentId);
+              } else if (currentGroupId) {
+                query = query.eq('group_id', currentGroupId);
+              }
+              const { data: directData, error: directErr } = await query.maybeSingle();
+              if (!directErr && directData?.paid === true) {
+                console.log('[Payment Poller] Đã nhận thanh toán thành công qua fallback trực tiếp!');
+                onPaymentSuccessDetected();
+              }
             }
           }
         } catch (pollErr) {
@@ -547,7 +559,7 @@ export default function RegistrationForm({
       if (pollInterval) clearInterval(pollInterval);
       window.removeEventListener('payOS-payment-received', handlepayOSEvent);
     };
-  }, [currentTab, pendingOrder?.paymentId, orderCode, paymentConfirmed]);
+  }, [currentTab, pendingOrder?.paymentId, pendingOrder?.orderCode, orderCode, paymentConfirmed]);
 
   // Sắp xếp các gói theo đúng thứ tự: Early Bird -> 3 gói Regular (Đơn -> Couple -> Nhóm) -> Premium
   const sortedPlans = React.useMemo(() => sortWorkshopPlans(plans), [plans]);
@@ -1279,13 +1291,29 @@ export default function RegistrationForm({
       }
 
       // 1. Cập nhật payment.paid = true
-      const { error: updatePayErr } = await supabase
-        .from('payment')
-        .update({ paid: true })
-        .eq('id', paymentId);
+      // Ưu tiên gọi hàm RPC confirm_payment (chạy SECURITY DEFINER an toàn ngay cả khi bảng payment bật RLS)
+      let updateDone = false;
+      try {
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc('confirm_payment', {
+          p_payment_id: paymentId,
+          p_group_id: orderCode || pendingOrder?.orderCode || null
+        });
+        if (!rpcErr && (rpcRes?.success || rpcRes === true)) {
+          updateDone = true;
+        }
+      } catch (e) {
+        // Dự phòng fallback update bên dưới
+      }
 
-      if (updatePayErr) {
-        throw new Error(`Không thể cập nhật trạng thái thanh toán: ${updatePayErr.message}`);
+      if (!updateDone) {
+        const { error: updatePayErr } = await supabase
+          .from('payment')
+          .update({ paid: true })
+          .eq('id', paymentId);
+
+        if (updatePayErr) {
+          throw new Error(`Không thể cập nhật trạng thái thanh toán: ${updatePayErr.message}`);
+        }
       }
 
       // 2. Coupon đã được kiểm tra và trừ tự động trong RPC create_booking ở Bước 2,

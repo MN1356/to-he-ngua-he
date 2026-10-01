@@ -1640,6 +1640,132 @@ html {
   box-shadow: 0 6px 16px rgba(184, 58, 40, 0.4);
 }
 
+/* ================= Containers inside Plan Card ================= */
+.plan-card-primary,
+.plan-card-perks {
+  display: contents;
+}
+
+/* ================= Single Plan Spotlight (Tối ưu khi chỉ có 1 gói) ================= */
+.plans-grid.single-plan {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  max-width: 960px !important;
+  margin: 0 auto !important;
+  padding: 0.5rem 1rem 1.5rem !important;
+  overflow: visible !important;
+}
+
+.plans-grid.single-plan .plan-card {
+  width: 100% !important;
+  max-width: 920px !important;
+  margin: 0 auto !important;
+  display: grid !important;
+  grid-template-columns: 340px 1fr !important;
+  gap: 2.5rem !important;
+  padding: 2.5rem 2.25rem !important;
+  align-items: stretch !important;
+  text-align: left !important;
+  flex: none !important;
+  min-width: 0 !important;
+}
+
+.plans-grid.single-plan .plan-card-primary {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  gap: 0.85rem !important;
+  padding-right: 2.25rem !important;
+  border-right: 1px solid var(--card-border) !important;
+}
+
+[data-theme="light"] .plans-grid.single-plan .plan-card-primary {
+  border-color: rgba(140, 34, 21, 0.16) !important;
+}
+
+.plans-grid.single-plan .plan-card-primary h3 {
+  font-size: 2.2rem !important;
+  margin-bottom: 0.25rem !important;
+  line-height: 1.2 !important;
+}
+
+.plans-grid.single-plan .plan-card-primary .plan-price-wrapper {
+  margin: 0.75rem 0 1.25rem !important;
+}
+
+.plans-grid.single-plan .plan-card-primary .plan-price {
+  font-size: 2.4rem !important;
+}
+
+.plans-grid.single-plan .plan-card-primary .btn-select-plan {
+  margin-top: auto !important;
+  padding: 0.95rem 1.75rem !important;
+  font-size: 1.05rem !important;
+  width: 100% !important;
+  border-radius: var(--radius-md, 12px) !important;
+}
+
+.plans-grid.single-plan .plan-card-perks {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 0.9rem !important;
+}
+
+.plans-grid.single-plan .plan-card-perks .plan-divider:first-child {
+  display: none !important;
+}
+
+.plans-grid.single-plan .plan-benefits {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+  gap: 0.75rem 1.25rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.plans-grid.single-plan .plan-desc-list {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+  gap: 0.65rem 1.25rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+@media (max-width: 820px) {
+  .plans-grid.single-plan {
+    padding: 0.5rem 0.5rem 1.25rem !important;
+  }
+
+  .plans-grid.single-plan .plan-card {
+    grid-template-columns: 1fr !important;
+    gap: 1.5rem !important;
+    padding: 1.85rem 1.35rem !important;
+    max-width: 480px !important;
+  }
+
+  .plans-grid.single-plan .plan-card-primary {
+    padding-right: 0 !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--card-border) !important;
+    padding-bottom: 1.5rem !important;
+  }
+
+  .plans-grid.single-plan .plan-card-primary h3 {
+    font-size: 1.75rem !important;
+  }
+
+  .plans-grid.single-plan .plan-card-primary .plan-price {
+    font-size: 2rem !important;
+  }
+
+  .plans-grid.single-plan .plan-benefits,
+  .plans-grid.single-plan .plan-desc-list {
+    grid-template-columns: 1fr !important;
+  }
+}
+
 /* ================= Desktop Grid (>= 1025px): Dàn đều các thẻ vừa vặn ================= */
 @media (min-width: 1025px) {
   .plans-grid {

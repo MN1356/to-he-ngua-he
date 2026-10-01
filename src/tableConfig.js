@@ -68,23 +68,5 @@ export const TABLE_CONFIGS = {
       { key: 'coupon_id', label: 'Mã giảm giá đã áp dụng', type: 'relation', relationTable: 'coupon', relationDisplay: 'code', placeholder: 'Chọn mã coupon tùy chọn...' },
       { key: 'created_at', label: 'Thời gian thanh toán', type: 'datetime', readOnly: true, autoGen: true }
     ]
-  },
-  post: {
-    id: 'post',
-    label: 'Bài Viết Truyền Thông',
-    singular: 'Bài viết',
-    primaryKey: 'id',
-    defaultSort: { column: 'created_at', ascending: false },
-    columns: [
-      { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
-      { key: 'title', label: 'Tiêu đề bài viết', type: 'text', required: true, placeholder: 'VD: Khai mạc workshop...' },
-      { key: 'category', label: 'Chuyên mục', type: 'text', required: true, placeholder: 'VD: Sự kiện & Workshop' },
-      { key: 'author', label: 'Tác giả', type: 'text', required: false, placeholder: 'VD: Ban Truyền Thông' },
-      { key: 'featured', label: 'Nổi bật', type: 'boolean', required: false },
-      { key: 'image_url', label: 'Link ảnh bìa', type: 'text', required: false, placeholder: 'https://...' },
-      { key: 'summary', label: 'Tóm tắt ngắn', type: 'textarea', required: true, placeholder: 'Tóm tắt nội dung...' },
-      { key: 'content', label: 'Nội dung chi tiết', type: 'textarea', required: true, placeholder: 'Nội dung bài viết...' },
-      { key: 'created_at', label: 'Ngày tạo', type: 'datetime', readOnly: true, autoGen: true }
-    ]
   }
 };

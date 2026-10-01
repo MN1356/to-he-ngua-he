@@ -9,23 +9,13 @@ import {
   Users,
   Check,
   ArrowRight,
-  ArrowLeft,
-  Phone,
-  Mail,
   MapPin,
   Lock,
   CheckCircle2,
-  AlertCircle,
   Clock,
-  Calendar,
-  ShieldCheck,
-  Tag,
-  CreditCard,
-  Copy,
   RefreshCw,
   Sun,
   Moon,
-  Zap,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -1708,7 +1698,7 @@ export default function LandingPage({
             )}
 
             <div 
-              className={`features-grid plans-grid ${hasPlansOverflow ? 'has-overflow' : 'no-overflow'}`}
+              className={`features-grid plans-grid ${displayCards.length === 1 ? 'single-plan' : ''} ${hasPlansOverflow ? 'has-overflow' : 'no-overflow'}`}
               ref={plansGridRef}
               style={{ '--plan-count': displayCards.length || 3 }}
               onScroll={handlePlansScroll}
@@ -1745,124 +1735,131 @@ export default function LandingPage({
                     }}
                   >
                     {isFeatured && <div className="plan-ribbon">{cardItem.badge || 'Phổ Biến Nhất'}</div>}
-                    <h3>{isRegularGroup ? 'Gói Regular' : plan.name}</h3>
 
-                    {/* Bộ chuyển đổi phân loại hoặc Nhãn định danh gói */}
-                    {isRegularGroup ? (
-                      <div className="plan-subgroup-tabs-container" onClick={(e) => e.stopPropagation()}>
-                        <div className="subgroup-tabs-header">
-                          <span className="subgroup-tabs-title">Số lượng tham gia:</span>
-                          <span className="subgroup-tabs-active-hint">
-                            {plan.people === 1 ? '1 người' : plan.people === 2 ? '2 người' : '3 người'}
+                    {/* Khối thông tin định danh & Đặt vé */}
+                    <div className="plan-card-primary">
+                      <h3>{isRegularGroup ? 'Gói Regular' : plan.name}</h3>
+
+                      {/* Bộ chuyển đổi phân loại hoặc Nhãn định danh gói */}
+                      {isRegularGroup ? (
+                        <div className="plan-subgroup-tabs-container" onClick={(e) => e.stopPropagation()}>
+                          <div className="subgroup-tabs-header">
+                            <span className="subgroup-tabs-title">Số lượng tham gia:</span>
+                            <span className="subgroup-tabs-active-hint">
+                              {plan.people === 1 ? '1 người' : plan.people === 2 ? '2 người' : '3 người'}
+                            </span>
+                          </div>
+                          <div className="plan-subgroup-selector" role="tablist">
+                            {cardItem.subPlans.map((sub) => {
+                              const isSubSelected = sub.id === selectedRegularSubId;
+                              let subLabel = 'Đơn';
+                              if (sub.people === 2 || (sub.name || '').toLowerCase().includes('couple')) {
+                                subLabel = 'Cặp Đôi';
+                              } else if (sub.people === 3 || (sub.name || '').toLowerCase().includes('group')) {
+                                subLabel = 'Nhóm 3';
+                              }
+                              return (
+                                <button
+                                  key={sub.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={isSubSelected}
+                                  className={`subgroup-pill ${isSubSelected ? 'active' : ''}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedRegularSubId(sub.id);
+                                    if (isSelected) {
+                                      setSelectedPlanId(sub.id);
+                                    }
+                                  }}
+                                >
+                                  {subLabel}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="plan-type-badge-container">
+                          <div className="type-badge-header">
+                            <span>Phân loại vé:</span>
+                          </div>
+                          <div className="plan-type-badge-wrapper">
+                            <span className="plan-type-badge">
+                              {cardItem.badge || (isPremium ? 'Trải Nghiệm VIP' : 'Cá Nhân (1 Người)')}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="plan-price-wrapper">
+                        <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
+                        <span className="plan-unit">VNĐ</span>
+                      </div>
+
+                      {plan.remaining !== undefined && plan.remaining !== null && Number(plan.remaining) <= 0 && (
+                        <div className="plan-remaining-badge-wrap" style={{ margin: '0.6rem 0 0.8rem', textAlign: 'center' }}>
+                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#ef4444', fontSize: '0.8rem', fontWeight: '700' }}>
+                            Đã hết chỗ (Sold Out)
                           </span>
                         </div>
-                        <div className="plan-subgroup-selector" role="tablist">
-                          {cardItem.subPlans.map((sub) => {
-                            const isSubSelected = sub.id === selectedRegularSubId;
-                            let subLabel = 'Đơn';
-                            if (sub.people === 2 || (sub.name || '').toLowerCase().includes('couple')) {
-                              subLabel = 'Cặp Đôi';
-                            } else if (sub.people === 3 || (sub.name || '').toLowerCase().includes('group')) {
-                              subLabel = 'Nhóm 3';
-                            }
-                            return (
-                              <button
-                                key={sub.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={isSubSelected}
-                                className={`subgroup-pill ${isSubSelected ? 'active' : ''}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedRegularSubId(sub.id);
-                                  if (isSelected) {
-                                    setSelectedPlanId(sub.id);
-                                  }
-                                }}
-                              >
-                                {subLabel}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="plan-type-badge-container">
-                        <div className="type-badge-header">
-                          <span>Phân loại vé:</span>
-                        </div>
-                        <div className="plan-type-badge-wrapper">
-                          <span className="plan-type-badge">
-                            {cardItem.badge || (isPremium ? 'Trải Nghiệm VIP' : 'Cá Nhân (1 Người)')}
-                          </span>
-                        </div>
-                      </div>
-                    )}
+                      )}
 
-                    <div className="plan-price-wrapper">
-                      <span className="plan-price">{Number(plan.price).toLocaleString('vi-VN')}</span>
-                      <span className="plan-unit">VNĐ</span>
+                      <button 
+                        type="button"
+                        className={`btn-select-plan ${Number(plan.remaining) <= 0 ? 'disabled' : ''}`}
+                        disabled={Number(plan.remaining) <= 0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (plan.remaining === undefined || plan.remaining === null || Number(plan.remaining) > 0) {
+                            handleSelectPlan(plan.id);
+                          }
+                        }}
+                      >
+                        <span>{Number(plan.remaining) <= 0 ? 'Đã hết vé' : isSelected ? 'Đã chọn' : 'Chọn gói'}</span>
+                        {(!plan.remaining || Number(plan.remaining) > 0) && <ArrowRight size={16} className="btn-icon-arrow" />}
+                      </button>
                     </div>
 
-                    <div className="plan-divider" />
+                    {/* Khối danh sách quyền lợi & tiện ích */}
+                    <div className="plan-card-perks">
+                      <div className="plan-divider" />
 
-                    <ul className="plan-benefits">
-                      <li className="plan-benefit-item">
-                        <Check size={18} className="benefit-check" />
-                        <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
-                      </li>
-                      <li className="plan-benefit-item">
-                        <Check size={18} className="benefit-check" />
-                        <span>Tặng kèm: <strong>{isPremium ? '1 ly nước theo menu' : `${plan.drink || 1} phần nước uống`}</strong></span>
-                      </li>
-                      <li className="plan-benefit-item">
-                        <Check size={18} className="benefit-check" />
-                        <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
-                      </li>
-                      <li className="plan-benefit-item">
-                        <Check size={18} className="benefit-check" />
-                        <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
-                      </li>
-                    </ul>
+                      <ul className="plan-benefits">
+                        <li className="plan-benefit-item">
+                          <Check size={18} className="benefit-check" />
+                          <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
+                        </li>
+                        <li className="plan-benefit-item">
+                          <Check size={18} className="benefit-check" />
+                          <span>Tặng kèm: <strong>{isPremium ? '1 ly nước theo menu' : `${plan.drink || 1} phần nước uống`}</strong></span>
+                        </li>
+                        <li className="plan-benefit-item">
+                          <Check size={18} className="benefit-check" />
+                          <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
+                        </li>
+                        <li className="plan-benefit-item">
+                          <Check size={18} className="benefit-check" />
+                          <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
+                        </li>
+                      </ul>
 
-                    <div className="plan-divider" />
+                      <div className="plan-divider" />
 
-                    <ul className="plan-desc-list">
-                      {descLines.map((line, lIdx) => {
-                        const isBasePerk = line.includes('Các quyền lợi của gói Regular');
-                        return (
-                          <li key={lIdx} className={`plan-desc-item ${isBasePerk ? 'is-base-perk' : ''}`}>
-                            <Check size={15} className="benefit-check plan-desc-check" />
-                            <span className="plan-desc-text">
-                              {isBasePerk ? <strong>{line}</strong> : line}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-
-                    {plan.remaining !== undefined && plan.remaining !== null && Number(plan.remaining) <= 0 && (
-                      <div className="plan-remaining-badge-wrap" style={{ margin: '0.6rem 0 0.8rem', textAlign: 'center' }}>
-                        <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#ef4444', fontSize: '0.8rem', fontWeight: '700' }}>
-                          Đã hết chỗ (Sold Out)
-                        </span>
-                      </div>
-                    )}
-
-                    <button 
-                      type="button"
-                      className={`btn-select-plan ${Number(plan.remaining) <= 0 ? 'disabled' : ''}`}
-                      disabled={Number(plan.remaining) <= 0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (plan.remaining === undefined || plan.remaining === null || Number(plan.remaining) > 0) {
-                          handleSelectPlan(plan.id);
-                        }
-                      }}
-                    >
-                      <span>{Number(plan.remaining) <= 0 ? 'Đã hết vé' : isSelected ? 'Đã chọn' : 'Chọn gói'}</span>
-                      {(!plan.remaining || Number(plan.remaining) > 0) && <ArrowRight size={16} className="btn-icon-arrow" />}
-                    </button>
+                      <ul className="plan-desc-list">
+                        {descLines.map((line, lIdx) => {
+                          const isBasePerk = line.includes('Các quyền lợi của gói Regular');
+                          return (
+                            <li key={lIdx} className={`plan-desc-item ${isBasePerk ? 'is-base-perk' : ''}`}>
+                              <Check size={15} className="benefit-check plan-desc-check" />
+                              <span className="plan-desc-text">
+                                {isBasePerk ? <strong>{line}</strong> : line}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
                   </div>
                 );
               })}

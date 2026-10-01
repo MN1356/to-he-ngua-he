@@ -347,7 +347,7 @@ export default function LookupPage({
     }
   };
 
-  // Lắng nghe realtime khi đơn hàng chuyển sang paid = true
+  // Lắng nghe realtime & Polling dự phòng khi đơn hàng chuyển sang paid = true
   useEffect(() => {
     if (!isSupabaseConfigured || !parsed || parsed.isPaid) return;
 
@@ -355,6 +355,9 @@ export default function LookupPage({
     if (!targetGroupId) return;
 
     let channel = null;
+    let pollInterval = null;
+
+    // 1. Supabase Realtime: Lắng nghe sự kiện UPDATE
     try {
       channel = supabase
         .channel(`lookup-realtime-${targetGroupId}`)
@@ -378,9 +381,43 @@ export default function LookupPage({
       console.warn('Không thể khởi tạo realtime trên trang lookup:', e);
     }
 
+    // 2. Polling chủ động mỗi 3.5 giây kiểm tra trạng thái qua RPC check_payment_status
+    pollInterval = setInterval(async () => {
+      try {
+        const { data: rpcData, error: rpcError } = await supabase.rpc('check_payment_status', {
+          p_group_id: String(targetGroupId)
+        });
+
+        if (!rpcError && rpcData?.paid === true) {
+          console.log('[Lookup Poller] Đã nhận thanh toán thành công qua RPC!');
+          handleTriggerLookup(currentPhone, currentGroupId, false);
+          return;
+        }
+
+        // Fallback trực tiếp nếu RPC chưa có và RLS cho phép query
+        if (rpcError) {
+          const { data: directData, error: directErr } = await supabase
+            .from('payment')
+            .select('paid')
+            .eq('group_id', targetGroupId)
+            .maybeSingle();
+
+          if (!directErr && directData?.paid === true) {
+            console.log('[Lookup Poller] Đã nhận thanh toán thành công qua fallback trực tiếp!');
+            handleTriggerLookup(currentPhone, currentGroupId, false);
+          }
+        }
+      } catch (pollErr) {
+        // Bỏ qua lỗi mạng chập chờn khi polling
+      }
+    }, 3500);
+
     return () => {
       if (channel) {
         supabase.removeChannel(channel);
+      }
+      if (pollInterval) {
+        clearInterval(pollInterval);
       }
     };
   }, [parsed?.isPaid, parsed?.code, currentPhone, currentGroupId]);

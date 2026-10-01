@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import RegistrationForm from './components/RegistrationForm';
 import { sortWorkshopPlans } from './components/LandingPage';
-import { ArrowLeft, Sun, Moon, Clock, RefreshCw, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Sun, Moon, Clock, RefreshCw } from 'lucide-react';
 import './landing.css';
 
 export default function RegisterPage({

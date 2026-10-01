@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Phone, Tag, X, AlertCircle, Loader2, Sparkles, ArrowRight } from 'lucide-react';
+import { Search, Phone, Tag, X, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 import {
   lookupPayment,
   restoreFromLocalStorage,
   isValidPhone,
-  isValidOrderCode,
-  formatOrderCodeInput
+  isValidOrderCode
 } from '../utils/lookupService';
 import '../lookup.css';
 
