@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import basicSsl from '@vitejs/plugin-basic-ssl'
 
 function payosDevPlugin(env) {
   return {
@@ -190,9 +191,16 @@ export default defineConfig(({ mode }) => {
   const anonKey = env.SUPABASE_ANON_PUBLIC_KEY || env.VITE_SUPABASE_ANON_KEY || ''
   const apiKey = env.SUPABASE_API_KEY || anonKey || ''
 
+  const isHttps = process.argv.includes('--https') || env.HTTPS === 'true' || process.env.HTTPS === 'true'
+
   return {
     envPrefix: ['VITE_', 'SUPABASE_', 'PAYOS_'],
-    plugins: [react(), payosDevPlugin(env), localhostCheckinPlugin(env)],
+    plugins: [
+      react(),
+      isHttps ? basicSsl() : null,
+      payosDevPlugin(env),
+      localhostCheckinPlugin(env)
+    ].filter(Boolean),
     build: {
       target: 'esnext',
       minify: 'esbuild',

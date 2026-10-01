@@ -11,7 +11,9 @@ import {
   Image as ImageIcon,
   CheckCircle2,
   Sparkles,
-  Maximize2
+  Maximize2,
+  SwitchCamera,
+  ShieldAlert
 } from 'lucide-react';
 
 export default function CheckinQrScanner({
@@ -191,9 +193,20 @@ export default function CheckinQrScanner({
     }
   };
 
+  const isSecure = typeof window !== 'undefined'
+    ? (Boolean(window.isSecureContext) || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    : true;
+
   // 2. Lấy danh sách camera khi mount
   useEffect(() => {
     let isMounted = true;
+
+    if (!isSecure) {
+      setCameraError(
+        'Trình duyệt điện thoại bảo vệ an toàn bằng cách chặn camera qua HTTP nội bộ. Vui lòng bấm nút "Tải ảnh / Chụp ảnh vé" bên dưới để quét vé ngay, hoặc kết nối qua HTTPS.'
+      );
+      return;
+    }
 
     Html5Qrcode.getCameras()
       .then((devices) => {
@@ -208,19 +221,20 @@ export default function CheckinQrScanner({
           );
           setSelectedCameraId(backCam ? backCam.id : devices[0].id);
         } else {
-          setCameraError('Không tìm thấy thiết bị camera trên máy.');
+          // Trên thiết bị di động, chưa có quyền thì danh sách có thể trống -> Dùng 'environment'
+          setSelectedCameraId('environment');
         }
       })
       .catch((err) => {
         if (!isMounted) return;
-        console.warn('Lỗi lấy danh sách camera:', err);
-        setCameraError('Chưa cấp quyền truy cập Camera hoặc trình duyệt không hỗ trợ.');
+        console.warn('Lỗi lấy danh sách camera, fallback sang camera sau:', err);
+        setSelectedCameraId('environment');
       });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isSecure]);
 
   // 3. Khởi động và dừng camera scanner
   useEffect(() => {
@@ -236,7 +250,7 @@ export default function CheckinQrScanner({
     };
   }, [selectedCameraId, isScanningActive, disabled]);
 
-  const startScanner = async (cameraId) => {
+  const startScanner = async (targetCamera) => {
     if (isInitializing) return;
     setIsInitializing(true);
     setCameraError('');
@@ -259,20 +273,31 @@ export default function CheckinQrScanner({
       });
       scannerRef.current = html5QrCode;
 
+      const isFacingStr = targetCamera === 'environment' || targetCamera === 'user';
+      const isFacingObj = typeof targetCamera === 'object' && targetCamera !== null;
+      const cameraTarget = isFacingObj
+        ? targetCamera
+        : isFacingStr
+          ? { facingMode: targetCamera }
+          : (targetCamera || { facingMode: 'environment' });
+
+      const videoConstraints = typeof cameraTarget === 'string'
+        ? { deviceId: { exact: cameraTarget } }
+        : cameraTarget;
+
       // Cấu hình camera quét toàn khung hình để nhận diện nhanh mọi góc độ
       const config = {
         fps: 20,
         aspectRatio: 1.0,
         videoConstraints: {
-          deviceId: { exact: cameraId },
+          ...videoConstraints,
           width: { ideal: 1280, min: 640 },
-          height: { ideal: 720, min: 480 },
-          facingMode: 'environment'
+          height: { ideal: 720, min: 480 }
         }
       };
 
       await html5QrCode.start(
-        cameraId,
+        cameraTarget,
         config,
         (decodedText) => {
           triggerScanFeedback(decodedText);
@@ -283,6 +308,15 @@ export default function CheckinQrScanner({
       );
 
       setIsRunning(true);
+
+      // Cập nhật lại danh sách camera sau khi đã được cấp quyền truy cập
+      Html5Qrcode.getCameras()
+        .then((devices) => {
+          if (devices && devices.length > 0) {
+            setCameras(devices);
+          }
+        })
+        .catch(() => {});
 
       // Kiểm tra hỗ trợ đèn Flash (Torch)
       try {
@@ -302,14 +336,31 @@ export default function CheckinQrScanner({
       startAuxiliaryEngine();
     } catch (err) {
       console.warn('Lỗi khi khởi chạy máy quét QR:', err);
-      setCameraError(
-        typeof err === 'string'
-          ? err
-          : err.message || 'Không thể mở luồng camera. Hãy kiểm tra quyền truy cập webcam.'
-      );
+      const errMsg = typeof err === 'string' ? err : err?.message || '';
+      if (!isSecure) {
+        setCameraError(
+          'Trình duyệt điện thoại bảo vệ an toàn bằng cách chặn camera qua HTTP. Hãy bấm nút "Tải ảnh / Chụp ảnh vé" bên dưới để quét vé ngay.'
+        );
+      } else if (errMsg.includes('NotAllowedError') || errMsg.includes('Permission')) {
+        setCameraError('Chưa cấp quyền truy cập Camera trên thiết bị. Vui lòng cho phép quyền Camera trong cài đặt trình duyệt.');
+      } else {
+        setCameraError(
+          errMsg || 'Không thể mở luồng camera. Hãy kiểm tra quyền truy cập webcam.'
+        );
+      }
       setIsRunning(false);
     } finally {
       setIsInitializing(false);
+    }
+  };
+
+  const handleFlipCamera = () => {
+    if (cameras.length > 1) {
+      const currentIndex = cameras.findIndex((c) => c.id === selectedCameraId);
+      const nextIndex = (currentIndex + 1) % cameras.length;
+      setSelectedCameraId(cameras[nextIndex].id);
+    } else {
+      setSelectedCameraId((prev) => (prev === 'user' ? 'environment' : 'user'));
     }
   };
 
@@ -509,6 +560,16 @@ export default function CheckinQrScanner({
         </div>
 
         <div className="scanner-controls-right">
+          <button
+            type="button"
+            className="scanner-cam-power-btn"
+            onClick={handleFlipCamera}
+            title="Đổi camera trước / sau (Hữu ích khi dùng điện thoại)"
+          >
+            <SwitchCamera size={14} />
+            <span className="hide-mobile">Đổi Camera</span>
+          </button>
+
           {onToggleCamera && (
             <button
               type="button"
@@ -584,16 +645,29 @@ export default function CheckinQrScanner({
           <div className="scanner-error-state">
             <AlertCircle size={32} className="error-icon" />
             <p className="error-text">{cameraError}</p>
-            <button
-              type="button"
-              className="btn-retry-camera"
-              onClick={() => startScanner(selectedCameraId)}
-            >
-              <RefreshCw size={14} />
-              <span>Thử lại camera</span>
-            </button>
+            <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="btn-retry-camera"
+                style={{ background: 'var(--primary, #a82518)', color: '#ffffff', border: 'none' }}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={14} />
+                <span>Chụp / Tải ảnh vé ngay</span>
+              </button>
+              <button
+                type="button"
+                className="btn-retry-camera"
+                onClick={() => startScanner(selectedCameraId)}
+              >
+                <RefreshCw size={14} />
+                <span>Thử lại camera</span>
+              </button>
+            </div>
             <span className="error-subtext">
-              Bạn có thể tải ảnh chụp vé bên dưới hoặc dán ảnh (Ctrl + V).
+              {!isSecure
+                ? 'Để camera mở trực tiếp trên điện thoại, hãy chạy với HTTPS (npm run dev:https) hoặc deploy Vercel.'
+                : 'Bạn cũng có thể tải ảnh chụp vé bên dưới hoặc dán ảnh (Ctrl + V).'}
             </span>
           </div>
         )}
