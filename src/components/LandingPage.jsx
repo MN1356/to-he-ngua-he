@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'rea
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import '../landing.css';
 
-const NewsSection = lazy(() => import('./NewsSection'));
 import {
   Palette,
   Sparkles,
@@ -363,11 +362,10 @@ export default function LandingPage({
   const [activeSection, setActiveSection] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Dropdown mục đang focus cho Header PC (chỉ giữ lại Giới thiệu, Gói trải nghiệm, Truyền thông)
+  // Dropdown mục đang focus cho Header PC (chỉ giữ lại Giới thiệu, Gói trải nghiệm)
   const FOCUS_ITEMS = [
     { id: 'about', label: 'Giới thiệu' },
-    { id: 'plans', label: 'Gói trải nghiệm' },
-    { id: 'news', label: 'Truyền thông' }
+    { id: 'plans', label: 'Gói trải nghiệm' }
   ];
   const [focusSection, setFocusSection] = useState('about');
   const [focusDropdownOpen, setFocusDropdownOpen] = useState(false);
@@ -379,8 +377,6 @@ export default function LandingPage({
       setFocusSection('about');
     } else if (activeSection === 'plans') {
       setFocusSection('plans');
-    } else if (activeSection === 'news') {
-      setFocusSection('news');
     }
   }, [activeSection]);
 
@@ -434,7 +430,7 @@ export default function LandingPage({
         window.requestAnimationFrame(() => {
           // Kích hoạt sớm hơn khi tiêu đề phân mục tiếp theo tiến vào tầm nhìn (khoảng 45% chiều cao màn hình)
           const navOffset = Math.round(window.innerHeight * 0.45);
-          const sections = ['about', 'features', 'story', 'plans', 'news', 'register', 'contact'];
+          const sections = ['about', 'features', 'story', 'plans', 'register', 'contact'];
 
           const scrollHeight = document.documentElement.scrollHeight;
           const scrollPosition = window.innerHeight + window.scrollY;
@@ -985,7 +981,7 @@ export default function LandingPage({
               <button
                 type="button"
                 className={`landing-focus-text-btn ${
-                  ['about', 'features', 'story', 'plans', 'news'].includes(activeSection) || (!activeSection && true)
+                  ['about', 'features', 'story', 'plans'].includes(activeSection) || (!activeSection && true)
                     ? 'active'
                     : ''
                 } ${focusDropdownOpen ? 'open' : ''}`}
@@ -1163,17 +1159,6 @@ export default function LandingPage({
             className={`mobile-drawer-link ${activeSection === 'plans' ? 'active' : ''}`}
           >
             <span className="drawer-link-title">Gói trải nghiệm</span>
-            <ArrowRight size={16} className="drawer-arrow" />
-          </a>
-          <a 
-            href="#news" 
-            onClick={(e) => {
-              setMobileMenuOpen(false);
-              scrollToSection(e, 'news');
-            }} 
-            className={`mobile-drawer-link ${activeSection === 'news' ? 'active' : ''}`}
-          >
-            <span className="drawer-link-title">Truyền thông</span>
             <ArrowRight size={16} className="drawer-arrow" />
           </a>
           <a 
@@ -1917,17 +1902,6 @@ export default function LandingPage({
         )}
       </section>
 
-      {/* News & Media Section - Phân mục Truyền thông & Tin tức dạng Ngăn kéo/Carousel */}
-      <Suspense
-        fallback={
-          <div style={{ minHeight: '350px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-            <div className="status-dot" style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} />
-          </div>
-        }
-      >
-        <NewsSection />
-      </Suspense>
-
       {/* Registration CTA Section */}
       <section id="register-cta" className="landing-section register-cta-section" style={{ borderTop: '1px solid var(--card-border)', paddingBottom: '3.5rem' }}>
         <div className="section-header">
@@ -1977,7 +1951,7 @@ export default function LandingPage({
                 onClick={() => onGoRegister && onGoRegister(selectedPlanId)}
                 className="btn-hero-primary register-cta-btn"
               >
-                <span>Đăng ký đặt chỗ ngay</span>
+                <span>Đăng ký tham gia ngay</span>
                 <ArrowRight size={18} />
               </button>
             </div>

@@ -28,7 +28,8 @@ import {
   ReceiptText,
   ExternalLink,
   Lock,
-  ChevronDown
+  ChevronDown,
+  Info
 } from 'lucide-react';
 
 const DRAFT_STORAGE_KEY = 'tohe_registration_draft';
@@ -1675,6 +1676,25 @@ export default function RegistrationForm({
                   <span>Thông tin người đặt</span>
                 </h4>
 
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '0.6rem',
+                  padding: '0.7rem 0.85rem',
+                  background: 'rgba(217, 119, 6, 0.08)',
+                  border: '1px solid rgba(217, 119, 6, 0.22)',
+                  borderRadius: '10px',
+                  marginBottom: '1rem',
+                  fontSize: '0.84rem',
+                  lineHeight: '1.45',
+                  color: 'var(--text-main)'
+                }}>
+                  <Info size={16} style={{ color: 'var(--accent-gold)', flexShrink: 0, marginTop: '2px' }} />
+                  <span>
+                    Số điện thoại dùng để liên hệ, email dùng để nhận vé. Bạn cần kiểm tra kĩ các thông tin để đảm bảo quyền lợi.
+                  </span>
+                </div>
+
                 <div className="form-group">
                   <label>Họ và tên <span className="req">*</span></label>
                   <div className="input-wrapper">
@@ -1737,6 +1757,9 @@ export default function RegistrationForm({
                       }}
                     />
                   </div>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.3rem', display: 'block' }}>
+                    Số điện thoại dùng để liên hệ nhận thông tin và hỗ trợ từ Ban tổ chức
+                  </span>
                   {phoneError && (
                     <div className="form-field-error">
                       <AlertCircle size={14} />
@@ -1746,7 +1769,7 @@ export default function RegistrationForm({
                 </div>
 
                 <div className="form-group">
-                  <label>Địa chỉ Email (tùy chọn nhận vé điện tử)</label>
+                  <label>Địa chỉ Email (nhận vé điện tử)</label>
                   <div className="input-wrapper">
                     <input
                       type="email"
@@ -1767,6 +1790,9 @@ export default function RegistrationForm({
                       }}
                     />
                   </div>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.3rem', display: 'block' }}>
+                    Email dùng để nhận vé điện tử và thông báo xác nhận từ hệ thống
+                  </span>
                   {emailError && (
                     <div className="form-field-error">
                       <AlertCircle size={14} />
@@ -2050,12 +2076,12 @@ export default function RegistrationForm({
                   <span className="confirm-info-val">{name}</span>
                 </div>
                 <div className="confirm-info-item">
-                  <span className="confirm-info-lbl">SĐT:</span>
+                  <span className="confirm-info-lbl">SĐT liên hệ:</span>
                   <span className="confirm-info-val">{phone}</span>
                 </div>
                 {email ? (
                   <div className="confirm-info-item">
-                    <span className="confirm-info-lbl">Email:</span>
+                    <span className="confirm-info-lbl">Email nhận vé:</span>
                     <span className="confirm-info-val">{email}</span>
                   </div>
                 ) : null}
@@ -2269,7 +2295,7 @@ export default function RegistrationForm({
                   {isConfirmed && <Check size={12} strokeWidth={3} style={{ color: '#fff' }} />}
                 </div>
                 <span className="confirm-agreement-text">
-                  Tôi đã kiểm tra đúng hạng vé, số tiền, nội dung chuyển khoản và đã thực hiện thanh toán.
+                  Tôi đã kiểm tra đúng hạng vé, số tiền, thông tin nhận vé. Tôi sẽ chịu trách nhiệm nếu thông tin sai và không được hoàn tiền.
                 </span>
               </label>
             </div>
@@ -2329,7 +2355,7 @@ export default function RegistrationForm({
                     </div>
 
                     <div className="form-group" style={{ marginBottom: '0.85rem' }}>
-                      <label>Số điện thoại <span className="req">*</span> (10 chữ số)</label>
+                      <label>Số điện thoại liên hệ <span className="req">*</span> (10 chữ số)</label>
                       <input
                         type="tel"
                         className="form-input"
@@ -2345,7 +2371,7 @@ export default function RegistrationForm({
                     </div>
 
                     <div className="form-group" style={{ marginBottom: '0.5rem' }}>
-                      <label>Email (tùy chọn)</label>
+                      <label>Email nhận vé (tùy chọn)</label>
                       <input
                         type="email"
                         className="form-input"

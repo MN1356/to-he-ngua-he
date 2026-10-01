@@ -92,17 +92,6 @@ export default function RegisterPage({
       {/* Top Navbar */}
       <nav className="landing-navbar register-navbar">
         <div className="register-nav-left">
-          <button
-            type="button"
-            className="btn-back-home"
-            onClick={onGoHome}
-            title="Quay lại trang chủ"
-            aria-label="Quay lại trang chủ"
-          >
-            <ArrowLeft size={16} />
-            <span className="btn-back-home-text">Về trang chủ</span>
-          </button>
-
           <div
             className="landing-brand"
             onClick={onGoHome}
@@ -323,29 +312,6 @@ export default function RegisterPage({
                 </span>
                 <span className="social-pill-name">@_tohenguahe_</span>
               </a>
-            </div>
-
-            <div style={{ marginTop: '0.85rem', display: 'flex', flexWrap: 'wrap', gap: '0.85rem' }}>
-              <button
-                type="button"
-                onClick={onGoHome}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'inherit',
-                  cursor: 'pointer',
-                  fontSize: '0.86rem',
-                  textDecoration: 'underline',
-                  padding: 0,
-                  opacity: 0.85,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                <ArrowLeft size={14} />
-                <span>Về trang chủ</span>
-              </button>
             </div>
           </div>
         </div>
