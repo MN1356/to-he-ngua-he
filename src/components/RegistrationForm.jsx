@@ -2794,7 +2794,7 @@ export default function RegistrationForm({
                             </div>
 
                             <div className="payOS-tip-box" style={{ marginTop: '1rem' }}>
-                              ⚡ <strong>Xác nhận tự động:</strong> Giữ nguyên nội dung chuyển khoản để hệ thống tự động ghi nhận thanh toán & gửi vé qua email trong 3 - 5 giây. Không cần chụp hay gửi ảnh biên lai.
+                              ⚡ <strong>Xác nhận tự động:</strong> Giữ nguyên nội dung chuyển khoản để hệ thống tự động ghi nhận thanh toán & gửi vé qua email trong 3 - 5 giây.
                             </div>
                           </div>
                         </div>
