@@ -39,6 +39,7 @@ export default function CheckinQrScanner({
   const scannerRef = useRef(null);
   const scannerContainerId = 'qr-reader-container';
   const lastScanTimeRef = useRef(0);
+  const lastScannedTextRef = useRef('');
   const auxIntervalRef = useRef(null);
   const barcodeDetectorRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -66,11 +67,13 @@ export default function CheckinQrScanner({
 
   // Kích hoạt phản hồi thành công (rung máy & hiệu ứng thị giác)
   const triggerScanFeedback = useCallback((decodedText) => {
+    if (!decodedText) return;
     const now = Date.now();
-    // Debounce chống bắn lặp lại cùng 1 mã trong 2.5s
-    if (decodedText === lastScannedText && now - lastScanTimeRef.current < 2500) {
+    // Debounce chống bắn lặp lại cùng 1 mã trong 5s để không bị nhảy loạn
+    if (decodedText === lastScannedTextRef.current && now - lastScanTimeRef.current < 5000) {
       return;
     }
+    lastScannedTextRef.current = decodedText;
     lastScanTimeRef.current = now;
     setLastScannedText(decodedText);
 
@@ -88,7 +91,7 @@ export default function CheckinQrScanner({
     if (onScanSuccess) {
       onScanSuccess(decodedText);
     }
-  }, [lastScannedText, onScanSuccess]);
+  }, [onScanSuccess]);
 
   // 1. Quét bổ trợ trực tiếp trên từng khung hình video bằng jsQR + BarcodeDetector
   // Giúp nhận diện mã QR trên màn hình điện thoại khách (chống chói lóa & góc nghiêng)

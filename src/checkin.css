@@ -1399,6 +1399,7 @@
 .participant-name-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.45rem;
 }
 
@@ -2149,29 +2150,95 @@
     justify-content: center !important;
     padding: 0.55rem 1rem !important;
   }
+  /* Participant Ticket Card: 2-tier layout, zero overlap */
   .participant-ticket-card {
-    flex-direction: row !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    padding: 0.6rem 0.75rem !important;
-    gap: 0.5rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 0.75rem 0.85rem !important;
+    gap: 0.6rem !important;
   }
   .participant-left {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 0.65rem !important;
+    width: 100% !important;
     min-width: 0 !important;
+  }
+  .participant-meta {
     flex: 1 !important;
-    gap: 0.45rem !important;
+    min-width: 0 !important;
+  }
+  .participant-name-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    width: 100% !important;
   }
   .participant-name {
-    font-size: 0.88rem !important;
+    font-size: 0.95rem !important;
+    font-weight: 800 !important;
+    line-height: 1.25 !important;
+  }
+  .participant-sub-info {
+    font-size: 0.75rem !important;
+    margin-top: 0.25rem !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.35rem !important;
   }
   .participant-right {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    padding-top: 0.55rem !important;
+    border-top: 1px dashed rgba(168, 37, 24, 0.15) !important;
+    gap: 0.5rem !important;
+  }
+  .checkin-status-badge {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 0.35rem !important;
+  }
+  .status-tag {
+    font-size: 0.75rem !important;
+    padding: 0.2rem 0.5rem !important;
+  }
+  .status-time {
+    margin-top: 0 !important;
+    font-size: 0.7rem !important;
+  }
+  .btn-action-undo,
+  .btn-action-checkin {
+    padding: 0.42rem 0.85rem !important;
+    font-size: 0.8rem !important;
     flex-shrink: 0 !important;
-    gap: 0.45rem !important;
+    border-radius: 10px !important;
   }
   .btn-next-guest {
     width: 100% !important;
     justify-content: center !important;
-    padding: 0.6rem 1rem !important;
+    padding: 0.65rem 1rem !important;
+    font-size: 0.88rem !important;
+  }
+
+  /* Mobile Toast */
+  .checkin-toast {
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    bottom: 0.75rem !important;
+    width: auto !important;
+    max-width: calc(100% - 1.5rem) !important;
+    padding: 0.65rem 0.85rem !important;
+    font-size: 0.82rem !important;
+    border-radius: 12px !important;
+    justify-content: center !important;
+    text-align: center !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
   }
 
   /* Right Feed Panel */

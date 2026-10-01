@@ -192,12 +192,26 @@ export default function CheckinPage({
     };
   }, []);
 
-  // Tự động focus ô tìm kiếm khi mount
+  const activeBookingRef = useRef(null);
+
+  // Tự động focus ô tìm kiếm khi mount (chỉ trên máy tính, tránh giật màn hình trên điện thoại)
   useEffect(() => {
-    if (searchInputRef.current) {
+    const isMobileDevice = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent || '');
+    if (!isMobileDevice && searchInputRef.current) {
       searchInputRef.current.focus();
     }
   }, []);
+
+  // Tự động cuộn êm đến kết quả đơn vé trên màn hình điện thoại
+  useEffect(() => {
+    if (activeBooking && activeBookingRef.current) {
+      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        setTimeout(() => {
+          activeBookingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
+    }
+  }, [activeBooking?.groupId]);
 
   // Tải dữ liệu ban đầu
   const refreshAllData = useCallback(async () => {
@@ -331,6 +345,21 @@ export default function CheckinPage({
 
   const handleScanSuccess = (decodedText) => {
     const clean = parseScanContent(decodedText);
+    if (!clean) return;
+
+    // Chống nhảy loạn: Nếu mã vừa quét thuộc về chính đơn hàng / vé đang mở -> BỎ QUA NGAY
+    if (activeBooking) {
+      const isSameGroup = activeBooking.groupId && activeBooking.groupId.toUpperCase() === clean.toUpperCase();
+      const isSameParticipant = activeBooking.participants?.some(
+        (p) =>
+          (p.id && p.id.toLowerCase() === clean.toLowerCase()) ||
+          (p.ticketCode && p.ticketCode.toUpperCase() === clean.toUpperCase())
+      );
+      if (isSameGroup || isSameParticipant) {
+        return; // Không quét lại đơn đang hiển thị
+      }
+    }
+
     setSearchQuery(clean);
     executeSearch(clean);
   };
@@ -349,7 +378,8 @@ export default function CheckinPage({
     setActiveBooking(null);
     setSearchError('');
     setMatchedRegId(null);
-    if (searchInputRef.current) {
+    const isMobileDevice = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent || '');
+    if (!isMobileDevice && searchInputRef.current) {
       searchInputRef.current.focus();
     }
   };
@@ -868,7 +898,6 @@ export default function CheckinPage({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
-                autoFocus
               />
 
               <div className="search-action-btns">
@@ -909,7 +938,7 @@ export default function CheckinPage({
 
           {/* CARD KẾT QUẢ ĐƠN HÀNG & DANH SÁCH VÉ */}
           {activeBooking && (
-            <div className="active-booking-card">
+            <div ref={activeBookingRef} className="active-booking-card">
               {/* Header đơn */}
               <div className="booking-header-row">
                 <div className="booking-code-group">
