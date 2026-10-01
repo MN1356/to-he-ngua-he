@@ -1271,9 +1271,9 @@ export default function LandingPage({
                 <Clock size={16} className="strip-icon" />
                 <span>14:00 - 17:00, 25/10/2026</span>
               </div>
-              <div className="hero-strip-item" title="Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội">
+              <div className="hero-strip-item" title="Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội">
                 <MapPin size={16} className="strip-icon" />
-                <span>Xưởng Cafe 456C Bạch Mai</span>
+                <span>Xưởng Cafe Thor Complex</span>
               </div>
               <div className="hero-strip-item" title="Quy mô">
                 <Users size={16} className="strip-icon" />
@@ -1977,7 +1977,7 @@ export default function LandingPage({
             <div className="footer-lead-contacts">
               <div className="footer-lead-item">
                 <span className="lead-role">Địa điểm:</span>{' '}
-                <span className="lead-name">Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội</span>
+                <span className="lead-name">Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội</span>
               </div>
               <div className="footer-lead-item">
                 <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}

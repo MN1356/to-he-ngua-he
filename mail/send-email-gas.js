@@ -140,7 +140,8 @@ function sendGroupTicketsWorkflow(orderData) {
       template.totalAmountFormatted = orderData.totalAmountFormatted || "0 đ";
       template.createdAtFormatted = orderData.createdAtFormatted || new Date().toLocaleString("vi-VN");
       template.lookupWebUrl = orderData.lookupWebUrl || buildLookupUrl(orderData.buyerPhone, orderCode);
-      template.venue = orderData.venue || "Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội";
+      template.venue = orderData.venue || "Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội";
+      template.venueMapUrl = orderData.venueMapUrl || "https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam";
       template.participants = participants;
 
       const htmlBody = template.evaluate().getContent();
@@ -205,7 +206,8 @@ function sendGroupTicketsWorkflow(orderData) {
         memTemplate.leaderName = orderData.buyerName || "Trưởng nhóm";
         memTemplate.planName = orderData.planName || "Vé Workshop Trải Nghiệm";
         memTemplate.planDetails = orderData.planDetails || "";
-        memTemplate.venue = orderData.venue || "Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội";
+        memTemplate.venue = orderData.venue || "Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội";
+        memTemplate.venueMapUrl = orderData.venueMapUrl || "https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam";
         memTemplate.lookupWebUrl = orderData.lookupWebUrl || buildLookupUrl(orderData.buyerPhone, orderCode);
 
         const memHtml = memTemplate.evaluate().getContent();
@@ -256,7 +258,8 @@ function sendSingleTicketWorkflow(orderData) {
   template.planDetails = orderData.planDetails || "";
   template.totalAmountFormatted = orderData.totalAmountFormatted || "0 đ";
   template.createdAtFormatted = orderData.createdAtFormatted || new Date().toLocaleString("vi-VN");
-  template.venue = orderData.venue || "Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội";
+  template.venue = orderData.venue || "Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội";
+  template.venueMapUrl = orderData.venueMapUrl || "https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam";
   template.lookupWebUrl = orderData.lookupWebUrl || buildLookupUrl(orderData.buyerPhone, orderCode);
   template.participants = Array.isArray(orderData.participants) && orderData.participants.length > 0 
     ? orderData.participants 
@@ -333,7 +336,7 @@ function testSendGroupTicketEmail() {
     buyerEmail: testEmail, // Nhận email tổng hợp toàn đoàn
     planName: "Gói Nhóm Bạn Bè (3 Người)",
     planDetails: "3 người tham gia • 3 phần nước thảo mộc • 3 tò he mang về",
-    venue: "Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội",
+    venue: "Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội",
     totalAmountFormatted: "450.000 đ",
     createdAtFormatted: new Date().toLocaleString("vi-VN"),
     lookupWebUrl: "https://tohenguahe.vercel.app/lookup?phone=0912345678&groupId=THNH-2026-TEST",

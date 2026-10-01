@@ -196,7 +196,8 @@ export async function sendTicketConfirmationEmail({
       year: 'numeric'
     }),
     lookupWebUrl: `https://tohenguahe.vercel.app/lookup?phone=${encodeURIComponent(paymentRecord.buyer_phone)}&groupId=${encodeURIComponent(targetGroupId)}`,
-    venue: 'Xưởng Cafe, Thor Complex, 456C Bạch Mai, phường Bạch Mai, Hà Nội',
+    venue: 'Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội',
+    venueMapUrl: 'https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam',
     participants: participants,
     sendMode: sendMode,
     targetMemberId: targetMemberId,

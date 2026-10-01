@@ -3,6 +3,7 @@ import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import { triggerAutoCleanupThrottled } from '../utils/orderCleanup';
 import { parsePlanDescLines, sortWorkshopPlans } from './LandingPage';
 import {
+  User,
   Users,
   Check,
   ArrowRight,
@@ -10,7 +11,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Clock,
-  ShieldCheck,
   Tag,
   CreditCard,
   Copy,
@@ -1698,6 +1698,7 @@ export default function RegistrationForm({
                 <div className="form-group">
                   <label>Họ và tên <span className="req">*</span></label>
                   <div className="input-wrapper">
+                    <User size={16} className="input-icon" />
                     <input
                       type="text"
                       required
@@ -1732,6 +1733,7 @@ export default function RegistrationForm({
                 <div className="form-group">
                   <label>Số điện thoại liên hệ <span className="req">*</span></label>
                   <div className="input-wrapper">
+                    <Phone size={16} className="input-icon" />
                     <input
                       type="tel"
                       required
@@ -1771,6 +1773,7 @@ export default function RegistrationForm({
                 <div className="form-group">
                   <label>Địa chỉ Email (nhận vé điện tử)</label>
                   <div className="input-wrapper">
+                    <Mail size={16} className="input-icon" />
                     <input
                       type="email"
                       placeholder="VD: an.nguyen@gmail.com"
@@ -2093,7 +2096,16 @@ export default function RegistrationForm({
                 </div>
                 <div className="confirm-info-item confirm-info-full">
                   <span className="confirm-info-lbl">Địa điểm:</span>
-                  <span className="confirm-info-val">Xưởng Cafe, Thor Complex, 456C Bạch Mai, Hà Nội</span>
+                  <a
+                    href="https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="confirm-info-val"
+                    style={{ color: 'var(--color-primary, #b83a28)', textDecoration: 'underline' }}
+                    title="Mở vị trí chính xác trên Google Maps"
+                  >
+                    Xưởng Cafe, Thor Complex, 459C Bạch Mai, Hà Nội
+                  </a>
                 </div>
               </div>
 
@@ -2295,7 +2307,7 @@ export default function RegistrationForm({
                   {isConfirmed && <Check size={12} strokeWidth={3} style={{ color: '#fff' }} />}
                 </div>
                 <span className="confirm-agreement-text">
-                  Tôi đã kiểm tra đúng hạng vé, số tiền, thông tin nhận vé. Tôi sẽ chịu trách nhiệm nếu thông tin sai và không được hoàn tiền.
+                  Tôi đã kiểm tra đúng hạng vé, số tiền, thông tin nhận vé.
                 </span>
               </label>
             </div>
@@ -2341,44 +2353,53 @@ export default function RegistrationForm({
 
                     <div className="form-group" style={{ marginBottom: '0.85rem' }}>
                       <label>Họ và tên thành viên <span className="req">*</span></label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="VD: Nguyễn Văn B"
-                        value={memberForm.name}
-                        onChange={(e) => {
-                          setMemberForm({ ...memberForm, name: e.target.value });
-                          if (memberFormError) setMemberFormError('');
-                        }}
-                        autoFocus
-                      />
+                      <div className="input-wrapper">
+                        <User size={16} className="input-icon" />
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="VD: Nguyễn Văn B"
+                          value={memberForm.name}
+                          onChange={(e) => {
+                            setMemberForm({ ...memberForm, name: e.target.value });
+                            if (memberFormError) setMemberFormError('');
+                          }}
+                          autoFocus
+                        />
+                      </div>
                     </div>
 
                     <div className="form-group" style={{ marginBottom: '0.85rem' }}>
                       <label>Số điện thoại liên hệ <span className="req">*</span> (10 chữ số)</label>
-                      <input
-                        type="tel"
-                        className="form-input"
-                        placeholder="VD: 0987654321"
-                        maxLength={10}
-                        value={memberForm.phone}
-                        onChange={(e) => {
-                          const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
-                          setMemberForm({ ...memberForm, phone: digitsOnly });
-                          if (memberFormError) setMemberFormError('');
-                        }}
-                      />
+                      <div className="input-wrapper">
+                        <Phone size={16} className="input-icon" />
+                        <input
+                          type="tel"
+                          className="form-input"
+                          placeholder="VD: 0987654321"
+                          maxLength={10}
+                          value={memberForm.phone}
+                          onChange={(e) => {
+                            const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+                            setMemberForm({ ...memberForm, phone: digitsOnly });
+                            if (memberFormError) setMemberFormError('');
+                          }}
+                        />
+                      </div>
                     </div>
 
                     <div className="form-group" style={{ marginBottom: '0.5rem' }}>
                       <label>Email nhận vé (tùy chọn)</label>
-                      <input
-                        type="email"
-                        className="form-input"
-                        placeholder="VD: b.nguyen@gmail.com"
-                        value={memberForm.email}
-                        onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
-                      />
+                      <div className="input-wrapper">
+                        <Mail size={16} className="input-icon" />
+                        <input
+                          type="email"
+                          className="form-input"
+                          placeholder="VD: b.nguyen@gmail.com"
+                          value={memberForm.email}
+                          onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -2402,26 +2423,6 @@ export default function RegistrationForm({
                 </div>
               </div>
             )}
-
-            <div
-              style={{
-                background: 'rgba(59, 130, 246, 0.08)',
-                border: '1px solid rgba(59, 130, 246, 0.2)',
-                borderRadius: 'var(--radius-md, 12px)',
-                padding: '0.85rem 1rem',
-                marginBottom: '1.75rem',
-                fontSize: '0.85rem',
-                color: '#93c5fd',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.6rem'
-              }}
-            >
-              <ShieldCheck size={18} style={{ flexShrink: 0 }} />
-              <span>
-                Bấm "Xác nhận & Sang thanh toán" để hệ thống tạo đơn và mở cổng thanh toán trực tuyến payOS dành riêng cho bạn.
-              </span>
-            </div>
           </div>
         )}
 
@@ -2919,20 +2920,9 @@ export default function RegistrationForm({
                       </div>
                     )}
 
-                    {/* Nút hoàn tất thanh toán & giả lập test */}
+                    {/* Nút hoàn tất thanh toán */}
                     <div style={{ marginTop: '1.5rem' }}>
-                      {payOSReceived ? (
-                        <button
-                          type="button"
-                          className="btn-payOS-ready"
-                          onClick={handlePaymentSuccessConfirm}
-                          disabled={confirmingPayment}
-                        >
-                          <CheckCircle2 size={19} />
-                          <span>{confirmingPayment ? 'Đang cập nhật...' : 'Hoàn tất thanh toán'}</span>
-                          <ArrowRight size={18} />
-                        </button>
-                      ) : (
+                      {paymentSubTab === 'manual' || payOSReceived ? (
                         <button
                           type="button"
                           className="btn-payOS-ready"
@@ -2943,8 +2933,18 @@ export default function RegistrationForm({
                           <CheckCircle2 size={18} />
                           <span>{confirmingPayment ? 'Đang xác nhận...' : 'Tôi đã chuyển khoản thành công'}</span>
                         </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-payOS-waiting"
+                          disabled={true}
+                          style={{ marginTop: '0.75rem' }}
+                          title="Hệ thống sẽ tự động kích hoạt khi payOS nhận tiền thành công"
+                        >
+                          <CheckCircle2 size={18} />
+                          <span>Tôi đã chuyển khoản thành công</span>
+                        </button>
                       )}
-
                     </div>
                   </>
                 )}
