@@ -483,13 +483,12 @@ export default function RegistrationForm({
     setMembers((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Lắng nghe tín hiệu thanh toán tự động (Supabase Realtime + Polling dự phòng)
+  // Lắng nghe tín hiệu thanh toán tự động (payOS Realtime + Polling RPC dự phòng)
   useEffect(() => {
     if (!isSupabaseConfigured || currentTab !== 3 || paymentConfirmed) return;
 
     const currentPaymentId = pendingOrder?.paymentId;
     const currentGroupId = orderCode || pendingOrder?.orderCode;
-    let payChannel = null;
     let pollInterval = null;
 
     const onPaymentSuccessDetected = () => {
@@ -518,48 +517,20 @@ export default function RegistrationForm({
     };
 
     if ((currentPaymentId && !String(currentPaymentId).startsWith('mock-')) || currentGroupId) {
-      // 1. Supabase Realtime: Lắng nghe sự kiện UPDATE khi webhook payOS cập nhật paid = true
-      try {
-        const filterStr = currentPaymentId ? `id=eq.${currentPaymentId}` : `group_id=eq.${currentGroupId}`;
-        payChannel = supabase
-          .channel(`realtime:payment-${currentPaymentId || currentGroupId}`)
-          .on(
-            'postgres_changes',
-            {
-              event: 'UPDATE',
-              schema: 'public',
-              table: 'payment',
-              filter: filterStr
-            },
-            (payload) => {
-              if (payload?.new?.paid === true) {
-                console.log('[Payment Realtime] Đơn hàng đã được xác nhận thanh toán thành công:', payload.new);
-                onPaymentSuccessDetected();
-              }
-            }
-          )
-          .subscribe((status) => {
-            console.log('[Payment Realtime Status]:', status);
-          });
-      } catch (e) {
-        console.warn('Realtime subscription note:', e);
-      }
-
-      // 2. Cơ chế Polling chủ động mỗi 3 giây kiểm tra trạng thái thanh toán từ Database
-      // Đảm bảo không bao giờ bị nghẽn nếu WebSocket Realtime bị chặn hoặc ngắt kết nối
+      // Cơ chế Polling chủ động mỗi 3 giây kiểm tra trạng thái thanh toán qua RPC bảo mật
+      // Sử dụng hàm RPC check_payment_status (không cần mở RLS bảng payment)
       pollInterval = setInterval(async () => {
         try {
-          let query = supabase.from('payment').select('paid, id, group_id');
-          if (currentPaymentId) {
-            query = query.eq('id', currentPaymentId);
-          } else if (currentGroupId) {
-            query = query.eq('group_id', currentGroupId);
-          }
-          const { data: pRec, error } = await query.maybeSingle();
+          const lookupTarget = currentGroupId || currentPaymentId;
+          if (lookupTarget) {
+            const { data: rpcData, error: rpcError } = await supabase.rpc('check_payment_status', {
+              p_group_id: String(lookupTarget)
+            });
 
-          if (!error && pRec?.paid === true) {
-            console.log('[Payment Poller] Đã nhận thanh toán thành công qua Polling!');
-            onPaymentSuccessDetected();
+            if (!rpcError && rpcData?.paid === true) {
+              console.log('[Payment Poller] Đã nhận thanh toán thành công qua RPC!');
+              onPaymentSuccessDetected();
+            }
           }
         } catch (pollErr) {
           // Bỏ qua lỗi mạng chập chờn khi polling
@@ -573,7 +544,6 @@ export default function RegistrationForm({
     window.addEventListener('payOS-payment-received', handlepayOSEvent);
 
     return () => {
-      if (payChannel) supabase.removeChannel(payChannel);
       if (pollInterval) clearInterval(pollInterval);
       window.removeEventListener('payOS-payment-received', handlepayOSEvent);
     };
