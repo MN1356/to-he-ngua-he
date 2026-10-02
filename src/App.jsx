@@ -1,4 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import LandingPage from './components/LandingPage';
 import LoadingScreen from './components/LoadingScreen';
 import './index.css';
@@ -160,67 +161,82 @@ export default function App() {
   // Trang Check-in Sự Kiện riêng biệt (CheckinPage.jsx)
   if (routeInfo.route === 'checkin') {
     return (
-      <Suspense fallback={<LoadingScreen message="Đang khởi tạo trạm điểm danh sự kiện..." />}>
-        <CheckinPage
-          onGoHome={navigateToHome}
-          onGoAdmin={navigateToAdmin}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingScreen message="Đang khởi tạo trạm điểm danh sự kiện..." />}>
+          <CheckinPage
+            onGoHome={navigateToHome}
+            onGoAdmin={navigateToAdmin}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
+        </Suspense>
+        <Analytics />
+      </>
     );
   }
 
   // Trang Admin riêng biệt (AdminPage.jsx)
   if (routeInfo.route === 'admin') {
     return (
-      <Suspense fallback={<LoadingScreen message="Đang nặn không gian quản trị..." />}>
-        <AdminPage
-          onGoHome={navigateToHome}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingScreen message="Đang nặn không gian quản trị..." />}>
+          <AdminPage
+            onGoHome={navigateToHome}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
+        </Suspense>
+        <Analytics />
+      </>
     );
   }
 
   // Trang Đăng Ký riêng biệt (RegisterPage.jsx)
   if (routeInfo.route === 'register') {
     return (
-      <Suspense fallback={<LoadingScreen message="Đang mở không gian đăng ký..." />}>
-        <RegisterPage
-          onGoHome={navigateToHome}
-          onGoLookup={navigateToLookup}
-          selectedPlanId={routeInfo.planId}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingScreen message="Đang mở không gian đăng ký..." />}>
+          <RegisterPage
+            onGoHome={navigateToHome}
+            onGoLookup={navigateToLookup}
+            selectedPlanId={routeInfo.planId}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
+        </Suspense>
+        <Analytics />
+      </>
     );
   }
 
   // Trang Tra Cứu riêng biệt (LookupPage.jsx)
   if (routeInfo.route === 'lookup') {
     return (
-      <Suspense fallback={<LoadingScreen message="Đang mở cổng tra cứu thông tin..." />}>
-        <LookupPage
-          onGoHome={navigateToHome}
-          onGoRegister={navigateToRegister}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={<LoadingScreen message="Đang mở cổng tra cứu thông tin..." />}>
+          <LookupPage
+            onGoHome={navigateToHome}
+            onGoRegister={navigateToRegister}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+          />
+        </Suspense>
+        <Analytics />
+      </>
     );
   }
 
   // Trang Landing Page riêng biệt (LandingPage.jsx)
   return (
-    <LandingPage
-      onGoAdmin={navigateToAdmin}
-      onGoRegister={navigateToRegister}
-      onGoLookup={navigateToLookup}
-      theme={theme}
-      onToggleTheme={toggleTheme}
-    />
+    <>
+      <LandingPage
+        onGoAdmin={navigateToAdmin}
+        onGoRegister={navigateToRegister}
+        onGoLookup={navigateToLookup}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+      <Analytics />
+    </>
   );
 }
