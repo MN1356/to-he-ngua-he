@@ -2644,7 +2644,7 @@ export default function RegistrationForm({
                                     fontWeight: 500
                                   }}
                                 >
-                                  <span>Mở cổng web payOS riêng</span>
+                                  <span>Mở trong app ngân hàng (cuộn xuống cuối trang mới)</span>
                                   <ExternalLink size={13} />
                                 </a>
                               </div>
@@ -2799,7 +2799,7 @@ export default function RegistrationForm({
 
                             <div className="bank-item-row">
                               <span className="bank-item-label">Chủ tài khoản:</span>
-                              <span className="bank-item-val">TRAN THI OANH/span>
+                              <span className="bank-item-val">TRAN THI OANH</span>
                             </div>
 
                             <div className="bank-item-row">
