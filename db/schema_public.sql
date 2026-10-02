@@ -19,6 +19,21 @@ create table public.coupon (
   constraint coupon_remaining_check check ((remaining >= 0))
 ) TABLESPACE pg_default;
 
+-- Bật Row Level Security (RLS) để ngăn chặn Coupon Enumeration
+ALTER TABLE public.coupon ENABLE ROW LEVEL SECURITY;
+
+-- Chặn hoàn toàn quyền SELECT trực tiếp từ client không xác thực (anon)
+REVOKE ALL ON TABLE public.coupon FROM anon;
+
+-- Chỉ authenticated (Admin) mới có quyền quản trị mã
+DROP POLICY IF EXISTS "Allow authenticated full access to coupon" ON public.coupon;
+CREATE POLICY "Allow authenticated full access to coupon"
+ON public.coupon
+FOR ALL
+TO authenticated
+USING (true)
+WITH CHECK (true);
+
 --------------------------------------------------
 
 create table public.news (

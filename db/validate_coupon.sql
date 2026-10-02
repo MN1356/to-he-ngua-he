@@ -1,3 +1,31 @@
+-- ============================================================================
+-- 🛡️ CHỐNG RÒ RỈ MÃ GIẢM GIÁ (COUPON ENUMERATION)
+-- ============================================================================
+-- 1. Bật Row Level Security (RLS) trên bảng coupon
+ALTER TABLE public.coupon ENABLE ROW LEVEL SECURITY;
+
+-- 2. Thu hồi toàn bộ quyền thao tác/truy vấn trực tiếp từ anon (khách vãng lai)
+-- Bất kỳ request nào như GET /rest/v1/coupon?select=* sẽ bị chặn hoàn toàn
+REVOKE ALL ON TABLE public.coupon FROM anon;
+
+-- 3. Chỉ cho phép người dùng đã xác thực (Admin Dashboard) quản lý bảng coupon
+DROP POLICY IF EXISTS "Allow authenticated full access to coupon" ON public.coupon;
+CREATE POLICY "Allow authenticated full access to coupon"
+ON public.coupon
+FOR ALL
+TO authenticated
+USING (true)
+WITH CHECK (true);
+
+-- 4. Xóa bỏ các policy SELECT công khai cũ (nếu có)
+DROP POLICY IF EXISTS "Allow anon read coupon" ON public.coupon;
+DROP POLICY IF EXISTS "Enable read access for all users" ON public.coupon;
+
+-- ============================================================================
+-- 5. FUNCTION RPC: validate_coupon (SECURITY DEFINER)
+-- Chỉ kiểm tra duy nhất 1 mã người dùng nhập vào.
+-- Không bao giờ trả về danh sách mã, ngăn chặn triệt để tấn công Enumeration.
+-- ============================================================================
 CREATE OR REPLACE FUNCTION validate_coupon(p_code TEXT)
 RETURNS JSONB AS $$
 DECLARE

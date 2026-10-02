@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { sendTicketConfirmationEmail } from './send-email.js';
+import { setCorsHeaders } from './_cors.js';
 
 /**
  * Vercel Cron / API Quét tự động bảng payment định kỳ mỗi 30 phút - 1 giờ:
@@ -8,16 +9,8 @@ import { sendTicketConfirmationEmail } from './send-email.js';
  */
 export default async function handler(req, res) {
   // CORS & Security headers
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization'
-  );
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+  if (setCorsHeaders(req, res, 'GET,POST,OPTIONS')) {
+    return;
   }
 
   const supabaseUrl = process.env.SUPABASE_HOST || process.env.VITE_SUPABASE_URL;

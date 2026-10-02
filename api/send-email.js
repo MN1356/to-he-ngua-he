@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { setCorsHeaders } from './_cors.js';
 
 /**
  * Gửi email xác nhận vé và mã QR qua Google Apps Script Web App
@@ -242,17 +243,9 @@ export async function sendTicketConfirmationEmail({
 
 // API Serverless Handler - Hỗ trợ cả Server-to-Server lẫn Tra cứu / Gửi lại vé
 export default async function handler(req, res) {
-  // CORS headers
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization, x-api-secret'
-  );
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+  // CORS & Preflight handling bảo mật
+  if (setCorsHeaders(req, res, 'POST,OPTIONS')) {
+    return;
   }
 
   if (req.method !== 'POST') {

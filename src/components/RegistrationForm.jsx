@@ -603,106 +603,76 @@ export default function RegistrationForm({
     setCouponMsg({ text: '', type: '' });
 
     try {
-      // 1. Ưu tiên gọi hàm RPC `validate_coupon` an toàn trên Database
-      // Ngăn chặn rò rỉ toàn bộ danh sách mã qua anon select *
+      let rpcRes = null;
+
+      // 1. Ưu tiên gọi hàm RPC `validate_coupon` an toàn qua Supabase Client
+      // Hàm chạy SECURITY DEFINER trên Postgres, ngăn chặn triệt để nguy cơ Coupon Enumeration
       if (isSupabaseConfigured) {
         try {
-          const { data: rpcRes, error: rpcErr } = await supabase.rpc('validate_coupon', {
+          const { data, error } = await supabase.rpc('validate_coupon', {
             p_code: code
           });
 
-          if (!rpcErr && rpcRes && typeof rpcRes === 'object') {
-            if (rpcRes.valid) {
-              const discountAmount = Number(rpcRes.discount) || 0;
-              setCouponDiscount(discountAmount);
-              setAppliedCoupon(rpcRes.code || code);
-              setAppliedCouponId(rpcRes.id || null);
-              setCouponMsg({
-                text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
-                type: 'success'
-              });
-              return;
-            } else {
-              setCouponMsg({
-                text: rpcRes.message || `Mã ưu đãi "${code}" không hợp lệ!`,
-                type: 'error'
-              });
-              setCouponDiscount(0);
-              setAppliedCoupon('');
-              setAppliedCouponId(null);
-              return;
-            }
+          if (!error && data && typeof data === 'object') {
+            rpcRes = data;
           }
         } catch (rpcEx) {
-          console.warn('Lỗi gọi RPC validate_coupon (có thể chưa tạo hàm trên Supabase):', rpcEx);
+          console.warn('Lỗi gọi supabase.rpc validate_coupon:', rpcEx);
         }
       }
 
-      // Fallback tạm thời nếu Database chưa tạo hàm RPC validate_coupon
-      let couponData = null;
-
-      if (isSupabaseConfigured) {
+      // 2. Dự phòng gọi RPC qua endpoint REST: POST /api/supabase/rest/v1/rpc/validate_coupon
+      // Tuyệt đối KHÔNG SELECT trực tiếp bảng coupon từ client
+      if (!rpcRes) {
         try {
-          const { data, error } = await supabase
-            .from('coupon')
-            .select('id, code, discount, remaining, expiry_date, active')
-            .ilike('code', code)
-            .maybeSingle();
+          const res = await fetch('/api/supabase/rest/v1/rpc/validate_coupon', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ p_code: code })
+          });
 
-          if (!error && data) {
-            couponData = data;
-          }
-        } catch (clientErr) {
-          console.warn('Lỗi Supabase client khi kiểm tra coupon:', clientErr);
-        }
-      }
-
-      if (!couponData) {
-        try {
-          const res = await fetch(`/api/supabase/rest/v1/coupon?select=id,code,discount,remaining,expiry_date,active&code=ilike.${encodeURIComponent(code)}`);
           if (res.ok) {
-            const list = await res.json();
-            if (Array.isArray(list) && list.length > 0) {
-              couponData = list[0];
+            const data = await res.json();
+            if (data && typeof data === 'object') {
+              rpcRes = data;
             }
           }
-        } catch (e) {}
+        } catch (fetchRpcErr) {
+          console.warn('Lỗi gọi REST RPC validate_coupon:', fetchRpcErr);
+        }
       }
 
-      if (couponData) {
-        if (
-          couponData.active === false ||
-          (couponData.remaining !== null && couponData.remaining !== undefined && Number(couponData.remaining) <= 0)
-        ) {
-          setCouponMsg({ text: `Mã ${code} đã hết lượt sử dụng!`, type: 'error' });
-          setCouponDiscount(0);
-          setAppliedCoupon('');
-          setAppliedCouponId(null);
-          return;
-        }
-
-        if (couponData.expiry_date && new Date(couponData.expiry_date) < new Date()) {
-          setCouponMsg({ text: `Mã ưu đãi "${code}" đã hết hạn sử dụng!`, type: 'error' });
-          setCouponDiscount(0);
-          setAppliedCoupon('');
-          setAppliedCouponId(null);
-          return;
-        }
-
-        const discountAmount = Number(couponData.discount) || 0;
-        if (discountAmount > 0) {
+      // 3. Xử lý kết quả trả về từ RPC validate_coupon
+      if (rpcRes && typeof rpcRes === 'object') {
+        if (rpcRes.valid) {
+          const discountAmount = Number(rpcRes.discount) || 0;
           setCouponDiscount(discountAmount);
-          setAppliedCoupon(couponData.code || code);
-          setAppliedCouponId(couponData.id || null);
+          setAppliedCoupon(rpcRes.code || code);
+          setAppliedCouponId(rpcRes.id || null);
           setCouponMsg({
-            text: `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
+            text: rpcRes.message || `Áp dụng thành công! Giảm ${discountAmount.toLocaleString('vi-VN')} đ cho đơn của bạn.`,
             type: 'success'
           });
           return;
+        } else {
+          setCouponMsg({
+            text: rpcRes.message || `Mã ưu đãi "${code}" không hợp lệ!`,
+            type: 'error'
+          });
+          setCouponDiscount(0);
+          setAppliedCoupon('');
+          setAppliedCouponId(null);
+          return;
         }
       }
 
-      setCouponMsg({ text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại trên hệ thống!`, type: 'error' });
+      // Trường hợp không có dữ liệu trả về từ RPC
+      setCouponMsg({
+        text: `Mã ưu đãi "${code}" không hợp lệ hoặc không tồn tại trên hệ thống!`,
+        type: 'error'
+      });
       setCouponDiscount(0);
       setAppliedCoupon('');
       setAppliedCouponId(null);

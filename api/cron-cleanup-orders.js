@@ -1,13 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
+import { setCorsHeaders } from './_cors.js';
 
 export default async function handler(req, res) {
   // CORS & Security headers
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+  if (setCorsHeaders(req, res, 'GET,POST,OPTIONS')) {
+    return;
   }
 
   const supabaseUrl = process.env.SUPABASE_HOST || process.env.VITE_SUPABASE_URL;

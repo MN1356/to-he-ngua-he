@@ -230,6 +230,12 @@ export default defineConfig(({ mode }) => {
       host: true,
       allowedHosts: true,
       open: true,
+      headers: {
+        'X-Frame-Options': 'DENY',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()'
+      },
       proxy: supabaseHost ? {
         '/api/supabase': {
           target: supabaseHost,

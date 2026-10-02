@@ -1,18 +1,11 @@
 import { PayOS } from '@payos/node';
 import { createClient } from '@supabase/supabase-js';
+import { setCorsHeaders } from './_cors.js';
 
 export default async function handler(req, res) {
-  // CORS headers
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-  );
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+  // Áp dụng CORS bảo mật (giới hạn origin về https://tohenguahe.vercel.app, cấm wildcard kèm credentials)
+  if (setCorsHeaders(req, res, 'POST,OPTIONS')) {
+    return;
   }
 
   if (req.method !== 'POST') {
