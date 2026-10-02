@@ -145,7 +145,7 @@ function sendGroupTicketsWorkflow(orderData) {
       template.participants = participants;
 
       const htmlBody = template.evaluate().getContent();
-      const subject = `[Tò He Ngựa Hé] Xác Nhận Vé Nhóm & Mã QR Đơn Hàng #${orderCode}`;
+      const subject = `[Tò He Ngựa Hé] Xác Nhận Vé Nhóm #${orderCode} - Tấm vé chạm vào di sản đã thuộc về bạn!`;
 
       GmailApp.sendEmail(leaderEmail, subject, "Vui lòng xem email này trên ứng dụng hỗ trợ HTML.", {
         htmlBody: htmlBody,
@@ -211,7 +211,7 @@ function sendGroupTicketsWorkflow(orderData) {
         memTemplate.lookupWebUrl = orderData.lookupWebUrl || buildLookupUrl(orderData.buyerPhone, orderCode);
 
         const memHtml = memTemplate.evaluate().getContent();
-        const memSubject = `[Tò He Ngựa Hé] Vé Tham Gia Workshop - Dành Cho ${memTemplate.memberName} (Nhóm #${orderCode})`;
+        const memSubject = `[Tò He Ngựa Hé] Vé Workshop Dành Cho ${memTemplate.memberName} (Nhóm #${orderCode})`;
 
         GmailApp.sendEmail(memEmail, memSubject, "Vui lòng xem email này trên ứng dụng hỗ trợ HTML.", {
           htmlBody: memHtml,
@@ -266,7 +266,7 @@ function sendSingleTicketWorkflow(orderData) {
     : [{ name: orderData.buyerName, phone: orderData.buyerPhone, email: recipient, ticket_code: `${orderCode}-01` }];
 
   const htmlBody = template.evaluate().getContent();
-  const subject = `[Tò He Ngựa Hé] Xác Nhận Vé & Mã QR Đơn Hàng #${orderCode}`;
+  const subject = `[Tò He Ngựa Hé] Xác Nhận Vé Workshop #${orderCode} - Tấm vé chạm vào di sản đã thuộc về bạn!`;
 
   GmailApp.sendEmail(recipient, subject, "Vui lòng xem email này trên ứng dụng hỗ trợ HTML.", {
     htmlBody: htmlBody,
