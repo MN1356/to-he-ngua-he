@@ -78,6 +78,21 @@ where
 
 create index IF not exists idx_payment_phone_group_id on public.payment using btree (buyer_phone, group_id) TABLESPACE pg_default;
 
+CREATE OR REPLACE FUNCTION public.generate_payment_group_id()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.group_id IS NULL OR NEW.group_id = '' THEN
+    LOOP
+      NEW.group_id := 'THNH-' || LPAD(floor(random() * 10000)::text, 4, '0') || '-' || LPAD(floor(random() * 10000)::text, 4, '0');
+      EXIT WHEN NOT EXISTS (SELECT 1 FROM public.payment WHERE group_id = NEW.group_id);
+    END LOOP;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
 create trigger gen_random_group_id BEFORE INSERT on payment for EACH row
 execute FUNCTION generate_payment_group_id ();
 

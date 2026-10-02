@@ -13,68 +13,18 @@ export async function cleanupExpiredOrders() {
   }
 
   try {
-    // Thời hạn tối đa: 15 phút tính từ thời điểm tạo đơn (create_booking)
-    const cutoffTime = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    // Gọi hàm RPC cleanup_expired_bookings bảo mật (chạy SECURITY DEFINER trên server)
+    const { data: cleanedCount, error: rpcErr } = await supabase.rpc('cleanup_expired_bookings');
 
-    // 1. Lấy danh sách payment chưa thanh toán quá 15 phút
-    const { data: expiredPayments, error: payFetchErr } = await supabase
-      .from('payment')
-      .select('id, group_id, buyer_name, created_at')
-      .eq('paid', false)
-      .lt('created_at', cutoffTime);
-
-    if (payFetchErr) {
-      console.warn('[Auto-Cleanup] Lỗi truy vấn đơn quá hạn:', payFetchErr);
-      return { success: false, error: payFetchErr };
+    if (rpcErr) {
+      console.warn('[Auto-Cleanup] Lỗi gọi RPC cleanup_expired_bookings:', rpcErr);
+      return { success: false, error: rpcErr };
     }
 
-    let deletedPaymentsCount = 0;
-    let deletedRegsCount = 0;
-
-    if (expiredPayments && expiredPayments.length > 0) {
-      for (const p of expiredPayments) {
-        try {
-          // Ưu tiên dùng cancel_booking để hoàn lại slot tồn kho cho plan và hoàn lượt dùng coupon
-          const { error: cancelErr } = await supabase.rpc('cancel_booking', {
-            p_payment_id: p.id,
-            p_group_id: p.group_id
-          });
-
-          if (!cancelErr) {
-            deletedPaymentsCount++;
-          } else {
-            // Fallback: xóa thủ công nếu chưa có RPC cancel_booking
-            if (p.group_id) {
-              await supabase.from('registration').delete().eq('group_id', p.group_id);
-            }
-            await supabase.from('payment').delete().eq('id', p.id);
-            deletedPaymentsCount++;
-          }
-        } catch (itemErr) {
-          console.warn('[Auto-Cleanup] Lỗi dọn dẹp đơn #' + p.group_id, itemErr);
-        }
-      }
-    }
-
-    // 4. Dọn dẹp đăng ký mồ côi (không có group_id) quá 15 phút
-    try {
-      const { data: orphanRegs, error: orphanErr } = await supabase
-        .from('registration')
-        .delete()
-        .is('group_id', null)
-        .lt('created_at', cutoffTime)
-        .select('id');
-
-      if (!orphanErr && orphanRegs) {
-        deletedRegsCount += orphanRegs.length;
-      }
-    } catch (orphanEx) {
-      console.warn('[Auto-Cleanup] Dọn dẹp đăng ký mồ côi note:', orphanEx);
-    }
-
-    if (deletedPaymentsCount > 0 || deletedRegsCount > 0) {
+    const count = Number(cleanedCount) || 0;
+    if (count > 0) {
       console.log(
-        `[Auto-Cleanup] Đã dọn dẹp và hoàn slot thành công cho ${deletedPaymentsCount} giao dịch thanh toán và ${deletedRegsCount} đơn đăng ký quá 15 phút chưa hoàn thành.`
+        `[Auto-Cleanup] Đã dọn dẹp và hoàn slot thành công cho ${count} đơn quá hạn.`
       );
       // Bắn event để màn hình Admin / DataManager cập nhật nếu đang mở
       if (typeof window !== 'undefined') {
@@ -85,8 +35,8 @@ export async function cleanupExpiredOrders() {
 
     return {
       success: true,
-      deletedPayments: deletedPaymentsCount,
-      deletedRegistrations: deletedRegsCount
+      deletedPayments: count,
+      deletedRegistrations: count
     };
   } catch (err) {
     console.warn('[Auto-Cleanup] Lỗi không mong muốn khi dọn dẹp đơn quá hạn:', err);

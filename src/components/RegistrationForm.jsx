@@ -531,19 +531,8 @@ export default function RegistrationForm({
               return;
             }
 
-            // Fallback nếu hàm RPC chưa được cài đặt (rpcError) và RLS cho phép query
             if (rpcError) {
-              let query = supabase.from('payment').select('paid');
-              if (currentPaymentId && !String(currentPaymentId).startsWith('mock-')) {
-                query = query.eq('id', currentPaymentId);
-              } else if (currentGroupId) {
-                query = query.eq('group_id', currentGroupId);
-              }
-              const { data: directData, error: directErr } = await query.maybeSingle();
-              if (!directErr && directData?.paid === true) {
-                console.log('[Payment Poller] Đã nhận thanh toán thành công qua fallback trực tiếp!');
-                onPaymentSuccessDetected();
-              }
+              console.warn('[Payment Poller] Kiểm tra trạng thái thanh toán qua RPC thất bại:', rpcError?.message);
             }
           }
         } catch (pollErr) {
@@ -1056,13 +1045,19 @@ export default function RegistrationForm({
 
         createdPaymentId = bookingResult.payment_id;
         createdGroupId = bookingResult.group_id;
-        if (createdGroupId) {
-          setOrderCode(createdGroupId);
+        if (!createdGroupId) {
+          // Fallback dự phòng đồng bộ đúng 8 số nếu database chưa trả về group_id
+          const p1 = String(Math.floor(1000 + Math.random() * 9000));
+          const p2 = String(Math.floor(1000 + Math.random() * 9000));
+          createdGroupId = `THNH-${p1}-${p2}`;
         }
+        setOrderCode(createdGroupId);
       } else {
-        // Fallback cho môi trường dev/mock khi chưa cấu hình Supabase
+        // Fallback cho môi trường dev/mock khi chưa cấu hình Supabase (chuẩn 8 số THNH-XXXX-XXXX)
         createdPaymentId = 'mock-' + Date.now();
-        createdGroupId = 'MOCK' + Math.floor(1000 + Math.random() * 9000);
+        const p1 = String(Math.floor(1000 + Math.random() * 9000));
+        const p2 = String(Math.floor(1000 + Math.random() * 9000));
+        createdGroupId = `THNH-${p1}-${p2}`;
         setOrderCode(createdGroupId);
       }
 
@@ -1195,27 +1190,11 @@ export default function RegistrationForm({
       }
 
       if (isSupabaseConfigured) {
-        if (pId || gId) {
-          await supabase.rpc('cancel_booking', {
-            p_payment_id: pId || null,
-            p_group_id: gId || null
-          });
-        } else if (cleanPhone) {
-          const { data: recentPending } = await supabase
-            .from('payment')
-            .select('id, group_id')
-            .eq('buyer_phone', cleanPhone)
-            .eq('paid', false)
-            .order('created_at', { ascending: false })
-            .limit(1);
-
-          if (recentPending && recentPending.length > 0) {
-            await supabase.rpc('cancel_booking', {
-              p_payment_id: recentPending[0].id,
-              p_group_id: recentPending[0].group_id
-            });
-          }
-        }
+        await supabase.rpc('cancel_booking', {
+          p_payment_id: pId || null,
+          p_group_id: gId || null,
+          p_buyer_phone: cleanPhone || null
+        });
       }
 
       setPendingOrder(null);
@@ -1243,30 +1222,14 @@ export default function RegistrationForm({
         throw new Error('Không tìm thấy mã giao dịch thanh toán để cập nhật!');
       }
 
-      // 1. Cập nhật payment.paid = true
-      // Ưu tiên gọi hàm RPC confirm_payment (chạy SECURITY DEFINER an toàn ngay cả khi bảng payment bật RLS)
-      let updateDone = false;
-      try {
-        const { data: rpcRes, error: rpcErr } = await supabase.rpc('confirm_payment', {
-          p_payment_id: paymentId,
-          p_group_id: orderCode || pendingOrder?.orderCode || null
-        });
-        if (!rpcErr && (rpcRes?.success || rpcRes === true)) {
-          updateDone = true;
-        }
-      } catch (e) {
-        // Dự phòng fallback update bên dưới
-      }
+      // 1. Cập nhật payment.paid = true qua RPC confirm_payment (SECURITY DEFINER bảo mật)
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('confirm_payment', {
+        p_payment_id: paymentId,
+        p_group_id: orderCode || pendingOrder?.orderCode || null
+      });
 
-      if (!updateDone) {
-        const { error: updatePayErr } = await supabase
-          .from('payment')
-          .update({ paid: true })
-          .eq('id', paymentId);
-
-        if (updatePayErr) {
-          throw new Error(`Không thể cập nhật trạng thái thanh toán: ${updatePayErr.message}`);
-        }
+      if (rpcErr || (rpcRes && rpcRes.success === false)) {
+        throw new Error(rpcRes?.message || rpcErr?.message || 'Không thể cập nhật trạng thái thanh toán.');
       }
 
       // 2. Coupon đã được kiểm tra và trừ tự động trong RPC create_booking ở Bước 2,

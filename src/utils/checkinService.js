@@ -177,236 +177,20 @@ export const searchBooking = async (inputQuery) => {
   try {
     // 0. ƯU TIÊN GỌI HÀM RPC TOÀN DIỆN get_checkin_booking (Chạy SECURITY DEFINER)
     // Giúp hoạt động chuẩn xác ngay cả khi Supabase bật RLS nghiêm ngặt
-    try {
-      const { data: rpcRes, error: rpcErr } = await supabase.rpc('get_checkin_booking', {
-        p_query: cleanInput
-      });
-
-      if (!rpcErr && rpcRes && rpcRes.success && rpcRes.booking) {
-        return rpcRes;
-      }
-    } catch (e) {
-      // Tiếp tục fallback bên dưới nếu RPC chưa tạo trong DB
-    }
-
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    let targetGroupId = null;
-    let targetPhone = null;
-    let matchedRegId = null;
-
-    // A. Nếu là UUID: Tìm trong registration hoặc payment
-    if (uuidRegex.test(cleanInput)) {
-      const { data: regMatch } = await supabase
-        .from('registration')
-        .select('id, group_id, phone')
-        .eq('id', cleanInput)
-        .maybeSingle();
-
-      if (regMatch) {
-        matchedRegId = regMatch.id;
-        targetGroupId = regMatch.group_id;
-        targetPhone = regMatch.phone;
-      } else {
-        const { data: payMatch } = await supabase
-          .from('payment')
-          .select('group_id, buyer_phone')
-          .eq('id', cleanInput)
-          .maybeSingle();
-
-        if (payMatch) {
-          targetGroupId = payMatch.group_id;
-          targetPhone = payMatch.buyer_phone;
-        }
-      }
-    }
-
-    // B. Nếu là mã THNH-XXXX-XXXX hoặc THNH-XXXX-XXXX-YY
-    if (!targetGroupId && cleanInput.toUpperCase().startsWith('THNH-')) {
-      const parts = cleanInput.toUpperCase().split('-');
-      if (parts.length >= 3) {
-        targetGroupId = `${parts[0]}-${parts[1]}-${parts[2]}`;
-      }
-    }
-
-    // C. Nếu là số điện thoại
-    const cleanPhone = cleanInput.replace(/\D/g, '');
-    if (cleanPhone.length >= 7 && !targetPhone) {
-      targetPhone = cleanPhone;
-    }
-
-    // D. Thử gọi RPC lookup_payment của trang chính nếu có cả phone và group_id
-    if (targetPhone && targetGroupId) {
-      try {
-        const { data: rpcBooking, error: rpcErr } = await supabase.rpc('lookup_payment', {
-          p_phone: targetPhone,
-          p_group_id: targetGroupId
-        });
-
-        if (!rpcErr && rpcBooking && !rpcBooking.error && rpcBooking.group_id) {
-          const participants = (rpcBooking.registrations || []).map((r, idx) => ({
-            id: r.id,
-            name: r.name || `Thành viên ${idx + 1}`,
-            phone: r.phone || rpcBooking.buyer_phone,
-            email: r.email || rpcBooking.buyer_email,
-            ticketCode: `${rpcBooking.group_id}-${String(idx + 1).padStart(2, '0')}`,
-            isCheckedIn: Boolean(r.checked_in),
-            checkinTime: r.checkin_time || null,
-            isLeader: idx === 0,
-            isScannedMatch: matchedRegId === r.id
-          }));
-
-          return {
-            success: true,
-            booking: {
-              groupId: rpcBooking.group_id,
-              paymentId: rpcBooking.id,
-              buyerName: rpcBooking.buyer_name,
-              buyerPhone: rpcBooking.buyer_phone,
-              buyerEmail: rpcBooking.buyer_email,
-              paid: Boolean(rpcBooking.paid),
-              amount: rpcBooking.amount,
-              createdAt: rpcBooking.created_at,
-              plan: rpcBooking.plan || { name: 'Vé Sự Kiện', people: participants.length || 1 },
-              participants,
-              totalTickets: participants.length,
-              checkedInCount: participants.filter((p) => p.isCheckedIn).length
-            },
-            matchedRegId
-          };
-        }
-      } catch (e) {}
-    }
-
-    // E. Truy vấn bảng payment kết hợp registration trực tiếp
-    let paymentRecord = null;
-
-    if (targetGroupId) {
-      const { data: p } = await supabase
-        .from('payment')
-        .select('*')
-        .eq('group_id', targetGroupId)
-        .maybeSingle();
-      paymentRecord = p;
-    }
-
-    if (!paymentRecord && targetPhone) {
-      const { data: pPhone } = await supabase
-        .from('payment')
-        .select('*')
-        .eq('buyer_phone', targetPhone)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      paymentRecord = pPhone;
-    }
-
-    if (!paymentRecord) {
-      const { data: pName } = await supabase
-        .from('payment')
-        .select('*')
-        .ilike('buyer_name', `%${cleanInput}%`)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      paymentRecord = pName;
-    }
-
-    // F. Nếu vẫn chưa thấy payment, tìm qua registration
-    if (!paymentRecord) {
-      let rQuery = supabase.from('registration').select('id, group_id, name, phone, email');
-      if (targetPhone) {
-        rQuery = rQuery.eq('phone', targetPhone);
-      } else {
-        rQuery = rQuery.ilike('name', `%${cleanInput}%`);
-      }
-      const { data: rList } = await rQuery.limit(1);
-      if (rList && rList.length > 0) {
-        matchedRegId = rList[0].id;
-        targetGroupId = rList[0].group_id;
-        if (targetGroupId) {
-          const { data: p } = await supabase
-            .from('payment')
-            .select('*')
-            .eq('group_id', targetGroupId)
-            .maybeSingle();
-          paymentRecord = p;
-        }
-      }
-    }
-
-    if (!paymentRecord && !targetGroupId) {
-      return { success: false, message: `Không tìm thấy đơn vé nào với thông tin: "${cleanInput}"` };
-    }
-
-    const finalGroupId = paymentRecord?.group_id || targetGroupId;
-
-    // Lấy registrations thuộc group_id
-    const { data: registrations = [] } = await supabase
-      .from('registration')
-      .select('id, name, phone, email, plan_id, created_at')
-      .eq('group_id', finalGroupId)
-      .order('created_at', { ascending: true });
-
-    // Lấy checkin status
-    const regIds = registrations.map((r) => r.id);
-    let checkinMap = new Map();
-    if (regIds.length > 0) {
-      const { data: checkinRows = [] } = await supabase
-        .from('checkin')
-        .select('user_id, checkin_time')
-        .in('user_id', regIds);
-
-      (checkinRows || []).forEach((c) => {
-        checkinMap.set(c.user_id, c.checkin_time);
-      });
-    }
-
-    // Lấy thông tin plan
-    let planInfo = null;
-    const planId = registrations[0]?.plan_id;
-    if (planId) {
-      const { data: pl } = await supabase
-        .from('plan')
-        .select('*')
-        .eq('id', planId)
-        .maybeSingle();
-      planInfo = pl;
-    }
-
-    const participants = registrations.map((r, index) => {
-      const isCheckedIn = checkinMap.has(r.id);
-      const checkinTime = checkinMap.get(r.id) || null;
-      return {
-        id: r.id,
-        name: r.name || `Thành viên ${index + 1}`,
-        phone: r.phone || paymentRecord?.buyer_phone || '',
-        email: r.email || paymentRecord?.buyer_email || '',
-        ticketCode: `${finalGroupId}-${String(index + 1).padStart(2, '0')}`,
-        isCheckedIn,
-        checkinTime,
-        isLeader: index === 0,
-        isScannedMatch: matchedRegId === r.id
-      };
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('get_checkin_booking', {
+      p_query: cleanInput
     });
 
-    return {
-      success: true,
-      booking: {
-        groupId: finalGroupId,
-        paymentId: paymentRecord?.id || null,
-        buyerName: paymentRecord?.buyer_name || registrations[0]?.name || 'Khách tham quan',
-        buyerPhone: paymentRecord?.buyer_phone || registrations[0]?.phone || '',
-        buyerEmail: paymentRecord?.buyer_email || registrations[0]?.email || '',
-        paid: paymentRecord ? Boolean(paymentRecord.paid) : true,
-        amount: paymentRecord?.amount || (planInfo?.price || 0),
-        createdAt: paymentRecord?.created_at || registrations[0]?.created_at || new Date().toISOString(),
-        plan: planInfo || { name: 'Vé Sự Kiện', people: participants.length || 1 },
-        participants,
-        totalTickets: participants.length,
-        checkedInCount: participants.filter((p) => p.isCheckedIn).length
-      },
-      matchedRegId
-    };
+    if (!rpcErr && rpcRes) {
+      return rpcRes;
+    }
+
+    if (rpcErr) {
+      console.warn('[CheckinService] Lỗi gọi get_checkin_booking:', rpcErr);
+      return { success: false, message: rpcErr.message || 'Lỗi tra cứu đơn hàng từ hệ thống' };
+    }
+
+    return { success: false, message: `Không tìm thấy đơn vé nào với thông tin: "${cleanInput}"` };
   } catch (err) {
     console.error('Lỗi khi tra cứu đơn check-in:', err);
     return { success: false, message: 'Đã xảy ra lỗi khi tìm kiếm dữ liệu.' };
@@ -562,24 +346,17 @@ export const markPaymentPaid = async (groupId, paymentId) => {
       p_payment_id: paymentId || null,
       p_group_id: groupId || null
     });
-    if (!rpcErr && rpcRes?.success) {
+    if (!rpcErr && (rpcRes?.success || rpcRes === true)) {
       return { success: true };
     }
-  } catch (e) {}
-
-  // 2. Cập nhật trực tiếp
-  try {
-    if (paymentId) {
-      const { error } = await supabase.from('payment').update({ paid: true }).eq('id', paymentId);
-      if (!error) return { success: true };
+    if (rpcRes?.message) {
+      return { success: false, message: rpcRes.message };
     }
-    if (groupId) {
-      const { error } = await supabase.from('payment').update({ paid: true }).eq('group_id', groupId);
-      if (!error) return { success: true };
-    }
-  } catch (err) {}
+  } catch (e) {
+    console.warn('[markPaymentPaid] Lỗi gọi confirm_payment RPC:', e);
+  }
 
-  return { success: false, message: 'Không thể cập nhật trạng thái thanh toán' };
+  return { success: false, message: 'Không thể cập nhật trạng thái thanh toán qua RPC' };
 };
 
 // ============================================================================

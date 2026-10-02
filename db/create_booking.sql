@@ -33,7 +33,18 @@ DECLARE
   v_total_people integer;
   v_mem jsonb;
   v_inserted_count integer := 0;
+  v_clean_phone text;
 BEGIN
+  -- Chuẩn hóa số điện thoại: lọc sạch ký tự lạ, chuyển đầu số 84 thành 0
+  v_clean_phone := REGEXP_REPLACE(COALESCE(p_buyer_phone, ''), '\D', '', 'g');
+  IF length(v_clean_phone) = 11 AND v_clean_phone LIKE '84%' THEN
+    v_clean_phone := '0' || SUBSTRING(v_clean_phone FROM 3);
+  END IF;
+
+  IF v_clean_phone = '' THEN
+    RAISE EXCEPTION 'Vui lòng cung cấp số điện thoại người mua hợp lệ!';
+  END IF;
+
   -- [TỰ ĐỘNG HỦY ĐƠN QUÁ HẠN 30 PHÚT]:
   -- Tự động hủy và hoàn trả slot kho (plan) & mã giảm giá (coupon) cho tất cả các đơn chưa thanh toán quá 30 phút tính từ lúc tạo đơn
   PERFORM public.cancel_booking(p.id, p.group_id)
@@ -44,7 +55,7 @@ BEGIN
   -- [CHỐNG SPAM 1]: Chống double-click (thao tác cách nhau dưới 5 giây trên cùng SĐT)
   IF EXISTS (
     SELECT 1 FROM public.payment 
-    WHERE buyer_phone = p_buyer_phone 
+    WHERE buyer_phone = v_clean_phone 
       AND created_at > (NOW() - INTERVAL '5 seconds')
   ) THEN
     RAISE EXCEPTION 'Hệ thống đang xử lý đơn của bạn, vui lòng đợi vài giây rồi thử lại!';
@@ -53,7 +64,7 @@ BEGIN
   -- [CHỐNG SPAM 2]: Chống găm slot ảo (1 SĐT không được có quá 1 đơn chờ thanh toán trong vòng 10 phút)
   IF EXISTS (
     SELECT 1 FROM public.payment 
-    WHERE buyer_phone = p_buyer_phone 
+    WHERE buyer_phone = v_clean_phone 
       AND paid = false 
       AND created_at > (NOW() - INTERVAL '10 minutes')
   ) THEN
@@ -144,7 +155,7 @@ BEGIN
     coupon_id
   ) VALUES (
     p_buyer_name,
-    p_buyer_phone,
+    v_clean_phone,
     p_buyer_email,
     v_final_amount,
     false,
@@ -152,9 +163,12 @@ BEGIN
   )
   RETURNING id, group_id INTO v_payment_id, v_group_id;
 
-  -- Dự phòng: Nếu bảng payment chưa có trigger sinh group_id tự động
+  -- Dự phòng: Nếu bảng payment chưa có trigger sinh group_id tự động (chuẩn định dạng đúng 8 số THNH-XXXX-XXXX)
   IF v_group_id IS NULL OR v_group_id = '' THEN
-    v_group_id := 'THNH' || LPAD(floor(random() * 10000)::text, 4, '0');
+    LOOP
+      v_group_id := 'THNH-' || LPAD(floor(random() * 10000)::text, 4, '0') || '-' || LPAD(floor(random() * 10000)::text, 4, '0');
+      EXIT WHEN NOT EXISTS (SELECT 1 FROM public.payment WHERE group_id = v_group_id);
+    END LOOP;
     UPDATE public.payment 
     SET group_id = v_group_id 
     WHERE id = v_payment_id;
@@ -168,19 +182,27 @@ BEGIN
   IF p_members IS NOT NULL AND jsonb_typeof(p_members) = 'array' AND jsonb_array_length(p_members) > 0 THEN
     FOR v_mem IN SELECT * FROM jsonb_array_elements(p_members)
     LOOP
-      INSERT INTO public.registration (
-        name,
-        phone,
-        email,
-        plan_id,
-        group_id
-      ) VALUES (
-        COALESCE(NULLIF(TRIM(v_mem->>'name'), ''), p_buyer_name),
-        COALESCE(NULLIF(TRIM(v_mem->>'phone'), ''), p_buyer_phone),
-        COALESCE(NULLIF(TRIM(v_mem->>'email'), ''), p_buyer_email),
-        p_plan_id,
-        v_group_id
-      );
+      DECLARE
+        v_mem_phone text := REGEXP_REPLACE(COALESCE(v_mem->>'phone', ''), '\D', '', 'g');
+      BEGIN
+        IF length(v_mem_phone) = 11 AND v_mem_phone LIKE '84%' THEN
+          v_mem_phone := '0' || SUBSTRING(v_mem_phone FROM 3);
+        END IF;
+
+        INSERT INTO public.registration (
+          name,
+          phone,
+          email,
+          plan_id,
+          group_id
+        ) VALUES (
+          COALESCE(NULLIF(TRIM(v_mem->>'name'), ''), p_buyer_name),
+          COALESCE(NULLIF(v_mem_phone, ''), v_clean_phone),
+          COALESCE(NULLIF(TRIM(v_mem->>'email'), ''), p_buyer_email),
+          p_plan_id,
+          v_group_id
+        );
+      END;
       v_inserted_count := v_inserted_count + 1;
       EXIT WHEN v_inserted_count >= v_total_people;
     END LOOP;
@@ -196,7 +218,7 @@ BEGIN
       group_id
     ) VALUES (
       CASE WHEN v_inserted_count = 0 THEN p_buyer_name ELSE p_buyer_name || ' (Người đi cùng ' || v_inserted_count || ')' END,
-      p_buyer_phone,
+      v_clean_phone,
       p_buyer_email,
       p_plan_id,
       v_group_id
@@ -219,8 +241,9 @@ $$;
 -- 2. HÀM HỦY ĐƠN VÀ HOÀN LẠI SLOT (cancel_booking)
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.cancel_booking(
-  p_payment_id payment.id%TYPE,
-  p_group_id text DEFAULT NULL
+  p_payment_id payment.id%TYPE DEFAULT NULL,
+  p_group_id text DEFAULT NULL,
+  p_buyer_phone text DEFAULT NULL
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -235,13 +258,36 @@ DECLARE
   v_quantity_to_refund integer := 1;
 BEGIN
   -- 1. Tìm đơn thanh toán chưa trả tiền (paid = false)
-  SELECT * INTO v_payment 
-  FROM public.payment 
-  WHERE (id = p_payment_id OR (p_payment_id IS NULL AND p_group_id IS NOT NULL AND group_id = p_group_id))
-    AND paid = false 
-  FOR UPDATE;
+  IF p_payment_id IS NOT NULL THEN
+    SELECT * INTO v_payment 
+    FROM public.payment 
+    WHERE id = p_payment_id AND paid = false 
+    FOR UPDATE;
+  ELSIF p_group_id IS NOT NULL AND p_group_id <> '' THEN
+    SELECT * INTO v_payment 
+    FROM public.payment 
+    WHERE group_id = p_group_id AND paid = false 
+    FOR UPDATE;
+  ELSIF p_buyer_phone IS NOT NULL AND p_buyer_phone <> '' THEN
+    DECLARE
+      v_phone text := regexp_replace(btrim(p_buyer_phone), '\D', '', 'g');
+    BEGIN
+      IF length(v_phone) = 11 AND v_phone LIKE '84%' THEN
+        v_phone := '0' || SUBSTRING(v_phone FROM 3);
+      END IF;
 
-  IF NOT FOUND THEN
+      SELECT * INTO v_payment 
+      FROM public.payment 
+      WHERE buyer_phone = v_phone AND paid = false 
+      ORDER BY created_at DESC 
+      LIMIT 1 
+      FOR UPDATE;
+    END;
+  ELSE
+    RETURN false;
+  END IF;
+
+  IF NOT FOUND OR v_payment.id IS NULL THEN
     RETURN false;
   END IF;
 
@@ -317,6 +363,7 @@ BEGIN
 END;
 $$;
 
+GRANT EXECUTE ON FUNCTION public.cancel_booking(payment.id%TYPE, text, text) TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.cleanup_expired_bookings() TO anon, authenticated, service_role;
 
 -- Cấu hình pg_cron tự động chạy mỗi 5 phút trên Supabase (nếu đã bật extension pg_cron):

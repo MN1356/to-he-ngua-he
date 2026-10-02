@@ -103,7 +103,7 @@ function doGet(e) {
  */
 function sendGroupTicketsWorkflow(orderData) {
   const sendMode = orderData.sendMode || "all"; // "all" | "leader_only" | "members_only" | "single_member"
-  const orderCode = orderData.orderCode || "THNH-XXXX";
+  const orderCode = orderData.orderCode || "THNH-XXXX-XXXX";
   const participants = Array.isArray(orderData.participants) ? orderData.participants : [];
   const results = {
     success: true,
@@ -246,7 +246,7 @@ function sendSingleTicketWorkflow(orderData) {
     };
   }
 
-  const orderCode = orderData.orderCode || "THNH-XXXX";
+  const orderCode = orderData.orderCode || "THNH-XXXX-XXXX";
   const template = getSafeTemplate("lookup-gas-template", "group-ticket-gas-template");
 
   template.isPaid = orderData.isPaid !== undefined ? orderData.isPaid : true;

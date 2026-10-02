@@ -273,7 +273,7 @@ export default function LookupPage({
       payment.order_code ||
       payment.orderCode ||
       currentGroupId ||
-      'THNH-XXXX';
+      'THNH-XXXX-XXXX';
 
     const buyerName =
       payment.buyer_name ||
@@ -417,18 +417,8 @@ export default function LookupPage({
           return;
         }
 
-        // Fallback trực tiếp nếu RPC chưa có và RLS cho phép query
         if (rpcError) {
-          const { data: directData, error: directErr } = await supabase
-            .from('payment')
-            .select('paid')
-            .eq('group_id', targetGroupId)
-            .maybeSingle();
-
-          if (!directErr && directData?.paid === true) {
-            console.log('[Lookup Poller] Đã nhận thanh toán thành công qua fallback trực tiếp!');
-            handleTriggerLookup(currentPhone, currentGroupId, false);
-          }
+          console.warn('[Lookup Poller] Kiểm tra trạng thái thanh toán qua RPC thất bại:', rpcError?.message);
         }
       } catch (pollErr) {
         // Bỏ qua lỗi mạng chập chờn khi polling

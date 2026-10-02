@@ -62,7 +62,7 @@ export async function sendTicketConfirmationEmail({
     if (pByGroup) {
       paymentRecord = pByGroup;
     } else {
-      // Dự phòng: Tìm theo group_id bỏ ký tự đặc biệt (VD: THNH1234 so với THNH-1234)
+      // Dự phòng: Tìm theo group_id bỏ ký tự đặc biệt (VD: THNH12345678 so với THNH-1234-5678)
       const cleanTarget = groupId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
       if (cleanTarget.length === 12 && cleanTarget.startsWith('THNH')) {
         const formattedTarget = `${cleanTarget.slice(0, 4)}-${cleanTarget.slice(4, 8)}-${cleanTarget.slice(8, 12)}`;
