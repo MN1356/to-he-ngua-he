@@ -26,32 +26,104 @@ function payosDevPlugin(env) {
                 return;
               }
 
+              const rawGroupId =
+                data?.groupId ||
+                data?.group_id ||
+                (typeof data?.orderCode === 'string' && data.orderCode.toUpperCase().startsWith('THNH') ? data.orderCode : null);
+
+              let targetGroup = rawGroupId ? String(rawGroupId).trim() : null;
+              if (!targetGroup && data?.description) {
+                const matched = String(data.description).match(/TOHE\s*([A-Za-z0-9\-]+)/i);
+                if (matched) targetGroup = matched[1].trim();
+              }
+
+              if (!targetGroup) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: 'Thiếu mã đơn hàng hợp lệ (groupId)' }));
+                return;
+              }
+
+              const supabaseHost = env.SUPABASE_HOST || env.VITE_SUPABASE_URL || '';
+              const supabaseKey = env.SUPABASE_API_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_PUBLIC_KEY || env.VITE_SUPABASE_ANON_KEY || '';
+
+              let verifiedAmount = 0;
+              let buyerName, buyerPhone, buyerEmail;
+
+              if (supabaseHost && supabaseKey) {
+                const { createClient } = await import('@supabase/supabase-js');
+                const supabase = createClient(supabaseHost, supabaseKey);
+
+                let { data: pRecord } = await supabase
+                  .from('payment')
+                  .select('id, amount, paid, group_id, buyer_name, buyer_phone, buyer_email')
+                  .eq('group_id', targetGroup)
+                  .maybeSingle();
+
+                if (!pRecord) {
+                  const cleanTarget = targetGroup.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+                  if (cleanTarget.length === 12 && cleanTarget.startsWith('THNH')) {
+                    const formattedTarget = `${cleanTarget.slice(0, 4)}-${cleanTarget.slice(4, 8)}-${cleanTarget.slice(8, 12)}`;
+                    const { data: pFormatted } = await supabase
+                      .from('payment')
+                      .select('id, amount, paid, group_id, buyer_name, buyer_phone, buyer_email')
+                      .eq('group_id', formattedTarget)
+                      .maybeSingle();
+                    if (pFormatted) pRecord = pFormatted;
+                  }
+                }
+
+                if (!pRecord) {
+                  res.statusCode = 404;
+                  res.end(JSON.stringify({ error: 'Đơn hàng không tồn tại hoặc đã hết hạn thanh toán (quá 30 phút). Vui lòng đặt lại vé!' }));
+                  return;
+                }
+
+                if (pRecord.paid) {
+                  res.statusCode = 400;
+                  res.end(JSON.stringify({ error: 'Đơn hàng này đã được hoàn tất thanh toán trước đó.' }));
+                  return;
+                }
+
+                verifiedAmount = Number(pRecord.amount);
+                buyerName = pRecord.buyer_name;
+                buyerPhone = pRecord.buyer_phone;
+                buyerEmail = pRecord.buyer_email;
+              }
+
+              if (!verifiedAmount || verifiedAmount <= 0) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ error: 'Số tiền thanh toán của đơn hàng không hợp lệ.' }));
+                return;
+              }
+
               const { PayOS } = await import('@payos/node');
               const payos = new PayOS({ clientId, apiKey, checksumKey });
 
-              const cleanDesc = (data.description || `TOHE ${data.orderCode}`)
+              const cleanDesc = `TOHE ${targetGroup}`
                 .normalize('NFD')
                 .replace(/[\u0300-\u036f]/g, '')
                 .replace(/[^a-zA-Z0-9 ]/g, '')
                 .trim()
                 .slice(0, 25);
 
+              const numericOrderCode = Number(Date.now().toString().slice(-8) + Math.floor(100 + Math.random() * 900));
+
               const paymentData = {
-                orderCode: Number(data.orderCode),
-                amount: Math.round(Number(data.amount)),
-                description: cleanDesc || `TOHE ${data.orderCode}`.slice(0, 25),
+                orderCode: numericOrderCode,
+                amount: Math.round(verifiedAmount),
+                description: cleanDesc,
                 returnUrl: data.returnUrl || 'http://localhost:3000/',
                 cancelUrl: data.cancelUrl || 'http://localhost:3000/',
-                items: Array.isArray(data.items) && data.items.length > 0 ? data.items : [
+                items: [
                   {
                     name: 'Vé Workshop Tò He',
                     quantity: 1,
-                    price: Math.round(Number(data.amount))
+                    price: Math.round(verifiedAmount)
                   }
                 ],
-                buyerName: data.buyerName ? String(data.buyerName).slice(0, 50) : undefined,
-                buyerPhone: data.buyerPhone ? String(data.buyerPhone).slice(0, 20) : undefined,
-                buyerEmail: data.buyerEmail ? String(data.buyerEmail).slice(0, 50) : undefined
+                buyerName: buyerName ? String(buyerName).slice(0, 50) : undefined,
+                buyerPhone: buyerPhone ? String(buyerPhone).slice(0, 20) : undefined,
+                buyerEmail: buyerEmail ? String(buyerEmail).slice(0, 50) : undefined
               };
 
               let paymentLink;
@@ -63,8 +135,12 @@ function payosDevPlugin(env) {
                 throw new Error('Không tìm thấy API tạo link payOS');
               }
 
+              const qrLink = paymentLink?.bin && paymentLink?.accountNumber
+                ? `https://img.vietqr.io/image/${paymentLink.bin}-${paymentLink.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(paymentLink.description || cleanDesc)}&amount=${paymentLink.amount}`
+                : null;
+
               res.statusCode = 200;
-              res.end(JSON.stringify(paymentLink));
+              res.end(JSON.stringify({ ...paymentLink, qrLink }));
             } catch (err) {
               console.error('Lỗi payOS middleware:', err);
               res.statusCode = 500;

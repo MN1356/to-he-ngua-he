@@ -785,37 +785,22 @@ export default function RegistrationForm({
     }
   };
 
-  // Tạo link thanh toán qua payOS
-  const createPayosPaymentLink = async (targetGroupId, targetPrice, buyerInfo) => {
+  // Tạo link thanh toán qua payOS (chỉ gửi mã đơn hàng groupId, backend tự lấy thông tin từ DB)
+  const createPayosPaymentLink = async (targetGroupId) => {
+    const activeGroupId = targetGroupId || orderCode;
+    if (!activeGroupId) return;
+
     try {
       setLoadingPayos(true);
       setPayosError('');
-
-      const cleanBuyerName = (buyerInfo?.name || name || '').trim();
-      const cleanBuyerPhone = (buyerInfo?.phone || phone || '').trim().replace(/\D/g, '');
-      const cleanBuyerEmail = (buyerInfo?.email || email || '').trim() || `${cleanBuyerPhone || 'khach'}@tohenguahe.vn`;
-      // Tạo mã đơn hàng số nguyên ngẫu nhiên cho payOS (PayOS yêu cầu kiểu số integer)
-      const numericOrderCode = Number(Date.now().toString().slice(-8) + Math.floor(100 + Math.random() * 900));
 
       const res = await fetch('/api/create-payment-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          orderCode: numericOrderCode,
-          amount: targetPrice || finalPrice,
-          description: `TOHE ${targetGroupId || orderCode}`,
-          buyerName: cleanBuyerName,
-          buyerPhone: cleanBuyerPhone,
-          buyerEmail: cleanBuyerEmail,
+          groupId: activeGroupId,
           returnUrl: window.location.href,
-          cancelUrl: window.location.href,
-          items: [
-            {
-              name: `${currentPlan?.name || 'Vé Workshop Tò He'}${quantity > 1 ? ` (x${quantity} vé)` : ''}`,
-              quantity: 1,
-              price: targetPrice || finalPrice
-            }
-          ]
+          cancelUrl: window.location.href
         })
       });
 
@@ -947,9 +932,9 @@ export default function RegistrationForm({
   // Tự động nạp dữ liệu thanh toán payOS khi vào Bước 3 nếu chưa có
   useEffect(() => {
     if (currentTab === 3 && !payosPaymentData && !loadingPayos && orderCode && !isOrderExpired && !paymentConfirmed) {
-      createPayosPaymentLink(orderCode, finalPrice);
+      createPayosPaymentLink(orderCode);
     }
-  }, [currentTab, payosPaymentData, loadingPayos, orderCode, isOrderExpired, paymentConfirmed, finalPrice]);
+  }, [currentTab, payosPaymentData, loadingPayos, orderCode, isOrderExpired, paymentConfirmed]);
 
   // Bước 2 -> Bước 3: Đăng ký thì THÊM LUÔN THÔNG TIN VÀO CẢ 2 BẢNG (payment, registration)
   const handleConfirmAndPay = async () => {
@@ -1120,11 +1105,7 @@ export default function RegistrationForm({
       scrollToFormTop();
 
       // 5. Khởi tạo link thanh toán payOS Embedded cho đơn hàng
-      createPayosPaymentLink(createdGroupId, finalPrice, {
-        name: trimmedName,
-        phone: cleanPhone,
-        email: validEmail
-      });
+      createPayosPaymentLink(createdGroupId);
     } catch (err) {
       console.error('Lỗi khi đăng ký và tạo đơn thanh toán:', err);
       setRegError(err.message || 'Có lỗi xảy ra khi lưu thông tin đơn đăng ký. Vui lòng thử lại!');
@@ -2613,7 +2594,7 @@ export default function RegistrationForm({
                               </div>
                               <button
                                 type="button"
-                                onClick={() => createPayosPaymentLink(orderCode, finalPrice)}
+                                onClick={() => createPayosPaymentLink(orderCode)}
                                 className="btn-copy-chip"
                                 style={{ marginTop: '0.6rem', display: 'inline-flex' }}
                               >
