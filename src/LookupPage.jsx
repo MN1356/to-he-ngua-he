@@ -18,9 +18,10 @@ import {
   Moon,
   ExternalLink,
   ChevronRight,
-  Ticket,
   MapPin,
-  Zap
+  Zap,
+  Download,
+  Smartphone
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { lookupPayment, restoreFromLocalStorage, clearCachedLookup, CACHE_KEY } from './utils/lookupService';
@@ -96,6 +97,28 @@ export default function LookupPage({
       setCopiedField(fieldName);
       setTimeout(() => setCopiedField(''), 2000);
     });
+  };
+
+  const [downloadingQr, setDownloadingQr] = useState(false);
+  const handleDownloadQr = async (imageUrl, codeName) => {
+    if (!imageUrl) return;
+    try {
+      setDownloadingQr(true);
+      const res = await fetch(imageUrl);
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `QR-ToHe-${codeName || 'ThanhToan'}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+    } catch (e) {
+      window.open(imageUrl, '_blank');
+    } finally {
+      setTimeout(() => setDownloadingQr(false), 600);
+    }
   };
 
   // Cập nhật tiêu đề trang
@@ -813,7 +836,7 @@ export default function LookupPage({
                       <div className="qr-image-frame">
                         <div className="qr-scan-line" />
                         <img
-                          src={`https://img.vietqr.io/image/MB-0388888888-compact2.png?amount=${parsed.totalAmount}&addInfo=${parsed.code}&accountName=TO%20HE%20NGUA%20HE`}
+                          src={`https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${parsed.totalAmount}&addInfo=${encodeURIComponent(parsed.code || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`}
                           alt="VietQR Chuyển khoản Thủ Công"
                           className="qr-img"
                           loading="lazy"
@@ -824,6 +847,28 @@ export default function LookupPage({
                       </div>
                       <div className="qr-instruction">
                         Quét mã QR bằng App Ngân hàng bất kỳ để chuyển khoản trực tiếp
+                      </div>
+
+                      {/* Nút tải mã QR trên mobile */}
+                      <div className="qr-mobile-actions">
+                        <button
+                          type="button"
+                          className="btn-qr-action btn-download-qr"
+                          onClick={() =>
+                            handleDownloadQr(
+                              `https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${parsed.totalAmount}&addInfo=${encodeURIComponent(parsed.code || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`,
+                              parsed.code
+                            )
+                          }
+                          disabled={downloadingQr}
+                        >
+                          <Download size={14} />
+                          <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
+                        </button>
+                      </div>
+
+                      <div className="qr-mobile-hint">
+                        💡 <strong>Mẹo trên điện thoại:</strong> Tải mã QR về máy và mở app ngân hàng quét từ thư viện ảnh để không cần nhập thông tin thủ công.
                       </div>
                     </div>
 
@@ -846,22 +891,22 @@ export default function LookupPage({
 
                       <div className="bank-item-row">
                         <span className="bank-item-label">Ngân hàng:</span>
-                        <span className="bank-item-val">MB Bank (TMCP Quân Đội)</span>
+                        <span className="bank-item-val">MB Bank (Ngân hàng TMCP Quân Đội)</span>
                       </div>
 
                       <div className="bank-item-row">
                         <span className="bank-item-label">Chủ tài khoản:</span>
-                        <span className="bank-item-val">TO HE NGUA HE</span>
+                        <span className="bank-item-val">TRAN THI OANH</span>
                       </div>
 
                       <div className="bank-item-row">
                         <span className="bank-item-label">Số tài khoản:</span>
                         <div className="bank-item-val-group">
-                          <span className="bank-item-val">0388888888</span>
+                          <span className="bank-item-val">0349081365</span>
                           <button
                             type="button"
                             className="btn-copy-chip"
-                            onClick={() => handleCopyField('0388888888', 'account_manual')}
+                            onClick={() => handleCopyField('0349081365', 'account_manual')}
                           >
                             <Copy size={12} />
                             <span>{copiedField === 'account_manual' ? 'Đã chép' : 'Sao chép'}</span>
@@ -954,27 +999,44 @@ export default function LookupPage({
                         <div className="qr-instruction">
                           Quét mã QR bằng App Ngân hàng bất kỳ hoặc Ví MoMo/ZaloPay để thanh toán tự động
                         </div>
-                        {payosCheckoutUrl && (
-                          <div style={{ marginTop: '0.75rem' }}>
+
+                        {/* Nút hành động tối ưu cho điện thoại */}
+                        <div className="qr-mobile-actions">
+                          <button
+                            type="button"
+                            className="btn-qr-action btn-download-qr"
+                            onClick={() =>
+                              handleDownloadQr(
+                                payosData?.qrLink ||
+                                  (payosData?.accountNumber
+                                    ? `https://img.vietqr.io/image/${payosData.bin || '970422'}-${payosData.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(payosData.description || `TOHE ${parsed.code}`)}&amount=${payosData.amount || parsed.totalAmount}`
+                                    : `https://img.vietqr.io/image/970422-VQRQAMJMJ-payos.jpg?amount=${parsed.totalAmount}&addInfo=TOHE+${parsed.code}`),
+                                parsed.code
+                              )
+                            }
+                            disabled={downloadingQr}
+                          >
+                            <Download size={14} />
+                            <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
+                          </button>
+
+                          {payosCheckoutUrl && (
                             <a
                               href={payosCheckoutUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              style={{
-                                fontSize: '0.84rem',
-                                color: 'var(--accent-gold, #c89b3c)',
-                                textDecoration: 'underline',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                fontWeight: '600'
-                              }}
+                              className="btn-qr-action btn-open-banking"
                             >
-                              <span>Mở cổng thanh toán payOS</span>
-                              <ExternalLink size={13} />
+                              <Smartphone size={14} />
+                              <span>Mở App Ngân hàng</span>
+                              <ExternalLink size={12} />
                             </a>
-                          </div>
-                        )}
+                          )}
+                        </div>
+
+                        <div className="qr-mobile-hint">
+                          💡 <strong>Mẹo trên điện thoại:</strong> Bạn có thể bấm <em>Tải mã QR</em> để lưu vào máy, sau đó mở app ngân hàng chọn <em>Quét QR từ ảnh</em> để thanh toán ngay.
+                        </div>
                       </div>
 
                       {/* PayOS Details */}

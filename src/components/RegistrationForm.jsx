@@ -25,7 +25,9 @@ import {
   ReceiptText,
   ExternalLink,
   ChevronDown,
-  Info
+  Info,
+  Download,
+  Smartphone
 } from 'lucide-react';
 
 const DRAFT_STORAGE_KEY = 'tohe_registration_draft';
@@ -1335,6 +1337,30 @@ export default function RegistrationForm({
     setTimeout(() => setCopiedField(''), 2500);
   };
 
+  // Tải ảnh mã QR về máy (hỗ trợ mobile mở app ngân hàng quét từ thư viện ảnh)
+  const [downloadingQr, setDownloadingQr] = useState(false);
+  const handleDownloadQr = async (imageUrl, codeName) => {
+    if (!imageUrl) return;
+    try {
+      setDownloadingQr(true);
+      const res = await fetch(imageUrl);
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `QR-Thanh-Toan-${codeName || 'ToHe'}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+    } catch (e) {
+      // Fallback mở tab mới nếu bị chặn
+      window.open(imageUrl, '_blank');
+    } finally {
+      setTimeout(() => setDownloadingQr(false), 600);
+    }
+  };
+
   // Reset khi đặt vé mới sau khi đã thanh toán thành công
   const handleResetForm = () => {
     if (payosInstanceRef.current && typeof payosInstanceRef.current.exit === 'function') {
@@ -2509,62 +2535,22 @@ export default function RegistrationForm({
                     />
 
                     {/* Thanh chọn 2 Tab: Mặc định (Tự động) vs Duyệt thủ công */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        background: 'var(--box-secondary-bg)',
-                        borderRadius: 'var(--radius-md, 12px)',
-                        padding: '4px',
-                        gap: '6px',
-                        marginBottom: '1.5rem',
-                        border: '1px solid var(--card-border)'
-                      }}
-                    >
+                    <div className="payment-subtab-switch">
                       <button
                         type="button"
                         onClick={() => setPaymentSubTab('default')}
-                        style={{
-                          flex: 1,
-                          padding: '0.65rem 1rem',
-                          borderRadius: 'var(--radius-sm, 8px)',
-                          border: 'none',
-                          background: paymentSubTab === 'default' ? 'var(--accent-gold)' : 'transparent',
-                          color: paymentSubTab === 'default' ? '#ffffff' : 'var(--text-muted)',
-                          fontWeight: paymentSubTab === 'default' ? 700 : 500,
-                          fontSize: '0.92rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s ease',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '0.5rem'
-                        }}
+                        className={`payment-subtab-btn ${paymentSubTab === 'default' ? 'active' : ''}`}
                       >
-                        <Zap size={16} />
+                        <Zap size={15} />
                         <span>Mặc định (Tự động)</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setPaymentSubTab('manual')}
-                        style={{
-                          flex: 1,
-                          padding: '0.65rem 1rem',
-                          borderRadius: 'var(--radius-sm, 8px)',
-                          border: 'none',
-                          background: paymentSubTab === 'manual' ? 'var(--accent-gold)' : 'transparent',
-                          color: paymentSubTab === 'manual' ? '#ffffff' : 'var(--text-muted)',
-                          fontWeight: paymentSubTab === 'manual' ? 700 : 500,
-                          fontSize: '0.92rem',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s ease',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '0.5rem'
-                        }}
+                        className={`payment-subtab-btn ${paymentSubTab === 'manual' ? 'active' : ''}`}
                       >
-                        <CreditCard size={16} />
+                        <CreditCard size={15} />
                         <span>Duyệt thủ công</span>
                       </button>
                     </div>
@@ -2628,27 +2614,44 @@ export default function RegistrationForm({
                             <div className="qr-instruction">
                               Quét mã QR bằng App Ngân hàng bất kỳ hoặc Ví MoMo/ZaloPay để thanh toán tự động
                             </div>
-                            {payosCheckoutUrl && (
-                              <div style={{ marginTop: '0.75rem' }}>
+
+                            {/* Các nút hành động tối ưu cho điện thoại */}
+                            <div className="qr-mobile-actions">
+                              <button
+                                type="button"
+                                className="btn-qr-action btn-download-qr"
+                                onClick={() =>
+                                  handleDownloadQr(
+                                    payosPaymentData?.qrLink ||
+                                      (payosPaymentData?.accountNumber
+                                        ? `https://img.vietqr.io/image/${payosPaymentData.bin || '970422'}-${payosPaymentData.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(payosPaymentData.description || `TOHE ${orderCode}`)}&amount=${payosPaymentData.amount || finalPrice}`
+                                        : `https://img.vietqr.io/image/970422-VQRQAMJMJ-payos.jpg?amount=${finalPrice}&addInfo=TOHE+${orderCode}`),
+                                    orderCode
+                                  )
+                                }
+                                disabled={downloadingQr}
+                              >
+                                <Download size={14} />
+                                <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
+                              </button>
+
+                              {payosCheckoutUrl && (
                                 <a
                                   href={payosCheckoutUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  style={{
-                                    fontSize: '0.82rem',
-                                    color: 'var(--accent-gold, #c89b3c)',
-                                    textDecoration: 'none',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.35rem',
-                                    fontWeight: 500
-                                  }}
+                                  className="btn-qr-action btn-open-banking"
                                 >
-                                  <span>Mở trong app ngân hàng (cuộn xuống cuối trang mới)</span>
-                                  <ExternalLink size={13} />
+                                  <Smartphone size={14} />
+                                  <span>Mở App Ngân hàng</span>
+                                  <ExternalLink size={12} />
                                 </a>
-                              </div>
-                            )}
+                              )}
+                            </div>
+
+                            <div className="qr-mobile-hint">
+                              💡 <strong>Mẹo trên điện thoại:</strong> Bạn có thể bấm <em>Tải mã QR</em> để lưu vào máy, sau đó mở app ngân hàng chọn <em>Quét QR từ ảnh</em> để thanh toán ngay.
+                            </div>
                           </div>
 
                           {/* Bank Transfer Details Table */}
@@ -2761,7 +2764,7 @@ export default function RegistrationForm({
                             <div className="qr-image-frame">
                               <div className="qr-scan-line" />
                               <img
-                                src={`https://img.vietqr.io/image/MB-0388888888-compact2.png?amount=${finalPrice}&addInfo=${orderCode}&accountName=TO%20HE%20NGUA%20HE`}
+                                src={`https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${finalPrice}&addInfo=${encodeURIComponent(orderCode || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`}
                                 alt="VietQR Chuyển khoản Thủ Công"
                                 className="qr-img"
                                 loading="lazy"
@@ -2772,6 +2775,28 @@ export default function RegistrationForm({
                             </div>
                             <div className="qr-instruction">
                               Quét mã chuyển khoản trực tiếp tới tài khoản Ban tổ chức Workshop
+                            </div>
+
+                            {/* Nút tải mã QR về máy trên mobile */}
+                            <div className="qr-mobile-actions">
+                              <button
+                                type="button"
+                                className="btn-qr-action btn-download-qr"
+                                onClick={() =>
+                                  handleDownloadQr(
+                                    `https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${finalPrice}&addInfo=${encodeURIComponent(orderCode || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`,
+                                    orderCode
+                                  )
+                                }
+                                disabled={downloadingQr}
+                              >
+                                <Download size={14} />
+                                <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
+                              </button>
+                            </div>
+
+                            <div className="qr-mobile-hint">
+                              💡 <strong>Mẹo trên điện thoại:</strong> Tải mã QR về máy và mở app ngân hàng quét từ thư viện ảnh để không cần nhập thông tin thủ công.
                             </div>
                           </div>
 
