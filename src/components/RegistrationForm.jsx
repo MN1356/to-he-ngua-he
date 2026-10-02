@@ -2794,22 +2794,22 @@ export default function RegistrationForm({
 
                             <div className="bank-item-row">
                               <span className="bank-item-label">Ngân hàng:</span>
-                              <span className="bank-item-val">MB Bank (TMCP Quân Đội)</span>
+                              <span className="bank-item-val">MB Bank (Ngân hàng TMCP Quân Đội)</span>
                             </div>
 
                             <div className="bank-item-row">
                               <span className="bank-item-label">Chủ tài khoản:</span>
-                              <span className="bank-item-val">TO HE NGUA HE</span>
+                              <span className="bank-item-val">TRAN THI OANH/span>
                             </div>
 
                             <div className="bank-item-row">
                               <span className="bank-item-label">Số tài khoản:</span>
                               <div className="bank-item-val-group">
-                                <span className="bank-item-val">0388888888</span>
+                                <span className="bank-item-val">0349081365</span>
                                 <button
                                   type="button"
                                   className="btn-copy-chip"
-                                  onClick={() => handleCopy('0388888888', 'account_manual')}
+                                  onClick={() => handleCopy('0349081365', 'account_manual')}
                                 >
                                   <Copy size={12} />
                                   <span>{copiedField === 'account_manual' ? 'Đã chép' : 'Sao chép'}</span>
