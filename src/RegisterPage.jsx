@@ -163,41 +163,16 @@ export default function RegisterPage({
             </div>
             <h2
               style={{
-                fontSize: '1.3rem',
+                fontSize: '1.25rem',
                 fontWeight: '700',
                 color: 'var(--text-main)',
-                marginBottom: '0.75rem'
+                marginBottom: '1.5rem',
+                lineHeight: 1.5
               }}
             >
-              Sự kiện chưa mở bán vé, vui lòng chờ đợi
+              Sự kiện chưa đến thời điểm mở bán vé
             </h2>
-            <p
-              style={{
-                fontSize: '0.95rem',
-                color: 'var(--text-muted)',
-                lineHeight: 1.6,
-                marginBottom: '1.75rem'
-              }}
-            >
-              Không tải được các gói từ Server hoặc ban tổ chức chưa phát hành đợt vé đăng ký mới. Vui lòng thử lại sau ít phút hoặc quay về trang chủ.
-            </p>
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-hero-primary"
-                onClick={fetchPlans}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.65rem 1.4rem',
-                  fontSize: '0.9rem',
-                  cursor: 'pointer'
-                }}
-              >
-                <RefreshCw size={16} />
-                <span>Thử tải lại</span>
-              </button>
               <button
                 type="button"
                 className="btn-select-plan"

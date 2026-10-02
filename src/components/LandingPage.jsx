@@ -123,55 +123,28 @@ export const sortWorkshopPlans = (plansList) => {
   });
 };
 
+// Danh mục quyền lợi tiêu chuẩn của workshop (gói Regular) để đối chiếu tương quan so sánh
+export const REGULAR_WORKSHOP_PERKS = [
+  'Tham gia đầy đủ 4 phase workshop',
+  'Thưởng trà (do BTC chọn)',
+  'Nguyên liệu & dụng cụ nặn tò he',
+  'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
+  'Ảnh chụp cùng tác phẩm'
+];
+
 export const parsePlanDescLines = (desc, plan = null, options = {}) => {
   let result = [];
-  const planName = (plan?.name || '').toLowerCase().trim();
+  const targetDesc = desc || plan?.description;
 
-  // 1. Đối chiếu theo tên gói & số người (ưu tiên phân loại chính xác Nhóm / Couple / Đơn / Early / Premium)
-  const isEarly = planName.includes('early');
-  const isPrem = planName.includes('premium');
-  const isGroup = planName.includes('nhóm') || planName.includes('group') || plan?.people === 3;
-  const isCouple = planName.includes('couple') || planName.includes('đôi') || plan?.people === 2;
-  const isSingle = planName.includes('đơn') || planName.includes('single') || (!isGroup && !isCouple && planName.includes('regular'));
-
-  if (isEarly) {
-    result = [...SYNCHRONIZED_PERKS['early bird']];
-  } else if (isPrem) {
-    result = [...SYNCHRONIZED_PERKS['premium']];
-  } else if (isGroup) {
-    result = [...SYNCHRONIZED_PERKS['regular group']];
-  } else if (isCouple) {
-    result = [...SYNCHRONIZED_PERKS['regular couple']];
-  } else if (isSingle) {
-    result = [...SYNCHRONIZED_PERKS['regular đơn']];
-  }
-
-  // 2. Tự động nhận diện gói nếu planName chưa truyền nhưng desc có từ khóa đặc thù
-  if (result.length === 0 && desc) {
-    const lowerDesc = desc.toLowerCase();
-    if (lowerDesc.includes('vị trí gần nghệ nhân') && (lowerDesc.includes('regular') || lowerDesc.includes('early'))) {
-      result = [...SYNCHRONIZED_PERKS['early bird']];
-    } else if (lowerDesc.includes('set quà mini') || lowerDesc.includes('theo menu')) {
-      result = [...SYNCHRONIZED_PERKS['premium']];
-    } else if (lowerDesc.includes('03 sticker') || lowerDesc.includes('3 sticker')) {
-      result = [...SYNCHRONIZED_PERKS['regular group']];
-    } else if (lowerDesc.includes('02 sticker') || lowerDesc.includes('2 sticker')) {
-      result = [...SYNCHRONIZED_PERKS['regular couple']];
-    } else if (lowerDesc.includes('01 sticker') || lowerDesc.includes('1 sticker') || (lowerDesc.includes('4 phase workshop') && !lowerDesc.includes('02 sticker') && !lowerDesc.includes('03 sticker'))) {
-      result = [...SYNCHRONIZED_PERKS['regular đơn']];
-    }
-  }
-
-  // 3. Fallback phân tích chuỗi nguyên bản nếu có gói tùy biến mới từ Admin
-  if (result.length === 0) {
-    if (!desc) return ['Gói trải nghiệm workshop tò he tiêu chuẩn'];
+  // 1. NGUỒN SỰ THẬT TỪ ADMIN CONSOLE: Nếu admin có nhập mô tả chi tiết trong database, hiển thị chính xác
+  if (targetDesc && typeof targetDesc === 'string' && targetDesc.trim()) {
     let rawLines = [];
-    if (desc.includes('\n')) {
-      rawLines = desc.split('\n');
-    } else if (desc.includes(' - ')) {
-      rawLines = desc.split(/\s+-\s+/);
+    if (/[\r\n]/.test(targetDesc)) {
+      rawLines = targetDesc.split(/\r?\n/);
+    } else if (targetDesc.includes(';') || targetDesc.includes(' - ')) {
+      rawLines = targetDesc.split(/;|\s+-\s+/);
     } else {
-      rawLines = [desc];
+      rawLines = [targetDesc];
     }
 
     const cleaned = rawLines
@@ -180,49 +153,81 @@ export const parsePlanDescLines = (desc, plan = null, options = {}) => {
       .map(line => line.replace(/^[-–—•*]\s*/, '').trim())
       .filter(Boolean);
 
-    const expanded = [];
-    cleaned.forEach(line => {
-      if (line.toLowerCase().includes('các quyền lợi của gói regular')) {
-        expanded.push(
-          'Nguyên liệu & dụng cụ nặn tò he',
-          'Thiệp kể chuyện về nhân vật tò he mà người tham gia làm',
-          'Ảnh chụp cùng tác phẩm',
-          'Ảnh photobooth / ảnh film',
-          'Tặng 01 sticker / bộ sticker chủ đề tò he'
-        );
-      } else if (!line.toLowerCase().includes('4 phase') && !line.toLowerCase().includes('tham gia đầy đủ')) {
-        expanded.push(line);
-      }
-    });
-
-    result = expanded.length > 0 ? expanded : [desc];
+    if (cleaned.length > 0) {
+      result = cleaned;
+    }
   }
 
-  // Luôn lọc bỏ quyền lợi "Tham gia đầy đủ 4 phase workshop"
-  result = result.filter(l => !l.toLowerCase().includes('4 phase') && !l.toLowerCase().includes('tham gia đầy đủ'));
+  // 2. Fallback dự phòng chỉ kích hoạt khi Admin Console để trống (rỗng) mô tả
+  if (result.length === 0) {
+    const planName = (plan?.name || '').toLowerCase().trim();
+    const isEarly = planName.includes('early');
+    const isPrem = planName.includes('premium');
+    const isGroup = planName.includes('nhóm') || planName.includes('group') || plan?.people === 3;
+    const isCouple = planName.includes('couple') || planName.includes('đôi') || plan?.people === 2;
+    const isSingle = planName.includes('đơn') || planName.includes('single') || (!isGroup && !isCouple && planName.includes('regular'));
 
-  // Tại trang đặt chỗ (booking page): bổ sung các quyền lợi chung
+    if (isEarly && SYNCHRONIZED_PERKS['early bird']) {
+      result = [...SYNCHRONIZED_PERKS['early bird']];
+    } else if (isPrem && SYNCHRONIZED_PERKS['premium']) {
+      result = [...SYNCHRONIZED_PERKS['premium']];
+    } else if (isGroup && SYNCHRONIZED_PERKS['regular group']) {
+      result = [...SYNCHRONIZED_PERKS['regular group']];
+    } else if (isCouple && SYNCHRONIZED_PERKS['regular couple']) {
+      result = [...SYNCHRONIZED_PERKS['regular couple']];
+    } else if (isSingle && SYNCHRONIZED_PERKS['regular đơn']) {
+      result = [...SYNCHRONIZED_PERKS['regular đơn']];
+    }
+  }
+
+  if (result.length === 0) {
+    result = ['Gói trải nghiệm workshop tò he tiêu chuẩn'];
+  }
+
+  // 3. Mở rộng chi tiết quyền lợi cho các gói có dòng tóm tắt "Toàn bộ quyền lợi hạng Regular" / "quyền lợi"
+  // để liệt kê rõ ràng, tạo tương quan so sánh song song giữa các gói
+  const hasBasePerkLine = result.some(line => line.toLowerCase().includes('quyền lợi'));
+  if (hasBasePerkLine) {
+    const nonBaseLines = result.filter(line => !line.toLowerCase().includes('quyền lợi'));
+    const hasCustomDrink = nonBaseLines.some(l => l.toLowerCase().includes('chọn nước') || l.toLowerCase().includes('menu'));
+
+    const expandedBasePerks = REGULAR_WORKSHOP_PERKS.filter(perk => {
+      // Nếu gói đã nâng cấp nước uống theo menu (như Premium), lược bỏ dòng thưởng trà cơ bản
+      if (hasCustomDrink && perk.toLowerCase().includes('thưởng trà')) {
+        return false;
+      }
+      return true;
+    });
+
+    // Gom toàn bộ những quyền lợi vượt trội / bổ sung xuống phía dưới cùng của danh sách
+    result = [...expandedBasePerks, ...nonBaseLines];
+  }
+
+  // Tại trang đặt chỗ (booking page): chỉ bổ sung quyền lợi chung nếu admin chưa đề cập
   if (options.isBookingPage) {
-    const hasTohe = result.some(l => l.toLowerCase().includes('tò he tự làm') || l.toLowerCase().includes('tò he mang về'));
-    const hasArtisan = result.some(l => l.toLowerCase().includes('nghệ nhân hướng dẫn'));
+    const hasTohe = result.some(l => l.toLowerCase().includes('tò he tự làm') || l.toLowerCase().includes('tò he mang về') || l.toLowerCase().includes('tác phẩm tò he'));
+    const hasArtisan = result.some(l => l.toLowerCase().includes('hướng dẫn') || l.toLowerCase().includes('kèm cặp'));
+    const hasBasePerk = result.some(l => l.toLowerCase().includes('quyền lợi'));
 
-    let insertIdx = result.findIndex(l => l.toLowerCase().includes('nguyên liệu'));
-    if (insertIdx !== -1) {
-      insertIdx += 1;
-    } else {
-      insertIdx = Math.min(2, result.length);
-    }
+    if (!hasBasePerk) {
+      let insertIdx = result.findIndex(l => l.toLowerCase().includes('nguyên liệu'));
+      if (insertIdx !== -1) {
+        insertIdx += 1;
+      } else {
+        insertIdx = Math.min(2, result.length);
+      }
 
-    const additions = [];
-    if (!hasTohe) {
-      additions.push('1 tò he tự làm mang về/ người');
-    }
-    if (!hasArtisan) {
-      additions.push('Được nghệ nhân hướng dẫn');
-    }
+      const additions = [];
+      if (!hasTohe) {
+        additions.push('1 tò he tự làm mang về/ người');
+      }
+      if (!hasArtisan) {
+        additions.push('Được nghệ nhân hướng dẫn');
+      }
 
-    if (additions.length > 0) {
-      result.splice(insertIdx, 0, ...additions);
+      if (additions.length > 0) {
+        result.splice(insertIdx, 0, ...additions);
+      }
     }
   }
 
@@ -339,13 +344,20 @@ export default function LandingPage({
       return cards;
     }
 
-    return plans.map((p, idx) => ({
-      id: p.id,
-      type: 'single',
-      badge: p.featured || idx === 1 ? 'Phổ Biến Nhất' : null,
-      isFeatured: p.featured || idx === 1,
-      plan: p
-    }));
+    return plans.map((p, idx) => {
+      const pName = (p.name || '').toLowerCase();
+      let badge = p.featured || idx === 1 ? 'Phổ Biến Nhất' : null;
+      if (pName.includes('early')) badge = 'Vé Mở Bán Sớm';
+      else if (pName.includes('premium')) badge = 'Hạng Vé VIP';
+
+      return {
+        id: p.id,
+        type: 'single',
+        badge: badge,
+        isFeatured: Boolean(p.featured || idx === 1 || plans.length === 1),
+        plan: p
+      };
+    });
   }, [plans, regularPlans, activeRegularPlan]);
 
   // Header Navigation Scrollspy Active Section State (chỉ kích hoạt khi lăn trang)
@@ -1429,60 +1441,124 @@ export default function LandingPage({
             onMouseMove={(e) => handleMouseMove(e, featuresGridRef)}
             onMouseUp={handleMouseUpOrLeave}
           >
+            {/* Phase 1: Trầm Tích */}
             <div 
-              className={`feature-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}
+              className={`feature-card phase-card ${activeFeatureIdx === 0 ? 'is-active' : ''}`}
               onClick={() => {
                 if (hasMouseDraggedRef.current) return;
                 scrollToFeatureIndex(0);
               }}
             >
-              <div className="feature-icon-box amber">
-                <Coffee size={24} />
+              <div className="phase-card-media">
+                <img 
+                  src="/phases/phase-1-tram-tich.jpg" 
+                  alt="Trầm Tích - Nghe chuyện tò he" 
+                  className="phase-card-img" 
+                  loading="lazy" 
+                />
               </div>
-              <h3>Trầm Tích (Nghe)</h3>
-              <p>Đón khách thưởng trà, lắng nghe nghệ nhân "mở hộp ký ức" kể về nguồn gốc và giải mã ý nghĩa các hình tượng tò he cổ truyền.</p>
+              <div className="phase-card-body">
+                <div className="phase-card-meta">
+                  <span className="phase-step-badge">Phase 01</span>
+                </div>
+                <div className="phase-card-title-group">
+                  <h3 className="phase-card-title">Trầm Tích</h3>
+                  <span className="phase-card-tagline">Nghe chuyện tò he</span>
+                </div>
+                <p className="phase-card-desc">
+                  Đón khách thưởng trà, lắng nghe nghệ nhân "mở hộp ký ức" kể về nguồn gốc và giải mã ý nghĩa các hình tượng tò he cổ truyền.
+                </p>
+              </div>
             </div>
 
+            {/* Phase 2: Khởi Sắc */}
             <div 
-              className={`feature-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}
+              className={`feature-card phase-card ${activeFeatureIdx === 1 ? 'is-active' : ''}`}
               onClick={() => {
                 if (hasMouseDraggedRef.current) return;
                 scrollToFeatureIndex(1);
               }}
             >
-              <div className="feature-icon-box rose">
-                <Palette size={24} />
+              <div className="phase-card-media">
+                <img 
+                  src="/phases/phase-2-khoi-sac.jpg" 
+                  alt="Khởi Sắc - Ngắm nghề thành hình" 
+                  className="phase-card-img" 
+                  loading="lazy" 
+                />
               </div>
-              <h3>Khởi Sắc (Nhìn)</h3>
-              <p>Khám phá bí mật của bột gạo, cách phối màu tự nhiên và tận mắt chiêm ngưỡng nghệ nhân thị phạm kỹ thuật nặn tò he điêu luyện.</p>
+              <div className="phase-card-body">
+                <div className="phase-card-meta">
+                  <span className="phase-step-badge">Phase 02</span>
+                </div>
+                <div className="phase-card-title-group">
+                  <h3 className="phase-card-title">Khởi Sắc</h3>
+                  <span className="phase-card-tagline">Ngắm nghề thành hình</span>
+                </div>
+                <p className="phase-card-desc">
+                  Khám phá bí mật của bột gạo, cách phối màu tự nhiên và tận mắt chiêm ngưỡng nghệ nhân thị phạm kỹ thuật nặn tò he điêu luyện.
+                </p>
+              </div>
             </div>
 
+            {/* Phase 3: Tạc Hình */}
             <div 
-              className={`feature-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}
+              className={`feature-card phase-card ${activeFeatureIdx === 2 ? 'is-active' : ''}`}
               onClick={() => {
                 if (hasMouseDraggedRef.current) return;
                 scrollToFeatureIndex(2);
               }}
             >
-              <div className="feature-icon-box emerald">
-                <Sparkles size={24} />
+              <div className="phase-card-media">
+                <img 
+                  src="/phases/phase-3-tac-hinh.jpg" 
+                  alt="Tạc Hình - Tự tay tạo hình" 
+                  className="phase-card-img" 
+                  loading="lazy" 
+                />
               </div>
-              <h3>Tạc Hình (Chạm)</h3>
-              <p>Trực tiếp cầm bột, chọn màu và tự tay thả hồn tạo nên tác phẩm tò he mang đậm dấu ấn cá nhân dưới sự hướng dẫn tỉ mỉ của nghệ nhân.</p>
+              <div className="phase-card-body">
+                <div className="phase-card-meta">
+                  <span className="phase-step-badge">Phase 03</span>
+                </div>
+                <div className="phase-card-title-group">
+                  <h3 className="phase-card-title">Tạc Hình</h3>
+                  <span className="phase-card-tagline">Tự tay tạo hình</span>
+                </div>
+                <p className="phase-card-desc">
+                  Trực tiếp cầm bột, chọn màu và tự tay thả hồn tạo nên tác phẩm tò he mang đậm dấu ấn cá nhân dưới sự hướng dẫn tỉ mỉ của nghệ nhân.
+                </p>
+              </div>
             </div>
 
+            {/* Phase 4: Trưng Tích */}
             <div 
-              className={`feature-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}
+              className={`feature-card phase-card ${activeFeatureIdx === 3 ? 'is-active' : ''}`}
               onClick={() => {
                 if (hasMouseDraggedRef.current) return;
                 scrollToFeatureIndex(3);
               }}
             >
-              <div className="feature-icon-box indigo">
-                <Users size={24} />
+              <div className="phase-card-media">
+                <img 
+                  src="/phases/phase-4-trung-tich.jpg" 
+                  alt="Trưng Tích - Khoe sắc tò he" 
+                  className="phase-card-img" 
+                  loading="lazy" 
+                />
               </div>
-              <h3>Trưng Tích (Chia sẻ)</h3>
-              <p>Cùng nhau hội tụ thành một "phiên chợ tò he" thu nhỏ, viết nên câu chuyện cho tác phẩm, tham gia mini game Khai Hội nhận giải thưởng và gói tác phẩm cẩn thận mang về.</p>
+              <div className="phase-card-body">
+                <div className="phase-card-meta">
+                  <span className="phase-step-badge">Phase 04</span>
+                </div>
+                <div className="phase-card-title-group">
+                  <h3 className="phase-card-title">Trưng Tích</h3>
+                  <span className="phase-card-tagline">Khoe sắc tò he</span>
+                </div>
+                <p className="phase-card-desc">
+                  Cùng nhau hội tụ thành một "phiên chợ tò he" thu nhỏ, viết nên câu chuyện cho tác phẩm, tham gia mini game Khai Hội nhận giải thưởng và gói tác phẩm cẩn thận mang về.
+                </p>
+              </div>
             </div>
           </div>
 
@@ -1646,40 +1722,15 @@ export default function LandingPage({
             </div>
             <h3
               style={{
-                fontSize: '1.3rem',
+                fontSize: '1.25rem',
                 fontWeight: '700',
                 color: 'var(--text-main)',
-                marginBottom: '0.75rem'
+                margin: 0,
+                lineHeight: 1.5
               }}
             >
-              Sự kiện chưa mở bán vé, vui lòng chờ đợi
+              Sự kiện chưa đến thời điểm mở bán vé
             </h3>
-            <p
-              style={{
-                fontSize: '0.95rem',
-                color: 'var(--text-muted)',
-                lineHeight: 1.6,
-                marginBottom: '1.5rem'
-              }}
-            >
-              Không tải được các gói từ Server hoặc ban tổ chức chưa phát hành đợt vé đăng ký mới. Vui lòng quay lại sau ít phút hoặc bấm tải lại bên dưới!
-            </p>
-            <button
-              type="button"
-              className="btn-hero-primary"
-              onClick={fetchPlans}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.65rem 1.4rem',
-                fontSize: '0.9rem',
-                cursor: 'pointer'
-              }}
-            >
-              <RefreshCw size={16} />
-              <span>Tải lại danh sách gói</span>
-            </button>
           </div>
         ) : (
           <div className="features-carousel-container plans-carousel-container">
@@ -1786,7 +1837,15 @@ export default function LandingPage({
                           </div>
                           <div className="plan-type-badge-wrapper">
                             <span className="plan-type-badge">
-                              {cardItem.badge || (isPremium ? 'Trải Nghiệm VIP' : 'Cá Nhân (1 Người)')}
+                              {Number(plan.people) === 1
+                                ? 'Cá Nhân (1 Người)'
+                                : Number(plan.people) === 2
+                                ? 'Cặp Đôi (2 Người)'
+                                : Number(plan.people) >= 3
+                                ? `Nhóm (${plan.people} Người)`
+                                : isPremium
+                                ? 'Trải Nghiệm VIP'
+                                : (cardItem.badge || 'Cá Nhân (1 Người)')}
                             </span>
                           </div>
                         </div>
@@ -1830,14 +1889,18 @@ export default function LandingPage({
                           <Check size={18} className="benefit-check" />
                           <span>Dành cho: <strong>{plan.people || 1} người</strong></span>
                         </li>
-                        <li className="plan-benefit-item">
-                          <Check size={18} className="benefit-check" />
-                          <span>Tặng kèm: <strong>{isPremium ? '1 ly nước theo menu' : `${plan.drink || 1} phần nước uống`}</strong></span>
-                        </li>
-                        <li className="plan-benefit-item">
-                          <Check size={18} className="benefit-check" />
-                          <span>Mang về: <strong>{plan.tohe || 1} tác phẩm tò he</strong></span>
-                        </li>
+                        {((plan.drink === undefined || plan.drink === null) || Number(plan.drink) > 0) && (
+                          <li className="plan-benefit-item">
+                            <Check size={18} className="benefit-check" />
+                            <span>Tặng kèm: <strong>{isPremium ? '1 ly nước theo menu' : `${Number(plan.drink) || 1} phần nước uống`}</strong></span>
+                          </li>
+                        )}
+                        {((plan.tohe === undefined || plan.tohe === null) || Number(plan.tohe) > 0) && (
+                          <li className="plan-benefit-item">
+                            <Check size={18} className="benefit-check" />
+                            <span>Mang về: <strong>{Number(plan.tohe) || 1} tác phẩm tò he</strong></span>
+                          </li>
+                        )}
                         <li className="plan-benefit-item">
                           <Check size={18} className="benefit-check" />
                           <span>Nghệ nhân hướng dẫn kèm cặp tận tay</span>
@@ -1848,12 +1911,16 @@ export default function LandingPage({
 
                       <ul className="plan-desc-list">
                         {descLines.map((line, lIdx) => {
-                          const isBasePerk = line.includes('Các quyền lợi của gói Regular');
+                          const isHighlighted = 
+                            line.toLowerCase().includes('ưu tiên') || 
+                            line.toLowerCase().includes('quà') || 
+                            line.toLowerCase().includes('chọn nước') ||
+                            line.toLowerCase().includes('quyền lợi');
                           return (
-                            <li key={lIdx} className={`plan-desc-item ${isBasePerk ? 'is-base-perk' : ''}`}>
+                            <li key={lIdx} className={`plan-desc-item ${isHighlighted ? 'is-base-perk' : ''}`}>
                               <Check size={15} className="benefit-check plan-desc-check" />
                               <span className="plan-desc-text">
-                                {isBasePerk ? <strong>{line}</strong> : line}
+                                {isHighlighted ? <strong>{line}</strong> : line}
                               </span>
                             </li>
                           );

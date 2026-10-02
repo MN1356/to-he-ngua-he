@@ -731,7 +731,7 @@ export default function RegistrationForm({
     setRegError('');
 
     if (!plans || plans.length === 0 || !currentPlan) {
-      setRegError('Sự kiện chưa mở bán vé, vui lòng chờ đợi / Không tải được các gói từ Server!');
+      setRegError('Sự kiện chưa đến thời điểm mở bán vé!');
       return;
     }
 
@@ -1689,7 +1689,7 @@ export default function RegistrationForm({
                 }}>
                   <Info size={16} style={{ color: 'var(--accent-gold)', flexShrink: 0, marginTop: '2px' }} />
                   <span>
-                    Số điện thoại dùng để liên hệ, email dùng để nhận vé. Bạn cần kiểm tra kĩ các thông tin để đảm bảo quyền lợi.
+                    Vui lòng kiểm tra kĩ các thông tin để đảm bảo quyền lợi của bạn
                   </span>
                 </div>
 
@@ -1907,12 +1907,9 @@ export default function RegistrationForm({
                     }}
                   >
                     <AlertCircle size={28} style={{ color: 'var(--accent-gold)', margin: '0 auto 0.6rem' }} />
-                    <h5 style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--text-main)', marginBottom: '0.35rem' }}>
-                      Sự kiện chưa mở bán vé, vui lòng chờ đợi
+                    <h5 style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--text-main)', margin: 0, lineHeight: 1.5 }}>
+                      Sự kiện chưa đến thời điểm mở bán vé
                     </h5>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-                      Không tải được các gói từ Server hoặc hệ thống chưa kích hoạt đợt bán vé.
-                    </p>
                   </div>
                 ) : (
                   <>
@@ -2012,12 +2009,16 @@ export default function RegistrationForm({
 
                       <ul className="plan-desc-list plan-perks-desc-list">
                         {parsePlanDescLines(currentPlan.description, currentPlan, { isBookingPage: true }).map((line, lIdx) => {
-                          const isBasePerk = line.includes('Các quyền lợi của gói Regular');
+                          const isHighlighted = 
+                            line.toLowerCase().includes('ưu tiên') || 
+                            line.toLowerCase().includes('quà') || 
+                            line.toLowerCase().includes('chọn nước') ||
+                            line.toLowerCase().includes('quyền lợi');
                           return (
-                            <li key={lIdx} className={`plan-desc-item ${isBasePerk ? 'is-base-perk' : ''}`}>
+                            <li key={lIdx} className={`plan-desc-item ${isHighlighted ? 'is-base-perk' : ''}`}>
                               <Check size={15} className="benefit-check plan-desc-check" />
                               <span className="plan-desc-text">
-                                {isBasePerk ? <strong>{line}</strong> : line}
+                                {isHighlighted ? <strong>{line}</strong> : line}
                               </span>
                             </li>
                           );
