@@ -267,6 +267,9 @@ export default function LandingPage({
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [selectedRegularSubId, setSelectedRegularSubId] = useState('');
 
+  // Trạng thái chưa mở bán vé khi hệ thống không có bất kỳ gói vé nào kích hoạt
+  const isTicketClosed = !loadingPlans && plans.length === 0;
+
   // Tách riêng danh sách các gói Regular (Đơn, Couple, Group)
   const regularPlans = useMemo(() => {
     return plans.filter(p => (p.name || '').toLowerCase().includes('regular'));
@@ -364,43 +367,6 @@ export default function LandingPage({
   const [activeSection, setActiveSection] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Dropdown mục đang focus cho Header PC (chỉ giữ lại Giới thiệu, Gói trải nghiệm)
-  const FOCUS_ITEMS = [
-    { id: 'about', label: 'Giới thiệu' },
-    { id: 'plans', label: 'Gói trải nghiệm' }
-  ];
-  const [focusSection, setFocusSection] = useState('about');
-  const [focusDropdownOpen, setFocusDropdownOpen] = useState(false);
-  const focusDropdownRef = useRef(null);
-
-  // Tự động nhận diện và cập nhật mục focus theo vị trí cuộn trang
-  useEffect(() => {
-    if (activeSection === 'about' || activeSection === 'features' || activeSection === 'story') {
-      setFocusSection('about');
-    } else if (activeSection === 'plans') {
-      setFocusSection('plans');
-    }
-  }, [activeSection]);
-
-  // Đóng dropdown khi click ra ngoài hoặc nhấn Escape
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (focusDropdownRef.current && !focusDropdownRef.current.contains(e.target)) {
-        setFocusDropdownOpen(false);
-      }
-    };
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setFocusDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
 
   // Khóa cuộn trang khi menu mobile mở
   useEffect(() => {
@@ -432,7 +398,7 @@ export default function LandingPage({
         window.requestAnimationFrame(() => {
           // Kích hoạt sớm hơn khi tiêu đề phân mục tiếp theo tiến vào tầm nhìn (khoảng 45% chiều cao màn hình)
           const navOffset = Math.round(window.innerHeight * 0.45);
-          const sections = ['about', 'features', 'story', 'plans', 'register', 'contact'];
+          const sections = ['about', 'features', 'story', 'artisan', 'plans', 'register', 'contact'];
 
           const scrollHeight = document.documentElement.scrollHeight;
           const scrollPosition = window.innerHeight + window.scrollY;
@@ -978,50 +944,34 @@ export default function LandingPage({
           </div>
 
           <div className="landing-nav-group">
-            {/* Mục đang được focus dạng chữ + icon v */}
-            <div className="landing-focus-dropdown" ref={focusDropdownRef}>
-              <button
-                type="button"
-                className={`landing-focus-text-btn ${
-                  ['about', 'features', 'story', 'plans'].includes(activeSection) || (!activeSection && true)
-                    ? 'active'
-                    : ''
-                } ${focusDropdownOpen ? 'open' : ''}`}
-                onClick={() => setFocusDropdownOpen(prev => !prev)}
-                aria-expanded={focusDropdownOpen}
-                aria-haspopup="true"
-                title="Chọn phân mục xem nhanh"
-              >
-                <span className="focus-btn-label">
-                  {FOCUS_ITEMS.find(item => item.id === focusSection)?.label || 'Giới thiệu'}
-                </span>
-                <ChevronDown size={14} className={`focus-chevron ${focusDropdownOpen ? 'open' : ''}`} />
-              </button>
+            {/* Giới thiệu */}
+            <a 
+              href="#about" 
+              onClick={(e) => scrollToSection(e, 'about')} 
+              className={`landing-nav-text-link ${
+                ['about', 'features', 'story'].includes(activeSection) || !activeSection ? 'active' : ''
+              }`}
+            >
+              Giới thiệu
+            </a>
 
-              {focusDropdownOpen && (
-                <div className="focus-dropdown-menu" role="menu">
-                  {FOCUS_ITEMS.map((item) => {
-                    const isSelected = focusSection === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`focus-dropdown-item ${isSelected ? 'active' : ''}`}
-                        onClick={(e) => {
-                          setFocusSection(item.id);
-                          setFocusDropdownOpen(false);
-                          scrollToSection(e, item.id);
-                        }}
-                        role="menuitem"
-                      >
-                        <span>{item.label}</span>
-                        {isSelected && <Check size={14} className="focus-item-check" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            {/* Khách mời */}
+            <a 
+              href="#artisan" 
+              onClick={(e) => scrollToSection(e, 'artisan')} 
+              className={`landing-nav-text-link ${activeSection === 'artisan' ? 'active' : ''}`}
+            >
+              Khách mời
+            </a>
+
+            {/* Gói trải nghiệm */}
+            <a 
+              href="#plans" 
+              onClick={(e) => scrollToSection(e, 'plans')} 
+              className={`landing-nav-text-link ${activeSection === 'plans' ? 'active' : ''}`}
+            >
+              Gói trải nghiệm
+            </a>
 
             {/* Liên hệ - dạng chữ */}
             <a 
@@ -1050,16 +1000,21 @@ export default function LandingPage({
             href="#register"
             onClick={(e) => {
               e.preventDefault();
+              if (isTicketClosed) {
+                scrollToSection(e, 'plans');
+                return;
+              }
               if (onGoRegister) {
                 onGoRegister(selectedPlanId);
               } else {
                 scrollToSection(e, 'register-cta');
               }
             }}
-            className="btn-header-register"
-            title="Đăng ký trải nghiệm workshop"
+            className={`btn-header-register ${isTicketClosed ? 'is-closed' : ''}`}
+            title={isTicketClosed ? 'Sự kiện chưa đến thời điểm mở bán vé' : 'Đăng ký trải nghiệm workshop'}
+            aria-disabled={isTicketClosed}
           >
-            <span>Đăng ký</span>
+            <span>{isTicketClosed ? 'Chưa mở bán' : 'Đăng ký'}</span>
           </a>
 
           {/* Nút chuyển đổi giao diện Sáng / Tối */}
@@ -1153,6 +1108,17 @@ export default function LandingPage({
             <ArrowRight size={16} className="drawer-arrow" />
           </a>
           <a 
+            href="#artisan" 
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToSection(e, 'artisan');
+            }} 
+            className={`mobile-drawer-link ${activeSection === 'artisan' ? 'active' : ''}`}
+          >
+            <span className="drawer-link-title">Khách mời</span>
+            <ArrowRight size={16} className="drawer-arrow" />
+          </a>
+          <a 
             href="#plans" 
             onClick={(e) => {
               setMobileMenuOpen(false);
@@ -1191,16 +1157,22 @@ export default function LandingPage({
             onClick={(e) => {
               e.preventDefault();
               setMobileMenuOpen(false);
+              if (isTicketClosed) {
+                scrollToSection(e, 'plans');
+                return;
+              }
               if (onGoRegister) {
                 onGoRegister(selectedPlanId);
               } else {
                 scrollToSection(e, 'register-cta');
               }
             }} 
-            className={`mobile-drawer-link highlight ${activeSection === 'register' ? 'active' : ''}`}
+            className={`mobile-drawer-link ${isTicketClosed ? 'is-closed' : 'highlight'} ${activeSection === 'register' ? 'active' : ''}`}
+            aria-disabled={isTicketClosed}
+            title={isTicketClosed ? 'Sự kiện chưa đến thời điểm mở bán vé' : 'Đăng ký trải nghiệm'}
           >
-            <span className="drawer-link-title">Đăng ký trải nghiệm</span>
-            <Sparkles size={16} className="drawer-arrow highlight-icon" />
+            <span className="drawer-link-title">{isTicketClosed ? 'Chưa mở bán' : 'Đăng ký trải nghiệm'}</span>
+            {!isTicketClosed && <Sparkles size={16} className="drawer-arrow highlight-icon" />}
           </a>
         </nav>
 
@@ -1273,7 +1245,7 @@ export default function LandingPage({
                 <Clock size={16} className="strip-icon" />
                 <span>14:00 - 17:00, 25/10/2026</span>
               </div>
-              <div className="hero-strip-item" title="Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội">
+              <div className="hero-strip-item" title="Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội">
                 <MapPin size={16} className="strip-icon" />
                 <span>Xưởng Cafe Thor Complex</span>
               </div>
@@ -1288,16 +1260,22 @@ export default function LandingPage({
                 href="#register"
                 onClick={(e) => {
                   e.preventDefault();
+                  if (isTicketClosed) {
+                    scrollToSection(e, 'plans');
+                    return;
+                  }
                   if (onGoRegister) {
                     onGoRegister(selectedPlanId);
                   } else {
                     scrollToSection(e, 'register-cta');
                   }
                 }}
-                className="btn-hero-primary"
+                className={`btn-hero-primary ${isTicketClosed ? 'is-closed' : ''}`}
+                aria-disabled={isTicketClosed}
+                title={isTicketClosed ? 'Sự kiện chưa đến thời điểm mở bán vé' : 'Đăng ký tham gia'}
               >
-                <span>Đăng ký tham gia</span>
-                <ArrowRight size={18} className="btn-icon-arrow" />
+                <span>{isTicketClosed ? 'Chưa mở bán' : 'Đăng ký tham gia'}</span>
+                {!isTicketClosed && <ArrowRight size={18} className="btn-icon-arrow" />}
               </a>
               <a href="#story" onClick={(e) => scrollToSection(e, 'story')} className="btn-hero-secondary">
                 <span>Khám phá câu chuyện</span>
@@ -1654,19 +1632,70 @@ export default function LandingPage({
                     href="#register" 
                     onClick={(e) => {
                       e.preventDefault();
+                      if (isTicketClosed) {
+                        scrollToSection(e, 'plans');
+                        return;
+                      }
                       if (onGoRegister) {
                         onGoRegister(selectedPlanId);
                       } else {
                         scrollToSection(e, 'register-cta');
                       }
                     }} 
-                    className="btn-hero-primary story-cta-btn"
+                    className={`btn-hero-primary story-cta-btn ${isTicketClosed ? 'is-closed' : ''}`}
+                    aria-disabled={isTicketClosed}
+                    title={isTicketClosed ? 'Sự kiện chưa đến thời điểm mở bán vé' : 'Tham gia cùng chúng mình'}
                   >
-                    <span>Tham gia cùng chúng mình</span>
-                    <ArrowRight size={17} />
+                    <span>{isTicketClosed ? 'Chưa mở bán' : 'Tham gia cùng chúng mình'}</span>
+                    {!isTicketClosed && <ArrowRight size={17} />}
                   </a>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Artisan Section - Giới thiệu Nghệ nhân đặc biệt (...) */}
+      <section id="artisan" className="landing-section artisan-section">
+        <div className="section-header">
+          <span className="section-badge">Khách Mời Đặc Biệt</span>
+          <h2 className="section-title">
+            Bậc Thầy Ẩn Danh...
+          </h2>
+          <div className="section-divider-ornament" aria-hidden="true">
+            <span className="ornament-line" />
+            <span className="ornament-diamond">❖</span>
+            <span className="ornament-line" />
+          </div>
+          <p className="section-desc">
+            Ba thập kỷ nặn hồn di sản làng Xuân La • Danh tính xin giấu lại, để tác phẩm tự cất lời tại workshop!
+          </p>
+        </div>
+
+        <div className="artisan-container artisan-minimal-container">
+          <div className="artisan-avatar-mockup-wrapper">
+            <div className="artisan-mockup-frame">
+              <svg 
+                viewBox="0 0 128 128" 
+                className="artisan-blank-avatar-svg"
+                aria-label="Hình avatar trống nghệ nhân"
+                role="img"
+              >
+                <defs>
+                  <clipPath id="artisan-ava-clip">
+                    <circle cx="64" cy="64" r="64" />
+                  </clipPath>
+                </defs>
+                <g clipPath="url(#artisan-ava-clip)">
+                  <circle cx="64" cy="64" r="64" className="blank-ava-bg" />
+                  <circle cx="64" cy="45" r="22" className="blank-ava-head" />
+                  <path 
+                    d="M64 74c-26 0-46 16-52 46v16h104v-16c-6-30-26-46-52-46z" 
+                    className="blank-ava-body" 
+                  />
+                </g>
+              </svg>
             </div>
           </div>
         </div>
@@ -1989,9 +2018,13 @@ export default function LandingPage({
 
           <div className="register-cta-content">
             <div className="register-cta-info">
-              <h3 className="register-cta-heading">Đặt chỗ trực tuyến ngay</h3>
+              <h3 className="register-cta-heading">
+                {isTicketClosed ? 'Sự kiện chưa mở bán vé' : 'Đặt chỗ trực tuyến ngay'}
+              </h3>
               <p className="register-cta-subtext">
-                Chọn gói trải nghiệm phù hợp để nhận vé và giữ chỗ tham gia workshop ngay hôm nay.
+                {isTicketClosed
+                  ? 'Hiện chưa có gói vé nào được mở bán. Vui lòng theo dõi các thông báo mới nhất từ ban tổ chức.'
+                  : 'Chọn gói trải nghiệm phù hợp để nhận vé và giữ chỗ tham gia workshop ngay hôm nay.'}
               </p>
               <div className="register-cta-badges">
                 <div className="cta-badge-item">
@@ -2012,11 +2045,16 @@ export default function LandingPage({
             <div className="register-cta-action">
               <button
                 type="button"
-                onClick={() => onGoRegister && onGoRegister(selectedPlanId)}
-                className="btn-hero-primary register-cta-btn"
+                disabled={isTicketClosed}
+                onClick={() => {
+                  if (isTicketClosed) return;
+                  onGoRegister && onGoRegister(selectedPlanId);
+                }}
+                className={`btn-hero-primary register-cta-btn ${isTicketClosed ? 'is-closed' : ''}`}
+                title={isTicketClosed ? 'Sự kiện chưa đến thời điểm mở bán vé' : 'Đăng ký tham gia ngay'}
               >
-                <span>Đăng ký tham gia ngay</span>
-                <ArrowRight size={18} />
+                <span>{isTicketClosed ? 'Chưa mở bán' : 'Đăng ký tham gia ngay'}</span>
+                {!isTicketClosed && <ArrowRight size={18} />}
               </button>
             </div>
           </div>
@@ -2041,7 +2079,7 @@ export default function LandingPage({
             <div className="footer-lead-contacts">
               <div className="footer-lead-item">
                 <span className="lead-role">Địa điểm:</span>{' '}
-                <span className="lead-name">Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội</span>
+                <span className="lead-name">Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội</span>
               </div>
               <div className="footer-lead-item">
                 <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}

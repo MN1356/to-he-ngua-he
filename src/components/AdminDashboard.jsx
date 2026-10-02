@@ -6,15 +6,20 @@ import {
   CreditCard,
   Layers,
   UserCheck,
-  Newspaper,
   TrendingUp,
   RefreshCw,
   CheckCircle2,
   AlertCircle,
   ArrowUpRight,
   Sparkles,
-  Sliders
+  Sliders,
+  Mail,
+  MailCheck
 } from 'lucide-react';
+import {
+  triggerAutoEmailScanThrottled,
+  scanAndSendUnsentPayments
+} from '../utils/emailAutoScanner';
 
 function AdminDashboard({ onNavigateToSection }) {
   const [loading, setLoading] = useState(true);
@@ -29,6 +34,10 @@ function AdminDashboard({ onNavigateToSection }) {
   const [payments, setPayments] = useState([]);
   const [posts, setPosts] = useState([]);
   const [checkins, setCheckins] = useState([]);
+
+  // Trạng thái quét & gửi bù email tự động
+  const [isScanningEmails, setIsScanningEmails] = useState(false);
+  const [scanMessage, setScanMessage] = useState('');
 
   // Time range filter for chart: 'all' | '30days' | '7days'
   const [chartRange, setChartRange] = useState('all');
@@ -49,7 +58,7 @@ function AdminDashboard({ onNavigateToSection }) {
         supabase.from('coupon').select('id, active, expiry_date, remaining'),
         supabase.from('plan').select('id, price'),
         supabase.from('registration').select('id, created_at'),
-        supabase.from('payment').select('id, amount, coupon_id, paid'),
+        supabase.from('payment').select('id, group_id, amount, coupon_id, paid, email_sent, buyer_name, buyer_phone, buyer_email, created_at'),
         supabase.from('post').select('id, featured'),
         supabase.from('checkin').select('user_id')
       ]);
@@ -74,7 +83,7 @@ function AdminDashboard({ onNavigateToSection }) {
         parseResult(couponRes, 'coupon?select=id,active,expiry_date,remaining'),
         parseResult(planRes, 'plan?select=id,price'),
         parseResult(regRes, 'registration?select=id,created_at'),
-        parseResult(payRes, 'payment?select=id,amount,coupon_id,paid'),
+        parseResult(payRes, 'payment?select=id,group_id,amount,coupon_id,paid,email_sent,buyer_name,buyer_phone,buyer_email,created_at'),
         parseResult(postRes, 'post?select=id,featured'),
         parseResult(checkinRes, 'checkin?select=user_id')
       ]);
@@ -109,11 +118,37 @@ function AdminDashboard({ onNavigateToSection }) {
   useEffect(() => {
     fetchAllStats();
     triggerAutoCleanupThrottled(3);
+    triggerAutoEmailScanThrottled(30);
+
+    const emailScanInterval = setInterval(() => {
+      triggerAutoEmailScanThrottled(30);
+    }, 30 * 60 * 1000);
+
+    return () => clearInterval(emailScanInterval);
   }, []);
 
   const handleRefresh = async () => {
     setRefreshing(true);
     await fetchAllStats();
+  };
+
+  const handleScanEmailsNow = async () => {
+    try {
+      setIsScanningEmails(true);
+      setScanMessage('Đang quét và gửi bù vé...');
+      const res = await scanAndSendUnsentPayments();
+      if (res.total === 0) {
+        setScanMessage('Tất cả các đơn đã thanh toán đều đã được gửi email vé.');
+      } else {
+        setScanMessage(`Đã gửi vé thành công cho ${res.sent}/${res.total} đơn hàng${res.failed > 0 ? ` (${res.failed} thất bại)` : ''}!`);
+        await fetchAllStats();
+      }
+    } catch (e) {
+      setScanMessage(`Lỗi quét email: ${e.message}`);
+    } finally {
+      setIsScanningEmails(false);
+      setTimeout(() => setScanMessage(''), 5000);
+    }
   };
 
   // Calculations
@@ -143,6 +178,9 @@ function AdminDashboard({ onNavigateToSection }) {
     const totalPayments = payments.length;
     const paidPayments = payments.filter((p) => p.paid === true);
     const pendingPayments = payments.filter((p) => p.paid === false);
+    const sentPayments = paidPayments.filter((p) => p.email_sent === true);
+    const unsentPayments = paidPayments.filter((p) => p.email_sent !== true);
+
     // Doanh thu chỉ tính các đơn đã thanh toán thành công (hoặc toàn bộ nếu chưa có phân biệt cũ)
     const totalRevenue = paidPayments.length > 0
       ? paidPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
@@ -174,7 +212,10 @@ function AdminDashboard({ onNavigateToSection }) {
       totalPosts,
       featuredPosts,
       totalCheckins,
-      checkinRate
+      checkinRate,
+      paidPaymentsCount: paidPayments.length,
+      sentPaymentsCount: sentPayments.length,
+      unsentPaymentsCount: unsentPayments.length
     };
   }, [coupons, plans, registrations, payments, posts, checkins]);
 
@@ -407,6 +448,26 @@ function AdminDashboard({ onNavigateToSection }) {
         <div className="subpage-header-actions">
           <button
             type="button"
+            className="btn-sync-refresh"
+            onClick={handleScanEmailsNow}
+            disabled={isScanningEmails || refreshing}
+            title="Tự động quét bảng payment và gửi bù vé cho đơn chưa có mail (chu kỳ 30 phút)"
+            style={{
+              borderColor: 'rgba(16, 185, 129, 0.4)',
+              color: '#10b981',
+              background: 'rgba(16, 185, 129, 0.08)'
+            }}
+          >
+            {isScanningEmails ? (
+              <RefreshCw size={15} className="spin-icon" />
+            ) : (
+              <MailCheck size={15} />
+            )}
+            <span>{isScanningEmails ? 'Đang quét mail...' : 'Quét & Gửi vé'}</span>
+          </button>
+
+          <button
+            type="button"
             className={`btn-sync-refresh ${refreshing ? 'spinning' : ''}`}
             onClick={handleRefresh}
             disabled={refreshing}
@@ -417,6 +478,60 @@ function AdminDashboard({ onNavigateToSection }) {
           </button>
         </div>
       </div>
+
+      {scanMessage && (
+        <div className="alert alert-success" style={{ marginBottom: '1.25rem' }}>
+          <CheckCircle2 size={18} />
+          <span>{scanMessage}</span>
+        </div>
+      )}
+
+      {stats.unsentPaymentsCount > 0 && (
+        <div
+          className="alert"
+          style={{
+            marginBottom: '1.25rem',
+            background: 'rgba(245, 158, 11, 0.12)',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+            color: '#fbbf24',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            borderRadius: 'var(--radius-sm, 10px)',
+            padding: '0.75rem 1rem'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <Mail size={18} />
+            <span>
+              Có <strong>{stats.unsentPaymentsCount}</strong> đơn hàng đã thanh toán chưa được gửi vé qua email.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleScanEmailsNow}
+            disabled={isScanningEmails}
+            style={{
+              background: '#f59e0b',
+              color: '#000',
+              fontWeight: '600',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '0.35rem 0.8rem',
+              cursor: 'pointer',
+              fontSize: '0.82rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem'
+            }}
+          >
+            {isScanningEmails ? <RefreshCw size={14} className="spin-icon" /> : <MailCheck size={14} />}
+            <span>{isScanningEmails ? 'Đang gửi bù...' : 'Gửi bù vé ngay'}</span>
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="alert alert-error" style={{ marginBottom: '1.5rem' }}>
@@ -499,29 +614,16 @@ function AdminDashboard({ onNavigateToSection }) {
           <div className="stat-sub-info">
             <span>Doanh thu: <strong>{stats.totalRevenue.toLocaleString('vi-VN')} đ</strong></span>
             <span className="dot-sep">•</span>
-            <span>Có Coupon: <strong>{stats.paymentsWithCoupon}</strong></span>
+            <span>Đã gửi mail: <strong style={{ color: '#10b981' }}>{stats.sentPaymentsCount}</strong></span>
+            {stats.unsentPaymentsCount > 0 && (
+              <>
+                <span className="dot-sep">•</span>
+                <span>Chưa gửi: <strong style={{ color: '#f87171' }}>{stats.unsentPaymentsCount}</strong></span>
+              </>
+            )}
           </div>
         </div>
-
-        {/* 5. Bài Viết Truyền Thông */}
-        <div className="stat-card">
-          <div className="stat-card-header">
-            <div className="stat-icon-wrapper icon-purple">
-              <Newspaper size={22} />
-            </div>
-            <div className="stat-metric-group">
-              <span className="stat-value">{stats.totalPosts}</span>
-              <span className="stat-label">Bài Viết Truyền Thông</span>
-            </div>
-          </div>
-          <div className="stat-sub-info">
-            <span>Nổi bật: <strong>{stats.featuredPosts}</strong></span>
-            <span className="dot-sep">•</span>
-            <span>Bài thường: <strong>{Math.max(0, stats.totalPosts - stats.featuredPosts)}</strong></span>
-          </div>
-        </div>
-
-        {/* 6. Khách Đã Check-in */}
+        {/* 5. Khách Đã Check-in */}
         <div className="stat-card highlight-card">
           <div className="stat-card-header">
             <div className="stat-icon-wrapper icon-gold">

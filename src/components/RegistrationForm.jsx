@@ -2103,7 +2103,7 @@ export default function RegistrationForm({
                     style={{ color: 'var(--color-primary, #b83a28)', textDecoration: 'underline' }}
                     title="Mở vị trí chính xác trên Google Maps"
                   >
-                    Xưởng Cafe, Thor Complex, 459C Bạch Mai, Hà Nội
+                    Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội
                   </a>
                 </div>
               </div>
@@ -2670,8 +2670,8 @@ export default function RegistrationForm({
                                 className="qr-img"
                                 loading="lazy"
                                 decoding="async"
-                                width="260"
-                                height="260"
+                                width="320"
+                                height="320"
                               />
                             </div>
                             <div className="qr-instruction">
@@ -2815,8 +2815,8 @@ export default function RegistrationForm({
                                 className="qr-img"
                                 loading="lazy"
                                 decoding="async"
-                                width="260"
-                                height="260"
+                                width="320"
+                                height="320"
                               />
                             </div>
                             <div className="qr-instruction">

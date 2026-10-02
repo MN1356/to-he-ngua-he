@@ -1326,6 +1326,48 @@ body {
   color: #ffffff;
 }
 
+.send-email-btn {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.send-email-btn:hover:not(:disabled) {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.resend-email-btn {
+  background: rgba(14, 165, 233, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(14, 165, 233, 0.3);
+}
+
+.resend-email-btn:hover:not(:disabled) {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.card-send-email-btn {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.card-send-email-btn:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.25);
+}
+
+.card-resend-email-btn {
+  background: rgba(14, 165, 233, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(14, 165, 233, 0.3);
+}
+
+.card-resend-email-btn:hover:not(:disabled) {
+  background: rgba(14, 165, 233, 0.22);
+}
+
 /* Base .btn style */
 .btn {
   display: inline-flex;

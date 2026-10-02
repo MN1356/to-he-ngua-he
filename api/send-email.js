@@ -196,7 +196,7 @@ export async function sendTicketConfirmationEmail({
       year: 'numeric'
     }),
     lookupWebUrl: `https://tohenguahe.vercel.app/lookup?phone=${encodeURIComponent(paymentRecord.buyer_phone)}&groupId=${encodeURIComponent(targetGroupId)}`,
-    venue: 'Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội',
+    venue: 'Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội',
     venueMapUrl: 'https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam',
     participants: participants,
     sendMode: sendMode,
@@ -273,12 +273,30 @@ export default async function handler(req, res) {
     const apiSecretHeader = req.headers['x-api-secret'] || '';
     const serviceRoleKey = process.env.SUPABASE_API_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
+    const supabaseUrl = process.env.SUPABASE_HOST || process.env.VITE_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_API_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+    const client = createClient(supabaseUrl, supabaseKey);
+
     // Phân loại nguồn gọi:
-    // 1. Quản trị viên / Server-to-Server (Auth bằng Secret Key)
-    const isServerAuthorized = Boolean(
+    // 1. Quản trị viên / Server-to-Server (Auth bằng Secret Key hoặc Supabase Auth Session)
+    let isServerAuthorized = Boolean(
       serviceRoleKey &&
       (authHeader === `Bearer ${serviceRoleKey}` || apiSecretHeader === serviceRoleKey)
     );
+
+    if (!isServerAuthorized && authHeader.startsWith('Bearer ')) {
+      const userToken = authHeader.replace('Bearer ', '').trim();
+      if (userToken && userToken !== serviceRoleKey) {
+        try {
+          const { data: { user } } = await client.auth.getUser(userToken);
+          if (user) {
+            isServerAuthorized = true;
+          }
+        } catch (e) {
+          // Token không hợp lệ hoặc hết hạn
+        }
+      }
+    }
 
     const webhookRecord = body?.record || body;
     const groupId = (webhookRecord?.group_id || body?.groupId || '').trim();
@@ -293,7 +311,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Cần cung cấp groupId hoặc paymentId' });
     }
 
-    // 2. Nếu không có Server Secret Key (ví dụ người dùng bấm "Gửi lại vé" trên trang Lookup):
+    // 2. Nếu không có Server/Admin Auth (ví dụ người dùng bấm "Gửi lại vé" trên trang Lookup):
     // Xác thực an toàn bằng cặp: Số điện thoại + Mã đặt chỗ (Group ID) đã thanh toán
     if (!isServerAuthorized) {
       if (!buyerPhone || !groupId) {
@@ -301,10 +319,6 @@ export default async function handler(req, res) {
           error: 'Yêu cầu bị từ chối: Cần cung cấp đầy đủ Số điện thoại và Mã đặt chỗ để gửi lại vé.'
         });
       }
-
-      const supabaseUrl = process.env.SUPABASE_HOST || process.env.VITE_SUPABASE_URL;
-      const supabaseKey = process.env.SUPABASE_API_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-      const client = createClient(supabaseUrl, supabaseKey);
 
       // Kiểm tra trong database xem số điện thoại và groupId có khớp nhau và đã thanh toán chưa
       const cleanPhone = buyerPhone.replace(/[^0-9]/g, '');
@@ -314,7 +328,8 @@ export default async function handler(req, res) {
         .eq('group_id', groupId)
         .maybeSingle();
 
-      if (!pRecord || pRecord.buyer_phone !== cleanPhone) {
+      const dbCleanPhone = (pRecord?.buyer_phone || '').replace(/[^0-9]/g, '');
+      if (!pRecord || (cleanPhone && dbCleanPhone !== cleanPhone)) {
         return res.status(403).json({
           error: 'Thông tin xác thực không khớp: Số điện thoại không trùng khớp với mã đơn hàng này.'
         });
@@ -328,6 +343,7 @@ export default async function handler(req, res) {
     }
 
     const result = await sendTicketConfirmationEmail({
+      supabase: client,
       groupId,
       paymentId,
       force,

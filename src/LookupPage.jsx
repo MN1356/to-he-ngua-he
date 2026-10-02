@@ -715,7 +715,7 @@ export default function LookupPage({
                       style={{ fontSize: '0.86rem', color: 'var(--color-primary, #b83a28)', fontWeight: 600, textAlign: 'right', textDecoration: 'underline' }}
                       title="Mở vị trí chính xác trên Google Maps"
                     >
-                      Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội
+                      Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội
                     </a>
                   </div>
                 </div>
@@ -1178,7 +1178,7 @@ export default function LookupPage({
             <div className="footer-lead-contacts">
               <div className="footer-lead-item">
                 <span className="lead-role">Địa điểm:</span>{' '}
-                <span className="lead-name">Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội</span>
+                <span className="lead-name">Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội</span>
               </div>
               <div className="footer-lead-item">
                 <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}

@@ -225,7 +225,7 @@ export default function RegisterPage({
             <div className="footer-lead-contacts">
               <div className="footer-lead-item">
                 <span className="lead-role">Địa điểm:</span>{' '}
-                <span className="lead-name">Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội</span>
+                <span className="lead-name">Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội</span>
               </div>
               <div className="footer-lead-item">
                 <span className="lead-role">Trưởng Ban Tổ chức:</span>{' '}

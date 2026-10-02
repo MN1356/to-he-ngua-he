@@ -379,6 +379,67 @@ html {
   box-shadow: 0 6px 20px rgba(184, 44, 33, 0.45);
 }
 
+/* Trạng thái chưa mở bán vé (tắt đèn, không hiệu ứng glow/sáng, hiển thị trạng thái) */
+.btn-header-register.is-closed,
+.btn-hero-primary.is-closed,
+.register-cta-btn.is-closed {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: var(--text-muted, #94a3b8) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  cursor: not-allowed !important;
+  opacity: 0.72;
+  transform: none !important;
+  filter: grayscale(0.5);
+  animation: none !important;
+}
+
+.btn-header-register.is-closed:hover,
+.btn-hero-primary.is-closed:hover,
+.register-cta-btn.is-closed:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: var(--text-muted, #94a3b8) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+[data-theme="light"] .btn-header-register.is-closed,
+[data-theme="light"] .btn-hero-primary.is-closed,
+[data-theme="light"] .register-cta-btn.is-closed {
+  background: rgba(0, 0, 0, 0.06) !important;
+  border-color: rgba(0, 0, 0, 0.15) !important;
+  color: #78716c !important;
+  box-shadow: none !important;
+  opacity: 0.75;
+}
+
+[data-theme="light"] .btn-header-register.is-closed:hover,
+[data-theme="light"] .btn-hero-primary.is-closed:hover,
+[data-theme="light"] .register-cta-btn.is-closed:hover {
+  background: rgba(0, 0, 0, 0.06) !important;
+  border-color: rgba(0, 0, 0, 0.15) !important;
+  color: #78716c !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.mobile-drawer-link.is-closed {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--text-muted, #94a3b8) !important;
+  cursor: not-allowed !important;
+  opacity: 0.65;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .mobile-drawer-link.is-closed {
+  background: rgba(0, 0, 0, 0.04) !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  color: #78716c !important;
+}
+
 /* Mobile Menu Button - Default Desktop */
 .btn-mobile-menu {
   display: none !important;
@@ -2960,7 +3021,7 @@ html {
     gap: 1.5rem;
   }
   .qr-box {
-    max-width: 300px;
+    max-width: 350px;
     margin: 0 auto;
     width: 100%;
   }
@@ -4143,7 +4204,7 @@ html {
 /* ================= Step 3: payOS Payment ================= */
 .payOS-wrapper {
   display: grid;
-  grid-template-columns: 1fr 1.3fr;
+  grid-template-columns: 1.15fr 1.25fr;
   gap: 2rem;
   align-items: start;
 }
@@ -4151,7 +4212,7 @@ html {
 .qr-box {
   background: #ffffff;
   border-radius: var(--radius-xl, 20px);
-  padding: 1.25rem;
+  padding: 1rem 1.15rem 1.15rem;
   text-align: center;
   color: #0f172a;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
@@ -7504,4 +7565,97 @@ html {
   cursor: not-allowed;
   filter: grayscale(0.8);
   pointer-events: none;
+}
+
+
+/* ==========================================================================
+   ARTISAN SECTION (SPECIAL GUEST MASTER MOCKUP)
+   ========================================================================== */
+.artisan-section {
+  position: relative;
+  padding-bottom: 2.5rem;
+}
+
+.artisan-minimal-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.artisan-avatar-mockup-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.35rem;
+  margin-top: 0.5rem;
+}
+
+.artisan-mockup-frame {
+  position: relative;
+  width: 290px;
+  height: 290px;
+  max-width: 82vw;
+  max-height: 82vw;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3.5px solid rgba(229, 193, 88, 0.7);
+  box-shadow: 0 0 35px rgba(229, 193, 88, 0.32), 0 18px 45px rgba(0, 0, 0, 0.5);
+  background: #18110b;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease, border-color 0.4s ease;
+}
+
+.artisan-mockup-frame:hover {
+  transform: scale(1.035) translateY(-4px);
+  border-color: rgba(229, 193, 88, 0.95);
+  box-shadow: 0 0 50px rgba(229, 193, 88, 0.5), 0 25px 55px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="light"] .artisan-mockup-frame {
+  border-color: rgba(184, 58, 40, 0.7);
+  box-shadow: 0 0 35px rgba(184, 58, 40, 0.22), 0 18px 40px rgba(110, 35, 22, 0.16);
+}
+
+[data-theme="light"] .artisan-mockup-frame:hover {
+  border-color: #a82518;
+  box-shadow: 0 0 50px rgba(184, 58, 40, 0.38), 0 25px 50px rgba(110, 35, 22, 0.22);
+}
+
+.artisan-blank-avatar-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+}
+
+.blank-ava-bg {
+  fill: #1a110a;
+  transition: fill 0.3s ease;
+}
+
+.blank-ava-head,
+.blank-ava-body {
+  fill: rgba(229, 193, 88, 0.35);
+  transition: fill 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.artisan-mockup-frame:hover .blank-ava-head,
+.artisan-mockup-frame:hover .blank-ava-body {
+  fill: rgba(229, 193, 88, 0.52);
+}
+
+[data-theme="light"] .blank-ava-bg {
+  fill: #ede0cd;
+}
+
+[data-theme="light"] .blank-ava-head,
+[data-theme="light"] .blank-ava-body {
+  fill: rgba(184, 58, 40, 0.3);
+}
+
+[data-theme="light"] .artisan-mockup-frame:hover .blank-ava-head,
+[data-theme="light"] .artisan-mockup-frame:hover .blank-ava-body {
+  fill: rgba(184, 58, 40, 0.48);
 }

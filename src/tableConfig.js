@@ -60,11 +60,13 @@ export const TABLE_CONFIGS = {
     defaultSort: { column: 'created_at', ascending: false },
     columns: [
       { key: 'id', label: 'ID', type: 'text', readOnly: true, hideInTable: true },
+      { key: 'group_id', label: 'Mã đặt chỗ', type: 'text', placeholder: 'VD: THNH-xxxx-xxxx' },
       { key: 'buyer_name', label: 'Tên người mua', type: 'text', required: true, placeholder: 'VD: Nguyễn Văn A' },
       { key: 'buyer_phone', label: 'Số điện thoại', type: 'tel', required: true, placeholder: 'VD: 0912345678' },
       { key: 'buyer_email', label: 'Email', type: 'email', required: false, placeholder: 'VD: a@gmail.com' },
       { key: 'amount', label: 'Số tiền thanh toán VNĐ', type: 'number', dataType: 'int', required: true, placeholder: 'VD: 250000 (số nguyên)' },
       { key: 'paid', label: 'Đã thanh toán', type: 'boolean', required: false },
+      { key: 'email_sent', label: 'Email vé', type: 'boolean', readOnly: true },
       { key: 'coupon_id', label: 'Mã giảm giá đã áp dụng', type: 'relation', relationTable: 'coupon', relationDisplay: 'code', placeholder: 'Chọn mã coupon tùy chọn...' },
       { key: 'created_at', label: 'Thời gian thanh toán', type: 'datetime', readOnly: true, autoGen: true }
     ]

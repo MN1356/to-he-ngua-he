@@ -25,8 +25,16 @@ import {
   Sun,
   Moon,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Mail,
+  MailCheck,
+  RotateCcw
 } from 'lucide-react';
+import {
+  sendEmailWithRetry,
+  scanAndSendUnsentPayments,
+  triggerAutoEmailScanThrottled
+} from '../utils/emailAutoScanner';
 
 const TAB_ICONS = {
   coupon: Tag,
@@ -117,6 +125,12 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
   // Toggle plan modal state
   const [isTogglePlanOpen, setIsTogglePlanOpen] = useState(false);
   const [togglePlanItem, setTogglePlanItem] = useState(null);
+
+  // Gửi email vé đơn lẻ & Quét gửi email hàng loạt
+  const [sendingEmailId, setSendingEmailId] = useState(null);
+  const [emailRetryInfo, setEmailRetryInfo] = useState({});
+  const [isScanningEmails, setIsScanningEmails] = useState(false);
+  const [scanProgressText, setScanProgressText] = useState('');
 
   const currentConfig = TABLE_CONFIGS[activeTab];
 
@@ -247,13 +261,100 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
     };
   }, [activeTab]);
 
+  // Quét ngầm tự động mỗi 30 phút khi trang Admin mở
+  useEffect(() => {
+    triggerAutoEmailScanThrottled(30);
+    const emailScanInterval = setInterval(() => {
+      triggerAutoEmailScanThrottled(30);
+    }, 30 * 60 * 1000);
+
+    return () => clearInterval(emailScanInterval);
+  }, []);
+
   const showNotification = (msg, isSuccess = true) => {
     if (isSuccess) {
       setSuccessMsg(msg);
-      setTimeout(() => setSuccessMsg(''), 4000);
+      setTimeout(() => setSuccessMsg(''), 4500);
     } else {
       setErrorMsg(msg);
-      setTimeout(() => setErrorMsg(''), 5000);
+      setTimeout(() => setErrorMsg(''), 6000);
+    }
+  };
+
+  // Gửi vé qua email cho 1 đơn thanh toán với cơ chế retry (thử lại tối đa 3 lần)
+  const handleSendTicketEmail = async (row) => {
+    if (!row || !row.group_id) {
+      showNotification('Không tìm thấy mã đơn hàng để gửi vé.', false);
+      return;
+    }
+
+    if (row.paid !== true) {
+      showNotification('Đơn hàng này chưa hoàn tất thanh toán (paid = false). Chỉ gửi vé cho đơn đã thanh toán.', false);
+      return;
+    }
+
+    try {
+      setSendingEmailId(row.id);
+      setEmailRetryInfo((prev) => ({
+        ...prev,
+        [row.id]: { attempt: 1, maxRetries: 3, status: 'sending' }
+      }));
+
+      await sendEmailWithRetry({
+        groupId: row.group_id,
+        paymentId: row.id,
+        buyerPhone: row.buyer_phone,
+        maxRetries: 3,
+        onAttempt: (attempt, maxRetries, status, error) => {
+          setEmailRetryInfo((prev) => ({
+            ...prev,
+            [row.id]: { attempt, maxRetries, status, error }
+          }));
+        }
+      });
+
+      // Cập nhật trạng thái email_sent = true ngay trong state bảng
+      setData((prevData) =>
+        prevData.map((item) =>
+          item.id === row.id ? { ...item, email_sent: true } : item
+        )
+      );
+
+      showNotification(`✓ Đã gửi vé thành công đến ${row.buyer_email || row.buyer_name || 'khách hàng'} (Mã: #${row.group_id})!`);
+    } catch (err) {
+      console.error('Lỗi khi gửi email vé:', err);
+      showNotification(`✕ Gửi thất bại sau 3 lần thử: ${err.message || 'Lỗi gửi mail'}. Bạn có thể bấm Thử lại.`, false);
+    } finally {
+      setSendingEmailId(null);
+    }
+  };
+
+  // Quét và gửi bù email cho toàn bộ các đơn hàng đã thanh toán nhưng chưa có mail
+  const handleScanAndSendAllEmails = async () => {
+    try {
+      setIsScanningEmails(true);
+      setScanProgressText('Đang quét đơn chưa có mail...');
+
+      const scanResult = await scanAndSendUnsentPayments({
+        onProgress: (current, total, item) => {
+          setScanProgressText(`Đang gửi ${current}/${total} (#${item.group_id})...`);
+        }
+      });
+
+      if (scanResult.total === 0) {
+        showNotification('✓ Tuyệt vời! Tất cả các đơn đã thanh toán đều đã được gửi email vé.');
+      } else {
+        showNotification(
+          `✓ Quét xong: Đã gửi vé thành công cho ${scanResult.sent}/${scanResult.total} đơn hàng${scanResult.failed > 0 ? ` (${scanResult.failed} đơn thất bại)` : ''}!`
+        );
+        fetchData();
+      }
+    } catch (scanErr) {
+      console.error('Lỗi quét email tự động:', scanErr);
+      showNotification(`Lỗi khi quét gửi email: ${scanErr.message}`, false);
+    } finally {
+      setIsScanningEmails(false);
+      setScanProgressText('');
     }
   };
 
@@ -618,6 +719,38 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
       );
     }
 
+    if (col.key === 'paid') {
+      const isPaid = val === true;
+      return (
+        <span
+          className="cell-badge"
+          style={{
+            background: isPaid ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+            color: isPaid ? '#10b981' : '#fbbf24',
+            border: `1px solid ${isPaid ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)'}`
+          }}
+        >
+          {isPaid ? '✓ Đã thanh toán' : 'Chờ thanh toán'}
+        </span>
+      );
+    }
+
+    if (col.key === 'email_sent') {
+      const isSent = val === true;
+      return (
+        <span
+          className="cell-badge"
+          style={{
+            background: isSent ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.12)',
+            color: isSent ? '#10b981' : '#f87171',
+            border: `1px solid ${isSent ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.3)'}`
+          }}
+        >
+          {isSent ? '✓ Đã gửi' : '✕ Chưa gửi'}
+        </span>
+      );
+    }
+
     if (col.key === 'active' || col.type === 'boolean') {
       const isActive = val !== false;
       return (
@@ -865,6 +998,30 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
               <span className="hide-mobile">Làm mới</span>
             </button>
 
+            {activeTab === 'payment' && (
+              <button
+                type="button"
+                className="btn btn-secondary-action"
+                onClick={handleScanAndSendAllEmails}
+                disabled={isScanningEmails || loading}
+                title="Tự động quét bảng payment và gửi bù vé cho các đơn đã thanh toán nhưng chưa có email (quét định kỳ 30p-1h)"
+                style={{
+                  borderColor: 'rgba(16, 185, 129, 0.4)',
+                  color: '#10b981',
+                  background: 'rgba(16, 185, 129, 0.08)'
+                }}
+              >
+                {isScanningEmails ? (
+                  <RefreshCw size={16} className="spin-icon" />
+                ) : (
+                  <MailCheck size={16} />
+                )}
+                <span className="hide-mobile">
+                  {isScanningEmails ? (scanProgressText || 'Đang quét...') : 'Quét & Gửi bù vé'}
+                </span>
+              </button>
+            )}
+
             <button
               className="btn btn-primary-action"
               onClick={() => {
@@ -988,6 +1145,43 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
 
                     {/* Nút hành động to, dễ ấn trên cảm ứng điện thoại */}
                     <div className="data-card-actions">
+                      {activeTab === 'payment' && (
+                        <button
+                          type="button"
+                          className={`data-card-action-btn ${row.email_sent ? 'card-resend-email-btn' : 'card-send-email-btn'}`}
+                          disabled={sendingEmailId === row.id || row.paid !== true}
+                          title={
+                            row.paid !== true
+                              ? 'Đơn chưa thanh toán'
+                              : row.email_sent
+                              ? 'Gửi lại email vé xác nhận'
+                              : 'Gửi email vé xác nhận'
+                          }
+                          onClick={() => handleSendTicketEmail(row)}
+                        >
+                          {sendingEmailId === row.id ? (
+                            <>
+                              <RefreshCw size={16} className="spin-icon" />
+                              <span>
+                                {emailRetryInfo[row.id]?.status === 'retrying'
+                                  ? `Thử lại (${emailRetryInfo[row.id]?.attempt}/3)...`
+                                  : `Đang gửi (${emailRetryInfo[row.id]?.attempt || 1}/3)...`}
+                              </span>
+                            </>
+                          ) : row.email_sent ? (
+                            <>
+                              <RotateCcw size={16} />
+                              <span>Gửi lại vé</span>
+                            </>
+                          ) : (
+                            <>
+                              <Mail size={16} />
+                              <span>Gửi vé mail</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         className="data-card-action-btn card-edit-btn"
@@ -1057,8 +1251,8 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
                     ))}
                   <th
                     style={{
-                      width: activeTab === 'coupon' ? '220px' : '165px',
-                      minWidth: activeTab === 'coupon' ? '220px' : '165px',
+                      width: activeTab === 'coupon' ? '220px' : (activeTab === 'payment' ? '255px' : '165px'),
+                      minWidth: activeTab === 'coupon' ? '220px' : (activeTab === 'payment' ? '255px' : '165px'),
                       textAlign: 'center',
                       whiteSpace: 'nowrap'
                     }}
@@ -1136,6 +1330,43 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
                           ))}
                         <td style={{ textAlign: 'center' }}>
                           <div className="action-buttons-group">
+                            {activeTab === 'payment' && (
+                              <button
+                                type="button"
+                                className={`action-btn ${row.email_sent ? 'resend-email-btn' : 'send-email-btn'}`}
+                                disabled={sendingEmailId === row.id || row.paid !== true}
+                                title={
+                                  row.paid !== true
+                                    ? 'Đơn chưa thanh toán'
+                                    : row.email_sent
+                                    ? 'Gửi lại email vé xác nhận'
+                                    : 'Gửi email vé xác nhận'
+                                }
+                                onClick={() => handleSendTicketEmail(row)}
+                              >
+                                {sendingEmailId === row.id ? (
+                                  <>
+                                    <RefreshCw size={14} className="spin-icon" />
+                                    <span className="btn-text">
+                                      {emailRetryInfo[row.id]?.status === 'retrying'
+                                        ? `Thử lại (${emailRetryInfo[row.id]?.attempt}/3)...`
+                                        : `Đang gửi (${emailRetryInfo[row.id]?.attempt || 1}/3)...`}
+                                    </span>
+                                  </>
+                                ) : row.email_sent ? (
+                                  <>
+                                    <RotateCcw size={14} />
+                                    <span className="btn-text">Gửi lại</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Mail size={14} />
+                                    <span className="btn-text">Gửi vé</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+
                             <button
                               className="action-btn edit-btn"
                               title="Chỉnh sửa bản ghi"
