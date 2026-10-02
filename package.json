@@ -12,6 +12,7 @@
   "dependencies": {
     "@payos/node": "^2.0.5",
     "@supabase/supabase-js": "^2.49.1",
+    "@vercel/analytics": "^2.0.1",
     "html5-qrcode": "^2.3.8",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.16.0",
