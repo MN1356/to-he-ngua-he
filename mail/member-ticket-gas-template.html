@@ -106,8 +106,11 @@
                     <h1 style="margin: 0 0 10px 0; font-size: 20px; font-weight: 800; color: #231913; line-height: 1.3;">
                       Xin chào <span style="color: #b83a28;"><?= memberName ?></span>,
                     </h1>
-                    <p style="margin: 0; font-size: 13.5px; color: #5c4a3d; line-height: 1.6;">
-                      Bạn đã được trưởng nhóm <strong><?= leaderName ?></strong> đăng ký tham gia <strong>Workshop Trải Nghiệm Tò He Ngựa Hé</strong> cùng đoàn (Mã nhóm: <strong style="font-family: monospace; color: #b83a28;"><?= orderCode ?></strong>). Dưới đây là thẻ vé và mã QR định danh của riêng bạn.
+                    <p style="margin: 0 0 10px 0; font-size: 13.5px; color: #5c4a3d; line-height: 1.65;">
+                      Bạn đã được trưởng nhóm <strong><?= leaderName ?></strong> đăng ký tham gia <strong>Workshop Trải Nghiệm Tò He Ngựa Hé</strong> cùng đoàn (Mã nhóm: <strong style="font-family: monospace; color: #b83a28;"><?= orderCode ?></strong>).
+                    </p>
+                    <p style="margin: 0; font-size: 13.5px; color: #5c4a3d; line-height: 1.65;">
+                      Tấm vé thông hành đưa bạn bước vào không gian nghệ thuật truyền thống đã chính thức sẵn sàng! Những khối bột gạo nếp mộc mạc đã được nhuộm màu tự nhiên, chỉ chờ đôi tay bạn đến chạm vào và cùng viết tiếp câu chuyện Việt xưa. Dưới đây là thẻ vé và mã QR định danh riêng của bạn.
                     </p>
                   </td>
                 </tr>
@@ -199,6 +202,14 @@
                             </tr>
                             <? } ?>
                             <tr>
+                              <td style="font-size: 12px; color: #7a6858; padding: 3px 0;">Thời gian sự kiện:</td>
+                              <td align="right" style="font-size: 12.5px; font-weight: 700; color: #231913; padding: 3px 0;">14:00 – 17:00 | Chủ Nhật, 25/10/2026</td>
+                            </tr>
+                            <tr>
+                              <td style="font-size: 12px; color: #7a6858; padding: 3px 0;">Giờ check-in:</td>
+                              <td align="right" style="font-size: 12px; font-weight: 700; color: #047857; padding: 3px 0;">13:30 – 13:55 (Bắt đầu đúng 14:00)</td>
+                            </tr>
+                            <tr>
                               <td style="font-size: 12px; color: #7a6858; padding: 3px 0;">Địa điểm tổ chức:</td>
                               <td align="right" style="font-size: 12px; font-weight: 700; color: #b83a28; padding: 3px 0;">
                                 <a href="https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam" target="_blank" style="color: #b83a28; text-decoration: underline;" title="Xem vị trí chính xác trên Google Maps"><?= typeof venue !== 'undefined' ? venue : 'Xưởng Cafe, Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội' ?></a>
@@ -208,7 +219,7 @@
                               <td style="font-size: 12px; color: #7a6858; padding: 3px 0;">Trạng thái vé:</td>
                               <td align="right" style="padding: 3px 0;">
                                 <span style="font-size: 11px; font-weight: 700; color: #065f46; background: #d1fae5; padding: 2px 8px; border-radius: 6px;">
-                                  ✓ Hợp lệ để check-in
+                                  ✓ ĐÃ THANH TOÁN (Hợp lệ)
                                 </span>
                               </td>
                             </tr>
@@ -222,17 +233,33 @@
               </table>
 
               <!-- 4. LƯU Ý DÀNH CHO THÀNH VIÊN -->
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fcf9f2; border: 1px dashed #d6c6ad; border-radius: 12px; padding: 16px 18px; margin-bottom: 22px;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fcf9f2; border: 1.5px dashed #d6c6ad; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px;">
                 <tr>
                   <td>
-                    <div style="font-size: 13px; font-weight: 700; color: #b83a28; margin-bottom: 6px;">
+                    <div style="font-size: 13px; font-weight: 700; color: #b83a28; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.03em;">
                       💡 Lưu ý khi đến tham gia workshop:
                     </div>
-                    <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: #5c4a3d; line-height: 1.6;">
-                      <li><strong>Tự do giờ giấc:</strong> Bạn có thể đến cùng nhóm hoặc tự đến một mình. Chỉ cần mở email này và đưa mã QR trên cho nhân viên lễ tân là có thể vào trải nghiệm ngay.</li>
-                      <li><strong>Bảo mật vé cá nhân:</strong> Mỗi mã QR chỉ có giá trị check-in một lần duy nhất cho bạn. Vui lòng không chia sẻ mã cho người ngoài.</li>
-                      <li><strong>Chuẩn bị trước khi đi:</strong> Ban tổ chức đã chuẩn bị sẵn đầy đủ nguyên liệu bột nặn và dụng cụ tạo hình, bạn chỉ cần mang theo tâm hồn sẵn sàng sáng tạo!</li>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #5c4a3d; line-height: 1.65;">
+                      <li style="margin-bottom: 6px;"><strong>Check-in thuận tiện:</strong> Bạn có thể đến cùng nhóm hoặc tự đến một mình. Chỉ cần mở email này hoặc ảnh chụp màn hình mã QR đưa cho lễ tân để vào trải nghiệm ngay.</li>
+                      <li style="margin-bottom: 6px;"><strong>Thời gian có mặt:</strong> Bạn nên có mặt trong khung giờ <strong>13:30 – 13:55</strong> để check-in, nhận phần nước uống, nhận bộ dụng cụ và ổn định chỗ ngồi.</li>
+                      <li style="margin-bottom: 6px;"><strong>Hỗ trợ dự phòng:</strong> Nếu điện thoại mất mạng hoặc không quét được mã, bạn chỉ cần đọc <strong>Số điện thoại</strong> hoặc <strong>Mã vé</strong> cho quầy đón tiếp.</li>
+                      <li style="margin-bottom: 6px;"><strong>Thành phẩm mang về:</strong> Kết thúc buổi workshop, toàn bộ tác phẩm tò he do chính tay bạn tạo hình sẽ được mang về cùng que cắm và hộp bảo quản.</li>
+                      <li><strong>Bảo mật vé cá nhân:</strong> Mỗi mã QR chỉ có giá trị check-in một lần duy nhất cho bạn. Vui lòng không chia sẻ mã cho người khác.</li>
                     </ul>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- LỜI KẾT VÀ HẸN GẶP -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom: 22px; text-align: center;">
+                <tr>
+                  <td align="center">
+                    <p style="margin: 0 0 6px 0; font-family: 'Georgia', serif; font-size: 14.5px; font-style: italic; color: #b83a28; font-weight: 700;">
+                      "Một tiếng ngựa hí – Hé chuyện Việt xưa. Di sản không ở đâu xa, di sản nằm trong tay ta." 🐎
+                    </p>
+                    <p style="margin: 0; font-size: 13px; color: #5c4a3d; font-weight: 600;">
+                      Hẹn gặp bạn tại không gian rực rỡ sắc màu của <strong>TÒ HE NGỰA HÉ</strong>!
+                    </p>
                   </td>
                 </tr>
               </table>

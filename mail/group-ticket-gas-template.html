@@ -131,7 +131,7 @@
             <td class="responsive-padding" style="padding: 28px;">
               
               <!-- 2. STATUS HERO BANNER -->
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; border-radius: 14px; margin-bottom: 22px; box-sizing: border-box;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #86efac; border-radius: 14px; margin-bottom: 20px; box-sizing: border-box;">
                 <tr>
                   <td style="padding: 16px 18px;">
                     <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
@@ -141,7 +141,7 @@
                             <?= isPaid ? 'Thanh toán thành công' : 'Chờ thanh toán' ?>
                           </div>
                           <h1 style="margin: 0 0 4px 0; font-size: 17px; font-weight: 800; color: #065f46; line-height: 1.35;">
-                            <?= isPaid ? 'Xác Nhận Vé Nhóm Tham Gia Workshop' : 'Đơn Hàng Vé Nhóm Đang Chờ Thanh Toán' ?>
+                            <?= isPaid ? 'Tấm Vé Chạm Vào Di Sản Đã Thuộc Về Nhóm Bạn!' : 'Đơn Hàng Vé Nhóm Đang Chờ Thanh Toán' ?>
                           </h1>
                           <p style="margin: 0; font-size: 12.5px; color: #047857; line-height: 1.45;">
                             <?= isPaid ? 'Toàn bộ vé của các thành viên trong đoàn đã hợp lệ. Dưới đây là danh sách vé và mã QR định danh riêng cho từng người.' : 'Vui lòng hoàn tất thanh toán để giữ chỗ tham gia cho toàn bộ thành viên trong đoàn.' ?>
@@ -155,6 +155,26 @@
                         </td>
                       </tr>
                     </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- LỜI CHÀO & TRI ÂN ĐOÀN KHÁCH -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom: 20px;">
+                <tr>
+                  <td>
+                    <div style="font-size: 13px; font-weight: 700; color: #b83a28; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px;">
+                      ✦ Thư Xác Nhận Đặt Vé Nhóm
+                    </div>
+                    <h2 style="margin: 0 0 10px 0; font-size: 19px; font-weight: 800; color: #231913; line-height: 1.35;">
+                      Xin chào <span style="color: #b83a28;"><?= buyerName ?></span> và cả đoàn,
+                    </h2>
+                    <p style="margin: 0 0 10px 0; font-size: 13.5px; color: #5c4a3d; line-height: 1.65;">
+                      Cảm ơn bạn và cả đoàn vì giữa rất nhiều lựa chọn cuối tuần, đã quyết định chọn đến với <strong>TÒ HE NGỰA HÉ</strong>.
+                    </p>
+                    <p style="margin: 0; font-size: 13.5px; color: #5c4a3d; line-height: 1.65;">
+                      Thanh toán đã hoàn tất, tấm vé thông hành bước vào không gian nghệ thuật truyền thống đã chính thức nằm trong tay các bạn! Những khối bột gạo nếp mộc mạc đã được nhuộm màu tự nhiên, chỉ chờ đôi tay bạn cùng mọi người đến chạm vào và cùng chúng mình viết tiếp một câu chuyện Việt xưa. Dưới đây là thông tin chi tiết vé của đoàn.
+                    </p>
                   </td>
                 </tr>
               </table>
@@ -219,6 +239,24 @@
                           <? } ?>
                         </td>
                       </tr>
+                      <!-- Thời gian sự kiện -->
+                      <tr>
+                        <td style="padding: 9px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; color: #7a6858;">
+                          Thời gian diễn ra
+                        </td>
+                        <td align="right" style="padding: 9px 0; border-bottom: 1px dashed #f0e6d6; font-size: 13px; font-weight: 700; color: #2b1f17;">
+                          14:00 – 17:00 | Chủ Nhật, 25/10/2026
+                        </td>
+                      </tr>
+                      <!-- Khung giờ check-in -->
+                      <tr>
+                        <td style="padding: 9px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; color: #7a6858;">
+                          Giờ đón khách & Check-in
+                        </td>
+                        <td align="right" style="padding: 9px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; font-weight: 700; color: #047857;">
+                          13:30 – 13:55 (Bắt đầu đúng 14:00)
+                        </td>
+                      </tr>
                       <tr>
                         <td style="padding: 9px 0; border-bottom: 1px dashed #f0e6d6; font-size: 12.5px; color: #7a6858;">
                           Địa điểm tổ chức
@@ -233,6 +271,7 @@
                         </td>
                         <td align="right" style="padding: 9px 0; border-bottom: 1px dashed #f0e6d6;">
                           <strong style="font-size: 15px; color: #b83a28; font-weight: 800;"><?= totalAmountFormatted ?></strong>
+                          <span style="font-size: 10.5px; color: #047857; font-weight: 700; margin-left: 4px;">(ĐÃ THANH TOÁN)</span>
                         </td>
                       </tr>
                       <tr>
@@ -377,18 +416,33 @@
               <? } ?>
 
               <!-- 6. HƯỚNG DẪN CHECK-IN ĐẶC QUYỀN CHO ĐOÀN -->
-              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fcf9f2; border: 1px dashed #d6c6ad; border-radius: 12px; padding: 16px 18px; margin-bottom: 24px;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #fcf9f2; border: 1.5px dashed #d6c6ad; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px;">
                 <tr>
                   <td>
-                    <div style="font-size: 13px; font-weight: 700; color: #b83a28; margin-bottom: 8px;">
-                      📌 Hướng dẫn dành riêng cho đăng ký theo nhóm:
+                    <div style="font-size: 13px; font-weight: 700; color: #b83a28; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.03em;">
+                      💡 Lưu ý quan trọng dành cho nhóm khi tham gia:
                     </div>
-                    <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: #5c4a3d; line-height: 1.6;">
-                      <li><strong>Check-in cùng lúc hoặc riêng lẻ:</strong> Nếu các bạn trong nhóm đến cùng lúc, trưởng đoàn chỉ cần xuất trình lần lượt các mã QR trên. Nếu đi lệch giờ, từng bạn tự đưa mã QR cá nhân của mình để vào workshop.</li>
-                      <li><strong>Email đã gửi tới từng thành viên:</strong> Hệ thống đã tự động gửi email vé cá nhân kèm mã QR đến địa chỉ email riêng của từng thành viên có điền thông tin.</li>
-                      <li><strong>Nhận dụng cụ và quà tặng:</strong> Khi check-in, mỗi thành viên sẽ nhận được bộ dụng cụ nặn tò he, nguyên liệu bột màu cao cấp, cùng phần nước uống theo gói đăng ký.</li>
-                      <li><strong>Hỗ trợ khẩn cấp:</strong> Nếu không quét được QR do màn hình tối hoặc lỗi mạng, bạn chỉ cần đọc <strong>Mã vé</strong> hoặc <strong>Số điện thoại</strong> của thành viên đó cho nhân viên quầy đón tiếp.</li>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #5c4a3d; line-height: 1.65;">
+                      <li style="margin-bottom: 6px;"><strong>Check-in linh hoạt:</strong> Nếu cả đoàn đến cùng lúc, trưởng đoàn chỉ cần xuất trình lần lượt các mã QR trên. Nếu các thành viên đến lệch giờ, từng bạn tự đưa mã QR cá nhân của mình để vào workshop.</li>
+                      <li style="margin-bottom: 6px;"><strong>Thời gian có mặt:</strong> Cả đoàn nên có mặt trước giờ bắt đầu khoảng 15–20 phút (khung giờ <strong>13:30 – 13:55</strong>) để check-in, nhận nước uống theo gói, chuẩn bị bàn ngồi cạnh nhau và nhận nguyên vật liệu, dụng cụ tham gia workshop.</li>
+                      <li style="margin-bottom: 6px;"><strong>Nhận dụng cụ & thành phẩm mang về:</strong> Khi check-in, mỗi thành viên sẽ nhận được bộ dụng cụ nặn tò he, nguyên liệu bột màu cao cấp. Sau buổi trải nghiệm, mọi người đều được mang toàn bộ tác phẩm về nhà cùng que cắm / hộp bảo quản.</li>
+                      <li style="margin-bottom: 6px;"><strong>Hỗ trợ dự phòng:</strong> Nếu không quét được QR do mạng yếu hoặc điện thoại hết pin, bạn chỉ cần đọc <strong>Số điện thoại</strong> hoặc <strong>Mã vé cá nhân</strong> cho nhân viên đón tiếp.</li>
+                      <li><strong>Bảo mật mã vé:</strong> Mỗi mã QR tương ứng với 01 vé hợp lệ. Vui lòng tự bảo mật mã vé để đảm bảo quyền lợi tham gia của đoàn.</li>
                     </ul>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- LỜI KẾT VÀ HẸN GẶP -->
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom: 22px; text-align: center;">
+                <tr>
+                  <td align="center">
+                    <p style="margin: 0 0 6px 0; font-family: 'Georgia', serif; font-size: 14.5px; font-style: italic; color: #b83a28; font-weight: 700;">
+                      "Một tiếng ngựa hí – Hé chuyện Việt xưa. Di sản không ở đâu xa, di sản nằm trong tay ta." 🐎
+                    </p>
+                    <p style="margin: 0; font-size: 13px; color: #5c4a3d; font-weight: 600;">
+                      Hẹn gặp bạn và cả đoàn tại không gian rực rỡ sắc màu của <strong>TÒ HE NGỰA HÉ</strong>!
+                    </p>
                   </td>
                 </tr>
               </table>
