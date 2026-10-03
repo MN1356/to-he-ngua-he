@@ -1516,12 +1516,6 @@ export default function RegistrationForm({
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Họa tiết góc cổ phong */}
-        <div className="card-traditional-corner top-left" aria-hidden="true" />
-        <div className="card-traditional-corner top-right" aria-hidden="true" />
-        <div className="card-traditional-corner bottom-left" aria-hidden="true" />
-        <div className="card-traditional-corner bottom-right" aria-hidden="true" />
-
         {regError && (
           <div className="alert alert-error" style={{ marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem' }}>
