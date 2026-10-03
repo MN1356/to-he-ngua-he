@@ -280,8 +280,8 @@ END;
 $$;
 
 -- Cấp quyền gọi các hàm check-in cho anon, authenticated và service_role
-GRANT EXECUTE ON FUNCTION public.checkin_ticket(uuid) TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.undo_checkin_ticket(uuid) TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.checkin_all_group(text) TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.get_checkin_booking(text) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.checkin_ticket(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.undo_checkin_ticket(uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.checkin_all_group(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.get_checkin_booking(text) TO authenticated, service_role;
 

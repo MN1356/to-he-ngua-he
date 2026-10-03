@@ -74,4 +74,4 @@ END;
 $$;
 
 -- Cấp quyền gọi hàm cho cả khách vãng lai (anon) và người dùng đã xác thực (authenticated)
-GRANT EXECUTE ON FUNCTION public.confirm_payment(uuid, text) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.confirm_payment(uuid, text) TO authenticated, service_role;
