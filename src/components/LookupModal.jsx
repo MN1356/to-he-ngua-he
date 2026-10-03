@@ -188,45 +188,85 @@ export default function LookupModal({
     }
   };
 
-  // Xử lý khi gõ ký tự vào ô mã đơn: luôn giữ cố định THNH-, tự chèn gạch ngang và VALIDATE TỨC THÌ
-  const handleGroupChange = (e) => {
-    let raw = e.target.value.toUpperCase();
+  // Hàm xử lý và chuẩn hóa chuỗi mã đơn (dùng cho cả khi gõ và khi dán)
+  const formatAndSetGroupId = (inputValue) => {
+    if (!inputValue) {
+      setGroupId('');
+      setCodeError('');
+      return '';
+    }
 
-    // Giữ cố định tiền tố THNH-
-    if (!raw.startsWith(PREFIX)) {
-      let clean = raw.replace(/[^A-Za-z0-9]/g, '');
-      if (clean.startsWith('THNH')) {
+    const upperText = String(inputValue).trim().toUpperCase();
+
+    // Nếu người dùng vừa xoá hoặc ô chỉ còn THNH hoặc THNH-
+    if (upperText === 'THNH' || upperText === 'THNH-') {
+      setGroupId(PREFIX);
+      setCodeError('');
+      return PREFIX;
+    }
+
+    let suffix = '';
+
+    // 1. Kiểm tra nếu có pattern THNH kèm 2 cụm 4 ký tự (ví dụ: THNH-1234-5678, THNH 1234 5678, THNH_1234_5678, THNH12345678, hoặc dán kèm văn bản khác)
+    const matchFull = upperText.match(/THNH[\s\-_]*([A-Z0-9]{4})[\s\-_]*([A-Z0-9]{4})/);
+    if (matchFull) {
+      suffix = `${matchFull[1]}-${matchFull[2]}`;
+    } else {
+      // 2. Lọc sạch ký tự, loại bỏ tất cả các tiền tố THNH lặp lại ở đầu
+      let clean = upperText.replace(/[^A-Z0-9]/g, '');
+      while (clean.startsWith('THNH')) {
         clean = clean.slice(4);
       }
-      raw = PREFIX + clean;
+
+      // Giới hạn 8 ký tự cho phần đuôi
+      const suffixClean = clean.slice(0, 8);
+      if (suffixClean.length <= 4) {
+        suffix = suffixClean;
+      } else {
+        suffix = `${suffixClean.slice(0, 4)}-${suffixClean.slice(4)}`;
+      }
     }
 
-    // Lấy phần ký tự phía sau THNH- (tối đa 8 ký tự chữ hoặc số)
-    const suffixClean = raw.slice(PREFIX.length).replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
-
-    let formatted = PREFIX;
-    if (suffixClean.length <= 4) {
-      formatted += suffixClean;
-    } else {
-      formatted += `${suffixClean.slice(0, 4)}-${suffixClean.slice(4)}`;
-    }
-
+    const formatted = suffix ? `${PREFIX}${suffix}` : PREFIX;
     setGroupId(formatted);
     if (generalError) setGeneralError('');
 
-    // VALIDATION REAL-TIME KHI ĐANG GÕ:
-    if (suffixClean.length === 0) {
-      // Khi ô mã trống (chưa gõ ký tự đuôi nào): không hiện cảnh báo
+    // VALIDATION REAL-TIME KHI ĐANG NHẬP / DÁN:
+    const cleanSuffix = suffix.replace(/[^A-Z0-9]/g, '');
+    if (cleanSuffix.length === 0) {
       setCodeError('');
-    } else if (suffixClean.length < 8) {
-      setCodeError(`Mã chưa đủ 8 ký tự (đã nhập ${suffixClean.length}/8 ký tự).`);
-    } else if (suffixClean.length === 8) {
+    } else if (cleanSuffix.length < 8) {
+      setCodeError(`Mã chưa đủ 8 ký tự (đã nhập ${cleanSuffix.length}/8 ký tự).`);
+    } else if (cleanSuffix.length === 8) {
       if (isValidOrderCode(formatted)) {
         setCodeError(''); // Hợp lệ chuẩn 100%!
       } else {
         setCodeError('Mã code THNH-XXXX-XXXX không đúng định dạng (VD: THNH-1234-5678).');
       }
     }
+
+    return formatted;
+  };
+
+  // Xử lý khi dán (Paste) vào ô mã đơn
+  const handleGroupPaste = (e) => {
+    e.preventDefault();
+    const clipData = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    if (!clipData) return;
+
+    const formatted = formatAndSetGroupId(clipData);
+
+    setTimeout(() => {
+      if (groupInputRef.current) {
+        const len = (formatted || '').length;
+        groupInputRef.current.setSelectionRange(len, len);
+      }
+    }, 10);
+  };
+
+  // Xử lý khi gõ ký tự vào ô mã đơn: luôn giữ cố định THNH-, tự chèn gạch ngang và VALIDATE TỨC THÌ
+  const handleGroupChange = (e) => {
+    formatAndSetGroupId(e.target.value);
   };
 
   // Chặn hoàn toàn các phím không phải là chữ số trên bàn phím máy tính
@@ -307,6 +347,51 @@ export default function LookupModal({
         setPhoneError('Số điện thoại không đúng định dạng.');
       }
       return;
+    }
+  };
+
+  // Xử lý khi dán (Paste) vào ô số điện thoại
+  const handlePhonePaste = (e) => {
+    e.preventDefault();
+    const clipData = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    if (!clipData) return;
+
+    let raw = clipData.trim();
+    if (raw.startsWith('+84')) {
+      raw = '0' + raw.slice(3);
+    } else if (raw.startsWith('84') && raw.length > 10) {
+      raw = '0' + raw.slice(2);
+    }
+
+    const clean = raw.replace(/\D/g, '').slice(0, 10);
+    setPhone(clean);
+    if (generalError) setGeneralError('');
+
+    if (!clean) {
+      setPhoneError('');
+      return;
+    }
+    if (!clean.startsWith('0')) {
+      setPhoneError('Số điện thoại phải bắt đầu bằng số 0.');
+      return;
+    }
+    if (clean.length >= 2) {
+      const prefix2 = clean.slice(0, 2);
+      if (!['03', '05', '07', '08', '09'].includes(prefix2)) {
+        setPhoneError('Đầu số không hợp lệ (hỗ trợ các đầu số: 03, 05, 07, 08, 09).');
+        return;
+      }
+    }
+    if (clean.length < 10) {
+      setPhoneError(`Số điện thoại cần đủ 10 chữ số (đã nhập ${clean.length}/10 số).`);
+      return;
+    }
+    if (clean.length === 10) {
+      if (isValidPhone(clean)) {
+        setPhoneError('');
+      } else {
+        setPhoneError('Số điện thoại không đúng định dạng.');
+      }
     }
   };
 
@@ -441,6 +526,7 @@ export default function LookupModal({
                 maxLength={10}
                 onKeyDown={handlePhoneKeyDown}
                 onChange={handlePhoneChange}
+                onPaste={handlePhonePaste}
                 onBlur={(e) => {
                   const val = (e.target.value || '').trim();
                   if (!val) {
@@ -493,6 +579,9 @@ export default function LookupModal({
                 onKeyDown={handleGroupKeyDown}
                 onClick={handleGroupClick}
                 onChange={handleGroupChange}
+                onPaste={handleGroupPaste}
+                autoComplete="off"
+                spellCheck="false"
                 required
               />
             </div>
