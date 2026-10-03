@@ -367,7 +367,6 @@ export default function LandingPage({
   const [activeSection, setActiveSection] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-
   // Khóa cuộn trang khi menu mobile mở
   useEffect(() => {
     if (mobileMenuOpen) {
@@ -380,10 +379,10 @@ export default function LandingPage({
     };
   }, [mobileMenuOpen]);
 
-  // Tự động đóng menu mobile khi resize lên màn hình desktop (> 768px)
+  // Tự động đóng menu mobile khi resize lên màn hình desktop (> 1040px)
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth > 768) {
+      if (window.innerWidth > 1040) {
         setMobileMenuOpen(false);
       }
     };
@@ -907,7 +906,7 @@ export default function LandingPage({
     }
     const element = document.getElementById(sectionId);
     if (element) {
-      const navOffset = window.innerWidth <= 768 ? 58 : 75;
+      const navOffset = window.innerWidth <= 1040 ? 60 : 75;
       const elementPosition = element.getBoundingClientRect().top;
       const offsetPosition = elementPosition + window.pageYOffset - navOffset;
 
