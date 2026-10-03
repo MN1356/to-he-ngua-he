@@ -146,7 +146,6 @@ export default function RegistrationForm({
   });
 
   const [submitting, setSubmitting] = useState(false);
-  const [confirmingPayment, setConfirmingPayment] = useState(false);
   const [cancelingOrder, setCancelingOrder] = useState(false);
   const [regError, setRegError] = useState('');
   const [copiedField, setCopiedField] = useState('');
@@ -174,8 +173,6 @@ export default function RegistrationForm({
     };
   }, [isPlanDropdownOpen]);
 
-  // 2 Tab phương thức ở Bước 3: 'default' (Mặc định - Tự động payOS) vs 'manual' (Duyệt thủ công)
-  const [paymentSubTab, setPaymentSubTab] = useState('default');
   const [payosPaymentData, setPayosPaymentData] = useState(() => {
     try {
       const saved = localStorage.getItem(PENDING_ORDER_KEY);
@@ -849,7 +846,7 @@ export default function RegistrationForm({
           onSuccess: (event) => {
             console.log('payOS: Thanh toán thành công', event);
             setpayOSReceived(true);
-            handlePaymentSuccessConfirm();
+            window.dispatchEvent(new CustomEvent('payOS-payment-received'));
           },
           onExit: (event) => {
             console.log('payOS: Thoát màn hình thanh toán', event);
@@ -1220,63 +1217,6 @@ export default function RegistrationForm({
     }
   };
 
-  // Bước 3 -> Khách bấm "Hoàn tất" -> Cập nhật payment.paid = true
-  const handlePaymentSuccessConfirm = async () => {
-    try {
-      setConfirmingPayment(true);
-      setRegError('');
-
-      const paymentId = pendingOrder?.paymentId;
-      if (!paymentId) {
-        throw new Error('Không tìm thấy mã giao dịch thanh toán để cập nhật!');
-      }
-
-      // 1. Cập nhật payment.paid = true qua RPC confirm_payment (SECURITY DEFINER bảo mật)
-      const { data: rpcRes, error: rpcErr } = await supabase.rpc('confirm_payment', {
-        p_payment_id: paymentId,
-        p_group_id: orderCode || pendingOrder?.orderCode || null
-      });
-
-      if (rpcErr || (rpcRes && rpcRes.success === false)) {
-        throw new Error(rpcRes?.message || rpcErr?.message || 'Không thể cập nhật trạng thái thanh toán.');
-      }
-
-      // 2. Coupon đã được kiểm tra và trừ tự động trong RPC create_booking ở Bước 2,
-      // nên không cần trừ lần thứ hai ở đây.
-
-      // 3. Đã thanh toán thành công -> Xóa draft và pending order, nhưng tiếp tục duy trì thông tin tra cứu
-      try {
-        localStorage.removeItem(DRAFT_STORAGE_KEY);
-        localStorage.removeItem(PENDING_ORDER_KEY);
-        const pPhone = (phone ? phone.trim().replace(/\D/g, '') : '') || pendingOrder?.phone || '';
-        const pGroup = orderCode || pendingOrder?.orderCode || '';
-        if (pPhone && pGroup) {
-          localStorage.setItem(
-            'cached_payment_lookup',
-            JSON.stringify({
-              phone: pPhone,
-              group_id: pGroup,
-              timestamp: new Date().toISOString()
-            })
-          );
-          localStorage.setItem('tohe_recent_phone', pPhone);
-          localStorage.setItem('tohe_recent_group_id', pGroup);
-        }
-      } catch (e) {}
-
-      // 4. Phát sự kiện để màn hình Admin đồng bộ dữ liệu
-      window.dispatchEvent(new CustomEvent('payment-updated'));
-      window.dispatchEvent(new CustomEvent('registration-updated'));
-
-      // 5. Hiển thị vé thành công
-      setPaymentConfirmed(true);
-    } catch (err) {
-      console.error('Lỗi khi xác nhận thanh toán hoàn tất:', err);
-      setRegError(err.message || 'Có lỗi xảy ra khi xác nhận thanh toán. Vui lòng thử lại!');
-    } finally {
-      setConfirmingPayment(false);
-    }
-  };
 
   // Xem chi tiết đơn hàng (Chuyển sang trang Tra Cứu với đúng SĐT và Mã nhóm)
   const handleViewOrderDetails = () => {
@@ -2471,50 +2411,28 @@ export default function RegistrationForm({
                       aria-hidden="true"
                     />
 
-                    {/* Thanh chọn 2 Tab: Mặc định (Tự động) vs Duyệt thủ công */}
-                    <div className="payment-subtab-switch">
-                      <button
-                        type="button"
-                        onClick={() => setPaymentSubTab('default')}
-                        className={`payment-subtab-btn ${paymentSubTab === 'default' ? 'active' : ''}`}
-                      >
-                        <Zap size={15} />
-                        <span>Mặc định (Tự động)</span>
-                      </button>
+                    {/* ================= KHUNG THANH TOÁN TỰ ĐỘNG PAYOS ================= */}
+                    <div>
+                      {/* Trạng thái đang tải payOS (gọn 1 dòng) */}
+                      {loadingPayos && !payosPaymentData && (
+                        <div className="payos-loading-state">
+                          <div className="payos-spinner" />
+                          <span>Đang khởi tạo mã thanh toán payOS, vui lòng đợi trong giây lát...</span>
+                        </div>
+                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => setPaymentSubTab('manual')}
-                        className={`payment-subtab-btn ${paymentSubTab === 'manual' ? 'active' : ''}`}
-                      >
-                        <CreditCard size={15} />
-                        <span>Duyệt thủ công</span>
-                      </button>
-                    </div>
-
-                    {/* ================= TAB 1: MẶC ĐỊNH (TỰ ĐỘNG PAYOS) ================= */}
-                    {paymentSubTab === 'default' && (
-                      <div>
-                        {/* Trạng thái đang tải payOS (gọn 1 dòng) */}
-                        {loadingPayos && !payosPaymentData && (
-                          <div className="payos-loading-state">
-                            <div className="payos-spinner" />
-                            <span>Đang khởi tạo mã thanh toán payOS, vui lòng đợi trong giây lát...</span>
-                          </div>
-                        )}
-
-                        {/* Thông báo lỗi payOS nếu có */}
-                        {payosError && (
-                          <div className="payos-error-banner" style={{ marginBottom: '1.25rem' }}>
-                            <AlertCircle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>
-                                Lưu ý kết nối payOS
-                              </div>
-                              <div>{payosError}</div>
-                              <div style={{ marginTop: '0.4rem', fontSize: '0.82rem', opacity: 0.9 }}>
-                                Bạn có thể chuyển sang tab "Duyệt thủ công" ở trên để chuyển khoản trực tiếp.
-                              </div>
+                      {/* Thông báo lỗi payOS nếu có */}
+                      {payosError && (
+                        <div className="payos-error-banner" style={{ marginBottom: '1.25rem' }}>
+                          <AlertCircle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>
+                              Lưu ý kết nối payOS
+                            </div>
+                            <div>{payosError}</div>
+                            <div style={{ marginTop: '0.4rem', fontSize: '0.82rem', opacity: 0.9 }}>
+                              Nếu cần hỗ trợ thanh toán, vui lòng liên hệ Hotline/Zalo Ban tổ chức qua số điện thoại bên dưới.
+                            </div>
                               <button
                                 type="button"
                                 onClick={() => createPayosPaymentLink(orderCode)}
@@ -2727,175 +2645,29 @@ export default function RegistrationForm({
                               ⚡ <strong>Xác nhận tự động:</strong> Giữ nguyên nội dung chuyển khoản để hệ thống tự động ghi nhận thanh toán & gửi vé qua email trong 3 - 5 giây.
                             </div>
                           </div>
-                        </div>
                       </div>
-                    )}
+                    </div>
 
-                    {/* ================= TAB 2: DUYỆT THỦ CÔNG ================= */}
-                    {paymentSubTab === 'manual' && (
+                    {/* Trạng thái chờ thanh toán tự động */}
+                    <div
+                      className="payment-waiting-status-box"
+                      style={{
+                        marginTop: '1.25rem',
+                        padding: '1rem 1.25rem',
+                        background: 'rgba(59, 130, 246, 0.08)',
+                        border: '1px solid rgba(59, 130, 246, 0.2)',
+                        borderRadius: 'var(--radius-md, 12px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        fontSize: '0.9rem',
+                        color: 'var(--text-main)'
+                      }}
+                    >
+                      <div className="payos-spinner" style={{ width: '20px', height: '20px', flexShrink: 0 }} />
                       <div>
-                        <div className="payOS-wrapper">
-                          {/* VietQR Code Box */}
-                          <div className="qr-box">
-                            <div className="qr-image-frame">
-                              <div className="qr-scan-line" />
-                              <img
-                                src={`https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${finalPrice}&addInfo=${encodeURIComponent(orderCode || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`}
-                                alt="VietQR Chuyển khoản Thủ Công"
-                                className="qr-img"
-                                loading="lazy"
-                                decoding="async"
-                                width="320"
-                                height="320"
-                              />
-                            </div>
-                            <div className="qr-instruction">
-                              Quét mã chuyển khoản trực tiếp tới tài khoản Ban tổ chức Workshop
-                            </div>
-
-                            {/* Nút tải mã QR về máy trên mobile */}
-                            <div className="qr-mobile-actions">
-                              <button
-                                type="button"
-                                className="btn-qr-action btn-download-qr"
-                                onClick={() =>
-                                  handleDownloadQr(
-                                    `https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${finalPrice}&addInfo=${encodeURIComponent(orderCode || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`,
-                                    orderCode
-                                  )
-                                }
-                                disabled={downloadingQr}
-                              >
-                                <Download size={14} />
-                                <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
-                              </button>
-                            </div>
-
-                            <div className="qr-mobile-hint">
-                              💡 <strong>Mẹo trên điện thoại:</strong> Tải mã QR về máy và mở app ngân hàng quét từ thư viện ảnh để không cần nhập thông tin thủ công.
-                            </div>
-                          </div>
-
-                          {/* Bank Transfer Details Table */}
-                          <div className="bank-detail-card">
-                            <h4
-                              style={{
-                                fontSize: '1.05rem',
-                                fontWeight: '700',
-                                marginBottom: '1rem',
-                                color: 'var(--text-main)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.5rem'
-                              }}
-                            >
-                              <CreditCard size={18} style={{ color: 'var(--accent-gold)' }} />
-                              <span>Thông tin chuyển khoản duyệt thủ công</span>
-                            </h4>
-
-                            <div className="bank-item-row">
-                              <span className="bank-item-label">Ngân hàng:</span>
-                              <span className="bank-item-val">MB Bank (Ngân hàng TMCP Quân Đội)</span>
-                            </div>
-
-                            <div className="bank-item-row">
-                              <span className="bank-item-label">Chủ tài khoản:</span>
-                              <span className="bank-item-val">TRAN THI OANH</span>
-                            </div>
-
-                            <div className="bank-item-row">
-                              <span className="bank-item-label">Số tài khoản:</span>
-                              <div className="bank-item-val-group">
-                                <span className="bank-item-val">0349081365</span>
-                                <button
-                                  type="button"
-                                  className="btn-copy-chip"
-                                  onClick={() => handleCopy('0349081365', 'account_manual')}
-                                >
-                                  <Copy size={12} />
-                                  <span>{copiedField === 'account_manual' ? 'Đã chép' : 'Sao chép'}</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="bank-item-row">
-                              <span className="bank-item-label">Số tiền:</span>
-                              <div className="bank-item-val-group">
-                                <span className="bank-item-val" style={{ color: 'var(--accent-gold)', fontSize: '1.1rem' }}>
-                                  {finalPrice.toLocaleString('vi-VN')} đ
-                                </span>
-                                <button
-                                  type="button"
-                                  className="btn-copy-chip"
-                                  onClick={() => handleCopy(String(finalPrice), 'amount_manual')}
-                                >
-                                  <Copy size={12} />
-                                  <span>{copiedField === 'amount_manual' ? 'Đã chép' : 'Sao chép'}</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            <div
-                              className="bank-item-row"
-                              style={{
-                                background: 'var(--tag-bg)',
-                                marginTop: '0.5rem',
-                                padding: '0.75rem 0.75rem',
-                                borderRadius: 'var(--radius-sm, 8px)',
-                                border: '1px solid var(--tag-border)'
-                              }}
-                            >
-                              <span className="bank-item-label" style={{ color: 'var(--accent-gold)', fontWeight: '700' }}>
-                                Nội dung CK:
-                              </span>
-                              <div className="bank-item-val-group">
-                                <span className="bank-item-val" style={{ color: 'var(--accent-gold)', letterSpacing: '0.05em' }}>
-                                  {orderCode}
-                                </span>
-                                <button
-                                  type="button"
-                                  className="btn-copy-chip"
-                                  onClick={() => handleCopy(orderCode, 'content_manual')}
-                                >
-                                  <Copy size={12} />
-                                  <span>{copiedField === 'content_manual' ? 'Đã chép' : 'Sao chép'}</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="payOS-tip-box" style={{ marginTop: '1rem' }}>
-                              📌 <strong>Lưu ý đối soát thủ công:</strong> Sau khi bạn chuyển khoản theo thông tin trên, Ban tổ chức sẽ kiểm tra biến động số dư và kích hoạt vé qua Email/Zalo đăng ký của bạn.
-                            </div>
-                          </div>
-                        </div>
+                        <strong>Đang chờ nhận thanh toán:</strong> Hệ thống tự động kích hoạt vé &amp; gửi email ngay khi tài khoản nhận được tiền (thường từ 2 - 5 giây).
                       </div>
-                    )}
-
-                    {/* Nút hoàn tất thanh toán */}
-                    <div style={{ marginTop: '1.5rem' }}>
-                      {paymentSubTab === 'manual' || payOSReceived ? (
-                        <button
-                          type="button"
-                          className="btn-payOS-ready"
-                          onClick={handlePaymentSuccessConfirm}
-                          disabled={confirmingPayment}
-                          style={{ marginTop: '0.75rem' }}
-                        >
-                          <CheckCircle2 size={18} />
-                          <span>{confirmingPayment ? 'Đang xác nhận...' : 'Tôi đã chuyển khoản thành công'}</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn-payOS-waiting"
-                          disabled={true}
-                          style={{ marginTop: '0.75rem' }}
-                          title="Hệ thống sẽ tự động kích hoạt khi payOS nhận tiền thành công"
-                        >
-                          <CheckCircle2 size={18} />
-                          <span>Tôi đã chuyển khoản thành công</span>
-                        </button>
-                      )}
                     </div>
                   </>
                 )}

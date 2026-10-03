@@ -70,7 +70,6 @@ export default function LookupPage({
   const [loadedFromCache, setLoadedFromCache] = useState(false);
   const [refreshToast, setRefreshToast] = useState('');
   const [copiedField, setCopiedField] = useState('');
-  const [lookupPayTab, setLookupPayTab] = useState('default');
   const [payosData, setPayosData] = useState(() => {
     try {
       const saved = localStorage.getItem('tohe_pending_order');
@@ -377,12 +376,12 @@ export default function LookupPage({
     }
   };
 
-  // Tự động nạp link payOS nếu đang ở tab Tự động payOS và chưa có dữ liệu payOS
+  // Tự động nạp link payOS nếu chưa có dữ liệu payOS
   useEffect(() => {
-    if (parsed && !parsed.isPaid && !payosData && lookupPayTab === 'default') {
+    if (parsed && !parsed.isPaid && !payosData) {
       fetchPayosLink();
     }
-  }, [parsed?.code, parsed?.isPaid, lookupPayTab]);
+  }, [parsed?.code, parsed?.isPaid]);
 
   // Lắng nghe realtime & Polling dự phòng khi đơn hàng chuyển sang paid = true
   useEffect(() => {
@@ -774,73 +773,9 @@ export default function LookupPage({
                   </button>
                 </div>
 
-                {/* Tab chuyển đổi giữa Tự động payOS & Chuyển khoản thủ công */}
-                <div
-                  style={{
-                    display: 'flex',
-                    background: 'var(--box-secondary-bg)',
-                    padding: '4px',
-                    borderRadius: 'var(--radius-md, 12px)',
-                    marginBottom: '1.5rem',
-                    border: '1px solid var(--card-border)'
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLookupPayTab('default');
-                      if (!payosData) fetchPayosLink();
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '0.65rem 1rem',
-                      borderRadius: 'var(--radius-sm, 8px)',
-                      border: 'none',
-                      background: lookupPayTab === 'default' ? 'var(--accent-gold)' : 'transparent',
-                      color: lookupPayTab === 'default' ? '#ffffff' : 'var(--text-muted)',
-                      fontWeight: lookupPayTab === 'default' ? 700 : 500,
-                      fontSize: '0.92rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.5rem'
-                    }}
-                  >
-                    <Zap size={16} />
-                    <span>Tự động payOS</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setLookupPayTab('manual')}
-                    style={{
-                      flex: 1,
-                      padding: '0.65rem 1rem',
-                      borderRadius: 'var(--radius-sm, 8px)',
-                      border: 'none',
-                      background: lookupPayTab === 'manual' ? 'var(--accent-gold)' : 'transparent',
-                      color: lookupPayTab === 'manual' ? '#ffffff' : 'var(--text-muted)',
-                      fontWeight: lookupPayTab === 'manual' ? 700 : 500,
-                      fontSize: '0.92rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.5rem'
-                    }}
-                  >
-                    <CreditCard size={16} />
-                    <span>Chuyển khoản thủ công</span>
-                  </button>
-                </div>
-
-                {/* ================= TAB 1: TỰ ĐỘNG PAYOS ================= */}
-                {lookupPayTab === 'default' && (
-                  <div>
-                    {payosLoading && !payosData && (
+                {/* ================= KHUNG THANH TOÁN TỰ ĐỘNG PAYOS ================= */}
+                <div>
+                  {payosLoading && !payosData && (
                       <div className="payos-loading-state" style={{ marginBottom: '1.25rem' }}>
                         <div className="payos-spinner" />
                         <span>Đang khởi tạo mã thanh toán payOS, vui lòng đợi trong giây lát...</span>
@@ -1004,134 +939,6 @@ export default function LookupPage({
                       </div>
                     </div>
                   </div>
-                )}
-
-                {/* ================= TAB 2: CHUYỂN KHOẢN THỦ CÔNG ================= */}
-                {lookupPayTab === 'manual' && (
-                  <div className="payOS-wrapper">
-                    {/* VietQR Code Box */}
-                    <div className="qr-box">
-                      <div className="qr-image-frame">
-                        <div className="qr-scan-line" />
-                        <img
-                          src={`https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${parsed.totalAmount}&addInfo=${encodeURIComponent(parsed.code || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`}
-                          alt="VietQR Chuyển khoản Thủ Công"
-                          className="qr-img"
-                          loading="lazy"
-                          decoding="async"
-                          width="260"
-                          height="260"
-                        />
-                      </div>
-                      <div className="qr-instruction">
-                        Quét mã QR bằng App Ngân hàng bất kỳ để chuyển khoản trực tiếp
-                      </div>
-
-                      {/* Nút tải mã QR trên mobile */}
-                      <div className="qr-mobile-actions">
-                        <button
-                          type="button"
-                          className="btn-qr-action btn-download-qr"
-                          onClick={() =>
-                            handleDownloadQr(
-                              `https://img.vietqr.io/image/MB-0349081365-compact2.png?amount=${parsed.totalAmount}&addInfo=${encodeURIComponent(parsed.code || '')}&accountName=${encodeURIComponent('TRAN THI OANH')}`,
-                              parsed.code
-                            )
-                          }
-                          disabled={downloadingQr}
-                        >
-                          <Download size={14} />
-                          <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
-                        </button>
-                      </div>
-
-                      <div className="qr-mobile-hint">
-                        💡 <strong>Mẹo trên điện thoại:</strong> Tải mã QR về máy và mở app ngân hàng quét từ thư viện ảnh để không cần nhập thông tin thủ công.
-                      </div>
-                    </div>
-
-                    {/* Bank Transfer Details Table */}
-                    <div className="bank-detail-card">
-                      <h4
-                        style={{
-                          fontSize: '1.05rem',
-                          fontWeight: '700',
-                          marginBottom: '1rem',
-                          color: 'var(--text-main)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.5rem'
-                        }}
-                      >
-                        <CreditCard size={18} style={{ color: 'var(--accent-gold)' }} />
-                        <span>Thông tin tài khoản nhận chuyển khoản</span>
-                      </h4>
-
-                      <div className="bank-item-row">
-                        <span className="bank-item-label">Ngân hàng:</span>
-                        <span className="bank-item-val">MB Bank (Ngân hàng TMCP Quân Đội)</span>
-                      </div>
-
-                      <div className="bank-item-row">
-                        <span className="bank-item-label">Chủ tài khoản:</span>
-                        <span className="bank-item-val">TRAN THI OANH</span>
-                      </div>
-
-                      <div className="bank-item-row">
-                        <span className="bank-item-label">Số tài khoản:</span>
-                        <div className="bank-item-val-group">
-                          <span className="bank-item-val">0349081365</span>
-                          <button
-                            type="button"
-                            className="btn-copy-chip"
-                            onClick={() => handleCopyField('0349081365', 'account_manual')}
-                          >
-                            <Copy size={12} />
-                            <span>{copiedField === 'account_manual' ? 'Đã chép' : 'Sao chép'}</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="bank-item-row">
-                        <span className="bank-item-label">Số tiền:</span>
-                        <div className="bank-item-val-group">
-                          <span className="bank-item-val" style={{ color: 'var(--accent-gold)', fontSize: '1.1rem' }}>
-                            {formatVND(parsed.totalAmount)}
-                          </span>
-                          <button
-                            type="button"
-                            className="btn-copy-chip"
-                            onClick={() => handleCopyField(String(parsed.totalAmount), 'amount_manual')}
-                          >
-                            <Copy size={12} />
-                            <span>{copiedField === 'amount_manual' ? 'Đã chép' : 'Sao chép'}</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="bank-item-row">
-                        <span className="bank-item-label">Nội dung CK:</span>
-                        <div className="bank-item-val-group">
-                          <span className="bank-item-val" style={{ color: 'var(--accent-gold)', letterSpacing: '0.05em' }}>
-                            {parsed.code}
-                          </span>
-                          <button
-                            type="button"
-                            className="btn-copy-chip"
-                            onClick={() => handleCopyField(parsed.code, 'content_manual')}
-                          >
-                            <Copy size={12} />
-                            <span>{copiedField === 'content_manual' ? 'Đã chép' : 'Sao chép'}</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="payOS-tip-box" style={{ marginTop: '1rem' }}>
-                        📌 <strong>Lưu ý:</strong> Vui lòng chuyển khoản đúng số tiền và nội dung chuyển khoản là <strong style={{ color: 'var(--accent-gold)' }}>{parsed.code}</strong>. Sau khi chuyển, bạn bấm nút <strong>"Kiểm tra lại trạng thái"</strong> ở trên để hệ thống cập nhật.
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
