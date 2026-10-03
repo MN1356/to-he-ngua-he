@@ -205,37 +205,32 @@ export default function LookupModal({
       return PREFIX;
     }
 
-    let suffix = '';
-
-    // 1. Kiểm tra nếu có pattern THNH kèm 2 cụm 4 ký tự (ví dụ: THNH-1234-5678, THNH 1234 5678, THNH_1234_5678, THNH12345678, hoặc dán kèm văn bản khác)
-    const matchFull = upperText.match(/THNH[\s\-_]*([A-Z0-9]{4})[\s\-_]*([A-Z0-9]{4})/);
-    if (matchFull) {
-      suffix = `${matchFull[1]}-${matchFull[2]}`;
-    } else {
-      // 2. Lọc sạch ký tự, loại bỏ tất cả các tiền tố THNH lặp lại ở đầu
-      let clean = upperText.replace(/[^A-Z0-9]/g, '');
-      while (clean.startsWith('THNH')) {
-        clean = clean.slice(4);
-      }
-
-      // Giới hạn 8 ký tự cho phần đuôi
-      const suffixClean = clean.slice(0, 8);
-      if (suffixClean.length <= 4) {
-        suffix = suffixClean;
-      } else {
-        suffix = `${suffixClean.slice(0, 4)}-${suffixClean.slice(4)}`;
-      }
+    // Lấy phần chuỗi thực sự nằm sau chữ THNH cuối cùng (tránh triệt để lỗi lặp THNH-THNH- khi dán trên di động)
+    let raw = upperText;
+    const lastThnhIdx = upperText.lastIndexOf('THNH');
+    if (lastThnhIdx !== -1) {
+      raw = upperText.slice(lastThnhIdx + 4);
     }
 
-    const formatted = suffix ? `${PREFIX}${suffix}` : PREFIX;
+    // Lọc sạch chỉ lấy tối đa 8 ký tự alphanumeric cho phần đuôi
+    const cleanSuffix = raw.replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (!cleanSuffix) {
+      setGroupId(PREFIX);
+      setCodeError('');
+      return PREFIX;
+    }
+
+    let formattedSuffix = cleanSuffix;
+    if (cleanSuffix.length > 4) {
+      formattedSuffix = `${cleanSuffix.slice(0, 4)}-${cleanSuffix.slice(4)}`;
+    }
+
+    const formatted = `${PREFIX}${formattedSuffix}`;
     setGroupId(formatted);
     if (generalError) setGeneralError('');
 
     // VALIDATION REAL-TIME KHI ĐANG NHẬP / DÁN:
-    const cleanSuffix = suffix.replace(/[^A-Z0-9]/g, '');
-    if (cleanSuffix.length === 0) {
-      setCodeError('');
-    } else if (cleanSuffix.length < 8) {
+    if (cleanSuffix.length < 8) {
       setCodeError(`Mã chưa đủ 8 ký tự (đã nhập ${cleanSuffix.length}/8 ký tự).`);
     } else if (cleanSuffix.length === 8) {
       if (isValidOrderCode(formatted)) {
@@ -523,7 +518,6 @@ export default function LookupModal({
                 className={`lookup-input ${phoneError ? 'input-error' : ''}`}
                 placeholder="VD: 0912345678"
                 value={phone}
-                maxLength={10}
                 onKeyDown={handlePhoneKeyDown}
                 onChange={handlePhoneChange}
                 onPaste={handlePhonePaste}
@@ -573,7 +567,6 @@ export default function LookupModal({
                 className={`lookup-input code-input ${codeError ? 'input-error' : ''}`}
                 placeholder="VD: THNH-1234-5678"
                 value={groupId}
-                maxLength={14}
                 onFocus={handleGroupFocus}
                 onBlur={handleGroupBlur}
                 onKeyDown={handleGroupKeyDown}
