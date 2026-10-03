@@ -1,0 +1,11 @@
+# Workshop Tò He Ngựa Hé
+
+> Workshop nặn tò he truyền thống kết hợp văn hóa dân gian Việt Nam: Di sản không ở đâu xa, di sản nằm trong tay ta.
+
+Thời gian: 14:00 - 17:00, ngày 25/10/2026.
+Địa điểm: Hà Nội, Việt Nam.
+
+## Các trang chính và liên kết
+- [Trang chủ Tò He Ngựa Hé](https://tohenguahe.vercel.app/): Giới thiệu câu chuyện văn hóa tò he dân gian, hành trình 4 giai đoạn làng nghề và thông tin nghệ nhân.
+- [Đăng ký tham gia](https://tohenguahe.vercel.app/register): Cổng đặt vé và thanh toán trực tuyến qua mã QR VietQR / payOS.
+- [Tra cứu vé đã đặt](https://tohenguahe.vercel.app/lookup): Tra cứu đơn hàng, nhận mã QR check-in và hóa đơn xác nhận tham gia.

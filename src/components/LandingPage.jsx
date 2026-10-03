@@ -934,12 +934,17 @@ export default function LandingPage({
       <nav className="landing-navbar">
         <div className="landing-navbar-left">
           <div className="landing-brand" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <img 
-              src="/to-he-title-horizontal.png" 
-              alt="Tò He Ngựa Hé" 
-              className="landing-brand-typo"
-              height="40"
-            />
+            <picture>
+              <source srcSet="/to-he-title-horizontal.webp" type="image/webp" />
+              <img 
+                src="/to-he-title-horizontal.png" 
+                alt="Tò He Ngựa Hé" 
+                className="landing-brand-typo"
+                width="210"
+                height="40"
+                decoding="async"
+              />
+            </picture>
           </div>
 
           <div className="landing-nav-group">
@@ -1077,12 +1082,17 @@ export default function LandingPage({
               window.scrollTo({ top: 0, behavior: 'smooth' }); 
             }}
           >
-            <img 
-              src="/to-he-title-horizontal.png" 
-              alt="Tò He Ngựa Hé" 
-              className="landing-brand-typo"
-              height="30"
-            />
+            <picture>
+              <source srcSet="/to-he-title-horizontal.webp" type="image/webp" />
+              <img 
+                src="/to-he-title-horizontal.png" 
+                alt="Tò He Ngựa Hé" 
+                className="landing-brand-typo"
+                width="158"
+                height="30"
+                decoding="async"
+              />
+            </picture>
           </div>
           <button
             type="button"
@@ -1211,23 +1221,29 @@ export default function LandingPage({
         </div>
       </aside>
 
-      {/* Hero Section */}
-      <section className="hero-section">
-        <div className="hero-content-wrapper">
-          {/* Cột chữ & Heading Thư pháp */}
-          <div className="hero-text-col">
-            <div className="hero-heading-block">
-              <h1 className="hero-art-title">
-                <img 
-                  src="/to-he-title-calligraphy.png" 
-                  alt="Tò He Ngựa Hé" 
-                  className="hero-calligraphy-img"
-                  width="480"
-                  height="320"
-                  fetchpriority="high"
-                />
-              </h1>
-            </div>
+      {/* Main Content Landmark for Accessibility & SEO */}
+      <main id="main-content" role="main">
+        {/* Hero Section */}
+        <section className="hero-section">
+          <div className="hero-content-wrapper">
+            {/* Cột chữ & Heading Thư pháp */}
+            <div className="hero-text-col">
+              <div className="hero-heading-block">
+                <h1 className="hero-art-title">
+                  <picture>
+                    <source srcSet="/to-he-title-calligraphy.webp" type="image/webp" />
+                    <img 
+                      src="/to-he-title-calligraphy.png" 
+                      alt="Tò He Ngựa Hé" 
+                      className="hero-calligraphy-img"
+                      width="480"
+                      height="320"
+                      fetchpriority="high"
+                      decoding="async"
+                    />
+                  </picture>
+                </h1>
+              </div>
 
             {/* Tagline Quotation */}
             <div className="hero-tagline-quote">
@@ -1427,12 +1443,18 @@ export default function LandingPage({
               }}
             >
               <div className="phase-card-media">
-                <img 
-                  src="/phases/phase-1-tram-tich.jpg" 
-                  alt="Trầm Tích - Nghe chuyện tò he" 
-                  className="phase-card-img" 
-                  loading="lazy" 
-                />
+                <picture>
+                  <source srcSet="/phases/phase-1-tram-tich.webp" type="image/webp" />
+                  <img 
+                    src="/phases/phase-1-tram-tich.jpg" 
+                    alt="Trầm Tích - Nghe chuyện tò he" 
+                    className="phase-card-img" 
+                    width="212"
+                    height="212"
+                    loading="lazy" 
+                    decoding="async"
+                  />
+                </picture>
               </div>
               <div className="phase-card-body">
                 <div className="phase-card-meta">
@@ -1457,12 +1479,18 @@ export default function LandingPage({
               }}
             >
               <div className="phase-card-media">
-                <img 
-                  src="/phases/phase-2-khoi-sac.jpg" 
-                  alt="Khởi Sắc - Ngắm nghề thành hình" 
-                  className="phase-card-img" 
-                  loading="lazy" 
-                />
+                <picture>
+                  <source srcSet="/phases/phase-2-khoi-sac.webp" type="image/webp" />
+                  <img 
+                    src="/phases/phase-2-khoi-sac.jpg" 
+                    alt="Khởi Sắc - Ngắm nghề thành hình" 
+                    className="phase-card-img" 
+                    width="212"
+                    height="212"
+                    loading="lazy" 
+                    decoding="async"
+                  />
+                </picture>
               </div>
               <div className="phase-card-body">
                 <div className="phase-card-meta">
@@ -1487,12 +1515,18 @@ export default function LandingPage({
               }}
             >
               <div className="phase-card-media">
-                <img 
-                  src="/phases/phase-3-tac-hinh.jpg" 
-                  alt="Tạc Hình - Tự tay tạo hình" 
-                  className="phase-card-img" 
-                  loading="lazy" 
-                />
+                <picture>
+                  <source srcSet="/phases/phase-3-tac-hinh.webp" type="image/webp" />
+                  <img 
+                    src="/phases/phase-3-tac-hinh.jpg" 
+                    alt="Tạc Hình - Tự tay tạo hình" 
+                    className="phase-card-img" 
+                    width="212"
+                    height="212"
+                    loading="lazy" 
+                    decoding="async"
+                  />
+                </picture>
               </div>
               <div className="phase-card-body">
                 <div className="phase-card-meta">
@@ -1517,12 +1551,18 @@ export default function LandingPage({
               }}
             >
               <div className="phase-card-media">
-                <img 
-                  src="/phases/phase-4-trung-tich.jpg" 
-                  alt="Trưng Tích - Khoe sắc tò he" 
-                  className="phase-card-img" 
-                  loading="lazy" 
-                />
+                <picture>
+                  <source srcSet="/phases/phase-4-trung-tich.webp" type="image/webp" />
+                  <img 
+                    src="/phases/phase-4-trung-tich.jpg" 
+                    alt="Trưng Tích - Khoe sắc tò he" 
+                    className="phase-card-img" 
+                    width="212"
+                    height="212"
+                    loading="lazy" 
+                    decoding="async"
+                  />
+                </picture>
               </div>
               <div className="phase-card-body">
                 <div className="phase-card-meta">
@@ -1594,12 +1634,18 @@ export default function LandingPage({
             <div className="story-grid">
               <div className="story-media-col">
                 <div className="story-mascot-wrapper">
-                  <img 
-                    src="/to-he-mascot-green.png" 
-                    alt="Linh vật Tò He Ngựa Hé" 
-                    className="story-mascot-img"
-                    loading="lazy"
-                  />
+                  <picture>
+                    <source srcSet="/to-he-mascot-green.webp" type="image/webp" />
+                    <img 
+                      src="/to-he-mascot-green.png" 
+                      alt="Linh vật Tò He Ngựa Hé" 
+                      className="story-mascot-img"
+                      width="350"
+                      height="508"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </picture>
                 </div>
               </div>
 
@@ -2060,17 +2106,25 @@ export default function LandingPage({
         </div>
       </section>
 
+      </main>
+
       {/* Footer */}
       <footer id="contact" className="landing-footer">
         <div className="footer-inner-4col">
           <div className="footer-col">
             <div className="landing-brand" style={{ marginBottom: '0.45rem', cursor: 'pointer' }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-              <img 
-                src="/to-he-title-horizontal.png" 
-                alt="Tò He Ngựa Hé" 
-                className="landing-brand-typo landing-brand-typo-footer"
-                height="42"
-              />
+              <picture>
+                <source srcSet="/to-he-title-horizontal.webp" type="image/webp" />
+                <img 
+                  src="/to-he-title-horizontal.png" 
+                  alt="Tò He Ngựa Hé" 
+                  className="landing-brand-typo landing-brand-typo-footer"
+                  width="220"
+                  height="42"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
             </div>
             <p>
               Workshop nặn tò he lấy cảm hứng từ di sản văn hóa Việt. <em>"Một tiếng ngựa hí - Hé chuyện Việt xưa"</em>. Di sản không ở đâu xa, di sản nằm trong tay ta.
@@ -2102,6 +2156,7 @@ export default function LandingPage({
                 rel="noopener noreferrer"
                 className="social-pill-item facebook"
                 title="Theo dõi Facebook: Tò He Ngựa Hé"
+                aria-label="Trang Fanpage Facebook Tò He Ngựa Hé"
               >
                 <span className="social-pill-icon">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -2117,6 +2172,7 @@ export default function LandingPage({
                 rel="noopener noreferrer"
                 className="social-pill-item tiktok"
                 title="Theo dõi TikTok: @tohenguahe"
+                aria-label="Kênh TikTok chính thức @tohenguahe"
               >
                 <span className="social-pill-icon">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
@@ -2132,6 +2188,7 @@ export default function LandingPage({
                 rel="noopener noreferrer"
                 className="social-pill-item threads"
                 title="Theo dõi Threads: @_tohenguahe_"
+                aria-label="Kênh mạng xã hội Threads @_tohenguahe_"
               >
                 <span className="social-pill-icon">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">

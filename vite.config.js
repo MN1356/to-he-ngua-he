@@ -278,7 +278,7 @@ export default defineConfig(({ mode }) => {
       localhostCheckinPlugin(env)
     ].filter(Boolean),
     build: {
-      target: 'esnext',
+      target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
       minify: 'esbuild',
       cssMinify: true,
       rollupOptions: {

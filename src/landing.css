@@ -26,6 +26,12 @@ html {
   background-image: 
     linear-gradient(180deg, rgba(255, 253, 248, 0.06) 0%, rgba(253, 248, 234, 0.18) 35%, rgba(245, 230, 200, 0.38) 75%, rgba(245, 238, 222, 0.68) 100%),
     url('/to-he-landing-bg-light.jpg');
+  background-image: 
+    linear-gradient(180deg, rgba(255, 253, 248, 0.06) 0%, rgba(253, 248, 234, 0.18) 35%, rgba(245, 230, 200, 0.38) 75%, rgba(245, 238, 222, 0.68) 100%),
+    image-set(
+      url('/to-he-landing-bg-light.webp') type('image/webp'),
+      url('/to-he-landing-bg-light.jpg') type('image/jpeg')
+    );
   background-position: center top;
   background-size: cover;
   background-repeat: no-repeat;
@@ -37,12 +43,50 @@ html {
   background-image: 
     linear-gradient(180deg, rgba(14, 23, 18, 0.42) 0%, rgba(16, 26, 20, 0.52) 35%, rgba(11, 17, 13, 0.75) 75%, rgba(8, 12, 10, 0.88) 100%),
     url('/to-he-landing-bg-dark.jpg');
+  background-image: 
+    linear-gradient(180deg, rgba(14, 23, 18, 0.42) 0%, rgba(16, 26, 20, 0.52) 35%, rgba(11, 17, 13, 0.75) 75%, rgba(8, 12, 10, 0.88) 100%),
+    image-set(
+      url('/to-he-landing-bg-dark.webp') type('image/webp'),
+      url('/to-he-landing-bg-dark.jpg') type('image/jpeg')
+    );
 }
 
 [data-theme="light"] .landing-wrapper {
   background-image: 
     linear-gradient(180deg, rgba(255, 253, 248, 0.06) 0%, rgba(253, 248, 234, 0.18) 35%, rgba(245, 230, 200, 0.38) 75%, rgba(245, 238, 222, 0.68) 100%),
     url('/to-he-landing-bg-light.jpg');
+  background-image: 
+    linear-gradient(180deg, rgba(255, 253, 248, 0.06) 0%, rgba(253, 248, 234, 0.18) 35%, rgba(245, 230, 200, 0.38) 75%, rgba(245, 238, 222, 0.68) 100%),
+    image-set(
+      url('/to-he-landing-bg-light.webp') type('image/webp'),
+      url('/to-he-landing-bg-light.jpg') type('image/jpeg')
+    );
+}
+
+@media (max-width: 768px) {
+  .landing-wrapper,
+  [data-theme="light"] .landing-wrapper {
+    background-image: 
+      linear-gradient(180deg, rgba(255, 253, 248, 0.06) 0%, rgba(253, 248, 234, 0.18) 35%, rgba(245, 230, 200, 0.38) 75%, rgba(245, 238, 222, 0.68) 100%),
+      url('/to-he-landing-bg-light-mobile.jpg');
+    background-image: 
+      linear-gradient(180deg, rgba(255, 253, 248, 0.06) 0%, rgba(253, 248, 234, 0.18) 35%, rgba(245, 230, 200, 0.38) 75%, rgba(245, 238, 222, 0.68) 100%),
+      image-set(
+        url('/to-he-landing-bg-light-mobile.webp') type('image/webp'),
+        url('/to-he-landing-bg-light-mobile.jpg') type('image/jpeg')
+      );
+  }
+  [data-theme="dark"] .landing-wrapper {
+    background-image: 
+      linear-gradient(180deg, rgba(14, 23, 18, 0.42) 0%, rgba(16, 26, 20, 0.52) 35%, rgba(11, 17, 13, 0.75) 75%, rgba(8, 12, 10, 0.88) 100%),
+      url('/to-he-landing-bg-dark-mobile.jpg');
+    background-image: 
+      linear-gradient(180deg, rgba(14, 23, 18, 0.42) 0%, rgba(16, 26, 20, 0.52) 35%, rgba(11, 17, 13, 0.75) 75%, rgba(8, 12, 10, 0.88) 100%),
+      image-set(
+        url('/to-he-landing-bg-dark-mobile.webp') type('image/webp'),
+        url('/to-he-landing-bg-dark-mobile.jpg') type('image/jpeg')
+      );
+  }
 }
 
 /* Defer layout and rendering for heavy below-the-fold sections */
@@ -392,6 +436,7 @@ html {
   transform: none !important;
   filter: grayscale(0.5);
   animation: none !important;
+  transition: none !important;
 }
 
 .btn-header-register.is-closed:hover,
@@ -932,7 +977,6 @@ html {
   50% {
     transform: translateY(6px);
     opacity: 1;
-    filter: drop-shadow(0 2px 8px currentColor);
   }
 }
 

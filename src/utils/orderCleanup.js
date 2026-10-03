@@ -8,40 +8,21 @@ import { supabase, isSupabaseConfigured } from '../supabaseClient';
  * 4. Đồng thời dọn dẹp các đơn đăng ký mồ côi quá 30 phút
  */
 export async function cleanupExpiredOrders() {
-  if (!isSupabaseConfigured) {
-    return { success: false, reason: 'Supabase chưa được cấu hình' };
-  }
-
   try {
-    // Gọi hàm RPC cleanup_expired_bookings bảo mật (chạy SECURITY DEFINER trên server)
-    const { data: cleanedCount, error: rpcErr } = await supabase.rpc('cleanup_expired_bookings');
-
-    if (rpcErr) {
-      console.warn('[Auto-Cleanup] Lỗi gọi RPC cleanup_expired_bookings:', rpcErr);
-      return { success: false, error: rpcErr };
-    }
-
-    const count = Number(cleanedCount) || 0;
-    if (count > 0) {
-      console.log(
-        `[Auto-Cleanup] Đã dọn dẹp và hoàn slot thành công cho ${count} đơn quá hạn.`
-      );
-      // Bắn event để màn hình Admin / DataManager cập nhật nếu đang mở
-      if (typeof window !== 'undefined') {
+    const res = await fetch('/api/cron-cleanup-orders', { method: 'POST' });
+    if (res.ok) {
+      const data = await res.json();
+      const count = Number(data?.cleaned) || 0;
+      if (count > 0 && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('registration-updated'));
         window.dispatchEvent(new CustomEvent('payment-updated'));
       }
+      return { success: true, count };
     }
-
-    return {
-      success: true,
-      deletedPayments: count,
-      deletedRegistrations: count
-    };
   } catch (err) {
-    console.warn('[Auto-Cleanup] Lỗi không mong muốn khi dọn dẹp đơn quá hạn:', err);
-    return { success: false, error: err };
+    // Silent fail on client side to avoid console errors
   }
+  return { success: false };
 }
 
 /**

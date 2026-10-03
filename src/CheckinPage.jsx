@@ -21,6 +21,7 @@ import {
   CreditCard,
   Ticket,
   ChevronRight,
+  ChevronDown,
   Zap,
   RotateCcw,
   Sparkles,
@@ -133,7 +134,7 @@ export default function CheckinPage({
   const [rosterSearch, setRosterSearch] = useState('');
   const [rosterFilter, setRosterFilter] = useState('all'); // 'all' | 'checked' | 'pending'
 
-  // 4. Đồng hồ & Âm thanh
+  // 4. Đồng hồ, Âm thanh & Dropdown Menu
   const [currentTime, setCurrentTime] = useState(new Date());
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try {
@@ -142,6 +143,23 @@ export default function CheckinPage({
       return true;
     }
   });
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef(null);
+
+  // Đóng dropdown menu khi click ra ngoài
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    if (userMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [userMenuOpen]);
 
   // 5. Đồng bộ đơn hàng từ trang chính & Đơn mẫu
   const [pendingMainOrder, setPendingMainOrder] = useState(null);
@@ -636,14 +654,7 @@ export default function CheckinPage({
           />
           <div className="checkin-brand-text">
             <div className="checkin-brand-title">
-              <span>TRẠM CHECK-IN</span>
-              <span className="badge-localhost">
-                <span className="pulse-dot" />
-                {typeof window !== 'undefined' &&
-                (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-                  ? 'Localhost'
-                  : 'Trực tiếp'}
-              </span>
+              <span>Quản lý tham gia sự kiện</span>
             </div>
             <span className="checkin-brand-subtitle hide-mobile">
               Workshop Nghệ Thuật Nặn Tò He Truyền Thống
@@ -652,98 +663,156 @@ export default function CheckinPage({
         </div>
 
         <div className="checkin-nav-actions">
-          {/* Live Clock */}
+          {/* Live Clock (Giữ lại trên thanh chính) */}
           <div className="live-clock-badge" title="Thời gian hiện tại">
             <Clock size={15} style={{ color: 'var(--primary, #a82518)' }} />
             <span>{currentTime.toLocaleTimeString('vi-VN')}</span>
           </div>
 
-          {/* Sound Toggle */}
-          <button
-            type="button"
-            className="nav-icon-btn"
-            onClick={toggleSound}
-            title={soundEnabled ? 'Đang bật âm thanh (Click để tắt)' : 'Đang tắt âm thanh (Click để bật)'}
-            aria-label="Toggle Sound"
-          >
-            {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-          </button>
-
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            className="nav-icon-btn"
-            onClick={onToggleTheme}
-            title={`Chuyển giao diện ${theme === 'dark' ? 'Sáng' : 'Tối'}`}
-            aria-label="Toggle Theme"
-          >
-            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
-
-          {/* Admin User Info */}
-          <div
-            className="live-clock-badge"
-            style={{
-              gap: '0.45rem',
-              background: 'rgba(74, 130, 47, 0.1)',
-              borderColor: 'rgba(74, 130, 47, 0.3)'
-            }}
-            title={`Tài khoản: ${session.user.email || 'Quản trị viên'}`}
-          >
-            <User size={14} style={{ color: 'var(--accent-jade, #4a822f)' }} />
-            <span
-              style={{
-                maxWidth: '130px',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                fontSize: '0.82rem',
-                fontWeight: 700
-              }}
+          {/* Cụm điều khiển & Tài khoản gom gọn trong menu dropdown */}
+          <div className="checkin-user-menu-wrapper" ref={userMenuRef}>
+            <button
+              type="button"
+              className={`checkin-user-menu-trigger ${userMenuOpen ? 'active' : ''}`}
+              onClick={() => setUserMenuOpen((prev) => !prev)}
+              title={`Tài khoản: ${session?.user?.email || 'Quản trị viên'}`}
+              aria-label="Menu tài khoản và cài đặt trạm"
+              aria-expanded={userMenuOpen}
             >
-              {session.user.email || 'Admin'}
-            </span>
+              <div className="checkin-user-avatar">
+                {(session?.user?.email?.[0] || 'A').toUpperCase()}
+              </div>
+              <span className="checkin-user-name hide-mobile">
+                {session?.user?.email ? session.user.email.split('@')[0] : 'Admin'}
+              </span>
+              <ChevronDown size={14} className={`checkin-menu-chevron ${userMenuOpen ? 'rotated' : ''}`} />
+            </button>
+
+            {userMenuOpen && (
+              <div className="checkin-user-popup">
+                {/* 1. Thông tin Tài Khoản */}
+                <div className="checkin-popup-header">
+                  <div className="checkin-popup-avatar">
+                    {(session?.user?.email?.[0] || 'A').toUpperCase()}
+                  </div>
+                  <div className="checkin-popup-info">
+                    <span className="checkin-popup-role">Trạm Check-in</span>
+                    <span className="checkin-popup-email" title={session?.user?.email}>
+                      {session?.user?.email || 'admin@tohe.vn'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="checkin-popup-divider" />
+
+                {/* 2. Tiện ích & Cài đặt trạm */}
+                <div className="checkin-popup-section">
+                  <span className="checkin-popup-section-label">Cài đặt trạm</span>
+
+                  {/* Bật/Tắt Âm thanh */}
+                  <button
+                    type="button"
+                    className="checkin-popup-item"
+                    onClick={toggleSound}
+                    title={soundEnabled ? 'Click để tắt âm thanh quét QR' : 'Click để bật âm thanh quét QR'}
+                  >
+                    <div className="checkin-popup-item-left">
+                      {soundEnabled ? (
+                        <Volume2 size={16} style={{ color: 'var(--accent-jade, #4a822f)' }} />
+                      ) : (
+                        <VolumeX size={16} style={{ color: 'var(--text-muted, #7a6e64)' }} />
+                      )}
+                      <span>Âm thanh quét QR</span>
+                    </div>
+                    <span className={`checkin-popup-badge ${soundEnabled ? 'active-green' : 'inactive'}`}>
+                      {soundEnabled ? 'Bật' : 'Tắt'}
+                    </span>
+                  </button>
+
+                  {/* Chuyển Giao diện Sáng/Tối */}
+                  <button
+                    type="button"
+                    className="checkin-popup-item"
+                    onClick={onToggleTheme}
+                    title={`Chuyển giao diện ${theme === 'dark' ? 'Sáng' : 'Tối'}`}
+                  >
+                    <div className="checkin-popup-item-left">
+                      {theme === 'dark' ? (
+                        <Sun size={16} style={{ color: 'var(--accent-gold, #f0cb5b)' }} />
+                      ) : (
+                        <Moon size={16} style={{ color: 'var(--accent-teal, #1f7a8c)' }} />
+                      )}
+                      <span>Chế độ giao diện</span>
+                    </div>
+                    <span className="checkin-popup-badge theme-badge">
+                      {theme === 'dark' ? 'Tối' : 'Sáng'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* 3. Điều hướng (Trang Quản Trị & Trang Chủ) */}
+                {(onGoAdmin || onGoHome) && (
+                  <>
+                    <div className="checkin-popup-divider" />
+                    <div className="checkin-popup-section">
+                      <span className="checkin-popup-section-label">Điều hướng</span>
+
+                      {onGoAdmin && (
+                        <button
+                          type="button"
+                          className="checkin-popup-item"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            onGoAdmin();
+                          }}
+                          title="Chuyển sang Trang Quản Trị hệ thống"
+                        >
+                          <div className="checkin-popup-item-left">
+                            <ShieldAlert size={16} style={{ color: 'var(--primary, #a82518)' }} />
+                            <span>Trang Quản Trị</span>
+                          </div>
+                        </button>
+                      )}
+
+                      {onGoHome && (
+                        <button
+                          type="button"
+                          className="checkin-popup-item"
+                          onClick={() => {
+                            setUserMenuOpen(false);
+                            onGoHome();
+                          }}
+                          title="Quay lại Trang Chủ Landing Page"
+                        >
+                          <div className="checkin-popup-item-left">
+                            <Home size={16} style={{ color: 'var(--accent-gold, #966810)' }} />
+                            <span>Về Trang Chủ</span>
+                          </div>
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                <div className="checkin-popup-divider" />
+
+                {/* 4. Đăng xuất */}
+                <button
+                  type="button"
+                  className="checkin-popup-logout-btn"
+                  onClick={async () => {
+                    setUserMenuOpen(false);
+                    await supabase.auth.signOut();
+                    setSession(null);
+                  }}
+                  title="Đăng xuất khỏi trạm check-in"
+                >
+                  <LogOut size={16} />
+                  <span>Đăng xuất</span>
+                </button>
+              </div>
+            )}
           </div>
-
-          {/* Sign Out Button */}
-          <button
-            type="button"
-            className="nav-icon-btn"
-            onClick={async () => {
-              await supabase.auth.signOut();
-              setSession(null);
-            }}
-            title="Đăng xuất khỏi trạm check-in"
-            aria-label="Đăng xuất"
-          >
-            <LogOut size={16} />
-          </button>
-
-          {/* Admin Navigation */}
-          {onGoAdmin && (
-            <button
-              type="button"
-              className="nav-action-link"
-              onClick={onGoAdmin}
-              title="Mở bảng điều khiển quản trị"
-            >
-              <ShieldAlert size={15} />
-              <span>Quản Trị</span>
-            </button>
-          )}
-
-          {/* Home Navigation */}
-          {onGoHome && (
-            <button
-              type="button"
-              className="nav-icon-btn"
-              onClick={onGoHome}
-              title="Về Trang Chủ"
-              aria-label="Về Trang Chủ"
-            >
-              <Home size={17} />
-            </button>
-          )}
         </div>
       </header>
 

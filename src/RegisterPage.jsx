@@ -98,12 +98,17 @@ export default function RegisterPage({
             style={{ cursor: 'pointer' }}
             title="Về trang chủ Tò He Ngựa Hé"
           >
-            <img
-              src="/to-he-title-horizontal.png"
-              alt="Tò He Ngựa Hé"
-              className="landing-brand-typo"
-              height="40"
-            />
+            <picture>
+              <source srcSet="/to-he-title-horizontal.webp" type="image/webp" />
+              <img
+                src="/to-he-title-horizontal.png"
+                alt="Tò He Ngựa Hé"
+                className="landing-brand-typo"
+                width="210"
+                height="40"
+                decoding="async"
+              />
+            </picture>
           </div>
         </div>
 
@@ -212,12 +217,18 @@ export default function RegisterPage({
               style={{ marginBottom: '0.45rem', cursor: 'pointer' }}
               onClick={onGoHome}
             >
-              <img
-                src="/to-he-title-horizontal.png"
-                alt="Tò He Ngựa Hé"
-                className="landing-brand-typo landing-brand-typo-footer"
-                height="42"
-              />
+              <picture>
+                <source srcSet="/to-he-title-horizontal.webp" type="image/webp" />
+                <img
+                  src="/to-he-title-horizontal.png"
+                  alt="Tò He Ngựa Hé"
+                  className="landing-brand-typo landing-brand-typo-footer"
+                  width="220"
+                  height="42"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </picture>
             </div>
             <p>
               Workshop nặn tò he lấy cảm hứng từ di sản văn hóa Việt. <em>"Một tiếng ngựa hí - Hé chuyện Việt xưa"</em>. Di sản không ở đâu xa, di sản nằm trong tay ta.
@@ -249,6 +260,7 @@ export default function RegisterPage({
                 rel="noopener noreferrer"
                 className="social-pill-item facebook"
                 title="Theo dõi Facebook: Tò He Ngựa Hé"
+                aria-label="Trang Fanpage Facebook Tò He Ngựa Hé"
               >
                 <span className="social-pill-icon">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -264,6 +276,7 @@ export default function RegisterPage({
                 rel="noopener noreferrer"
                 className="social-pill-item tiktok"
                 title="Theo dõi TikTok: @tohenguahe"
+                aria-label="Kênh TikTok chính thức @tohenguahe"
               >
                 <span className="social-pill-icon">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
@@ -279,6 +292,7 @@ export default function RegisterPage({
                 rel="noopener noreferrer"
                 className="social-pill-item threads"
                 title="Theo dõi Threads: @_tohenguahe_"
+                aria-label="Kênh mạng xã hội Threads @_tohenguahe_"
               >
                 <span className="social-pill-icon">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
