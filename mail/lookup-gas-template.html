@@ -42,7 +42,7 @@
       }
       .top-header-td {
         border-radius: 0 !important;
-        padding: 16px 14px !important;
+        padding: 0 !important;
       }
       .footer-td {
         border-radius: 0 !important;
@@ -107,15 +107,13 @@
         <!-- CONTAINER CHÍNH -->
         <table role="presentation" class="email-container" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 640px; background-color: #fffdf9; border: 1px solid #e8decb; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 30px rgba(74, 46, 25, 0.08);">
           
-          <!-- 1. TOP HEADER BRANDING -->
+          <!-- 1. TOP HEADER BRANDING BANNER -->
           <tr>
-            <td class="top-header-td" style="background: linear-gradient(135deg, #231913 0%, #15100c 100%); padding: 22px 24px; border-bottom: 2px solid #e5c158; text-align: center;">
-              <div style="font-family: 'Georgia', serif; font-size: 23px; font-weight: 700; color: #e5c158; letter-spacing: 0.04em; text-transform: uppercase;">
-                TÒ HE NGỰA HÉ
-              </div>
-              <div class="brand-title-sub" style="font-size: 11.5px; color: rgba(247, 241, 229, 0.75); margin-top: 3px; font-style: italic; letter-spacing: 0.02em;">
-                Một tiếng ngựa hí - Hé chuyện Việt xưa
-              </div>
+            <td class="top-header-td" style="padding: 0; line-height: 0; font-size: 0; background-color: #f7ede0; border-bottom: 2px solid #e5c158; text-align: center;">
+              <img src="https://tohenguahe.vercel.app/to-he-email-header.png" 
+                   alt="Tò He Ngựa Hé - Workshop làm tò he" 
+                   width="640" 
+                   style="display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; border: 0; outline: none; text-decoration: none;">
             </td>
           </tr>
 
@@ -337,11 +335,10 @@
                               <?= p.name || ('Thành viên ' + ticketNum) ?>
                             </div>
                             <div style="font-size: 12px; color: #665243; line-height: 1.5;">
-                              SĐT: <strong><?= p.phone || buyerPhone ?></strong><br>
+                              SĐT: <strong><?= p.phone || buyerPhone ?></strong>
                               <? if (memberEmail) { ?>
-                                Email: <strong><?= memberEmail ?></strong><br>
+                                <br>Email: <strong><?= memberEmail ?></strong>
                               <? } ?>
-                              Mã vé: <strong style="font-family: monospace, Consolas; color: #b83a28;"><?= ticketCode ?></strong>
                             </div>
                           </td>
 
@@ -385,7 +382,7 @@
                 <tr>
                   <td align="center">
                     <p style="margin: 0 0 6px 0; font-family: 'Georgia', serif; font-size: 14.5px; font-style: italic; color: #b83a28; font-weight: 700;">
-                      "Một tiếng ngựa hí – Hé chuyện Việt xưa. Di sản không ở đâu xa, di sản nằm trong tay ta."
+                      "Di sản không ở đâu xa, di sản nằm trong tay ta."
                     </p>
                     <p style="margin: 0; font-size: 13px; color: #5c4a3d; font-weight: 600;">
                       Hẹn gặp bạn tại không gian rực rỡ sắc màu của <strong>TÒ HE NGỰA HÉ</strong>!
@@ -412,25 +409,24 @@
 
           <!-- 7. FOOTER THƯƠNG HIỆU TÒ HE NGỰA HÉ -->
           <tr>
-            <td class="footer-td" style="background-color: #231913; color: #f7f1e5; padding: 24px 28px; border-top: 2px solid #e5c158;">
+            <td class="footer-td" style="background-color: #faf4eb; color: #5c4a3d; padding: 24px 28px; border-top: 2px solid #ebdcc6;">
               <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
                 <tr>
-                  <td style="font-size: 13.5px; font-weight: 700; color: #e5c158; padding-bottom: 6px;">
+                  <td style="font-size: 13.5px; font-weight: 700; color: #b83a28; letter-spacing: 0.03em; text-transform: uppercase; padding-bottom: 6px;">
                     DỰ ÁN WORKSHOP TÒ HE NGỰA HÉ
                   </td>
                 </tr>
                 <tr>
-                  <td style="font-size: 12px; color: rgba(247, 241, 229, 0.7); line-height: 1.5; padding-bottom: 14px;">
+                  <td style="font-size: 12px; color: #7a6858; line-height: 1.5; padding-bottom: 14px;">
                     Workshop nặn tò he lấy cảm hứng từ di sản văn hóa Việt.<br>
-                    <em>"Một tiếng ngựa hí - Hé chuyện Việt xưa. Di sản không ở đâu xa, di sản nằm trong tay ta."</em>
+                    <em style="color: #8c7362;">"Di sản không ở đâu xa, di sản nằm trong tay ta."</em>
                   </td>
                 </tr>
                 <tr>
-                  <td style="border-top: 1px solid rgba(229, 193, 88, 0.2); padding-top: 12px; font-size: 11.5px; color: rgba(247, 241, 229, 0.85); line-height: 1.6;">
-                    <strong>Ban Tổ Chức Sự Kiện:</strong><br>
-                    • Địa điểm: <a href="https://www.google.com/maps/search/?api=1&query=XVW2%2BVC+Bach+Mai%2C+Ha+Noi%2C+Vietnam" target="_blank" style="color: #e5c158; text-decoration: underline; font-weight: 700;" title="Xem vị trí chính xác trên Google Maps"><?= typeof venue !== 'undefined' ? venue : 'Xưởng Cafe Thor Complex, 459C Bạch Mai, phường Bạch Mai, Hà Nội' ?></a><br>
-                    • Trưởng Ban Tổ chức: <strong style="color: #e5c158;">Ms. Trần Oanh</strong> - <a href="tel:0349081365" style="color: #e5c158; text-decoration: none;">0349081365</a><br>
-                    • Trưởng Ban Truyền thông: <strong style="color: #e5c158;">Ms. Mai Trang</strong> - <a href="tel:0393029010" style="color: #e5c158; text-decoration: none;">0393029010</a>
+                  <td style="border-top: 1px solid #ebdcc6; padding-top: 12px; font-size: 11.5px; color: #5c4a3d; line-height: 1.6;">
+                    <strong style="color: #2b1f17;">Ban Tổ Chức Sự Kiện:</strong><br>
+                    • Trưởng Ban Tổ chức: <strong style="color: #b83a28;">Ms. Trần Oanh</strong> - <a href="tel:0349081365" style="color: #b83a28; text-decoration: none; font-weight: 600;">0349081365</a><br>
+                    • Trưởng Ban Truyền thông: <strong style="color: #b83a28;">Ms. Mai Trang</strong> - <a href="tel:0393029010" style="color: #b83a28; text-decoration: none; font-weight: 600;">0393029010</a>
                   </td>
                 </tr>
 
@@ -442,10 +438,10 @@
                         <!-- Facebook -->
                         <td align="center" style="padding: 0 8px;">
                           <a href="https://facebook.com/tohenguahe" target="_blank" title="Theo dõi Facebook: Tò He Ngựa Hé" style="display: inline-block; text-decoration: none;">
-                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #38291e; border: 1px solid #735930; border-radius: 8px; width: 36px; height: 36px;">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 1px solid #ebdcc6; border-radius: 8px; width: 36px; height: 36px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                               <tr>
                                 <td align="center" valign="middle">
-                                  <img src="https://cdn.simpleicons.org/facebook/e5c158" alt="Facebook" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
+                                  <img src="https://cdn.simpleicons.org/facebook/b83a28" alt="Facebook" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
                                 </td>
                               </tr>
                             </table>
@@ -454,10 +450,10 @@
                         <!-- TikTok -->
                         <td align="center" style="padding: 0 8px;">
                           <a href="https://www.tiktok.com/@tohenguahe" target="_blank" title="Theo dõi TikTok: @tohenguahe" style="display: inline-block; text-decoration: none;">
-                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #38291e; border: 1px solid #735930; border-radius: 8px; width: 36px; height: 36px;">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 1px solid #ebdcc6; border-radius: 8px; width: 36px; height: 36px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                               <tr>
                                 <td align="center" valign="middle">
-                                  <img src="https://cdn.simpleicons.org/tiktok/e5c158" alt="TikTok" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
+                                  <img src="https://cdn.simpleicons.org/tiktok/b83a28" alt="TikTok" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
                                 </td>
                               </tr>
                             </table>
@@ -466,10 +462,10 @@
                         <!-- Threads -->
                         <td align="center" style="padding: 0 8px;">
                           <a href="https://www.threads.net/@_tohenguahe_" target="_blank" title="Theo dõi Threads: @_tohenguahe_" style="display: inline-block; text-decoration: none;">
-                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #38291e; border: 1px solid #735930; border-radius: 8px; width: 36px; height: 36px;">
+                            <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 1px solid #ebdcc6; border-radius: 8px; width: 36px; height: 36px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                               <tr>
                                 <td align="center" valign="middle">
-                                  <img src="https://cdn.simpleicons.org/threads/e5c158" alt="Threads" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
+                                  <img src="https://cdn.simpleicons.org/threads/b83a28" alt="Threads" width="18" height="18" style="display: block; margin: 0 auto; border: 0;">
                                 </td>
                               </tr>
                             </table>
@@ -481,7 +477,7 @@
                 </tr>
 
                 <tr>
-                  <td align="center" style="padding-top: 12px; font-size: 10.5px; color: rgba(247, 241, 229, 0.45);">
+                  <td align="center" style="padding-top: 12px; font-size: 10.5px; color: #a39081;">
                     © 2026 Tò He Ngựa Hé. Toàn bộ bản quyền thuộc về dự án.
                   </td>
                 </tr>
