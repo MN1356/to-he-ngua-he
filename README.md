@@ -1,67 +1,147 @@
-# 🎨 Tò He Ngựa Hé - Workshop Nghệ Thuật & Trải Nghiệm Dân Gian
+<div align="center">
+  <img src="public/to-he-mascot-run.webp" alt="Tò He Ngựa Hé Mascot" width="130" />
+  <br />
+  <img src="public/to-he-title-horizontal.png" alt="Tò He Ngựa Hé Title" width="380" />
 
-<p align="center">
-  <img src="./public/vite.svg" alt="Tò He Ngựa Hé Logo" width="80" height="80" />
-</p>
+  <p><b>Nền tảng Đặt vé & Quản lý Workshop Nghệ Thuật Dân Gian</b></p>
+  <p><i>"Di sản không ở đâu xa, di sản nằm trong tay ta"</i></p>
 
-<p align="center">
-  <b>Website Landing Page kết hợp Hệ thống Quản trị & Đăng ký Workshop Nặn Tò He Dân Gian hại điện</b>
-</p>
+  <p>
+    <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18.3.1-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 18" /></a>
+    <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-6.4.3-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6" /></a>
+    <a href="https://supabase.com/"><img src="https://img.shields.io/badge/Supabase-PostgreSQL%20%26%20Auth-3ECF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" /></a>
+    <a href="https://payos.vn/"><img src="https://img.shields.io/badge/payOS-Realtime%20Payment-0066FF?style=flat-square" alt="payOS" /></a>
+    <a href="https://vercel.com/"><img src="https://img.shields.io/badge/Vercel-Serverless%20%26%20Cron-black?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" /></a>
+    <img src="https://img.shields.io/badge/License-Private-yellow?style=flat-square" alt="License" />
+  </p>
+</div>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React-18.3.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18" />
-  <img src="https://img.shields.io/badge/Vite-6.4.3-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite 6" />
-  <img src="https://img.shields.io/badge/Supabase-Database%20%26%20Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase" />
-  <img src="https://img.shields.io/badge/payOS-Realtime%20Payment-0066FF?style=for-the-badge" alt="payOS" />
-  <img src="https://img.shields.io/badge/License-Private-lightgrey?style=for-the-badge" alt="License" />
-</p>
+---
+
+## 📖 Mục Lục
+
+- [Giới thiệu dự án](#-giới-thiệu-dự-án)
+- [Quy trình luồng hoạt động](#-quy-trình-luồng-hoạt-động)
+- [Tính năng nổi bật](#-tính-năng-nổi-bật)
+  - [1. Landing Page & Trải nghiệm tương tác](#1-landing-page--trải-nghiệm-tương-tác)
+  - [2. Hệ thống Đặt vé & Mua vé thông minh](#2-hệ-thống-đặt-vé--mua-vé-thông-minh)
+  - [3. Tích hợp Thanh toán Realtime (payOS & VietQR)](#3-tích-hợp-thanh-toán-realtime-payos--vietqr)
+  - [4. Hệ thống Email Vé Điện Tử Tự Động](#4-hệ-thống-email-vé-điện-tử-tự-động)
+  - [5. Tra cứu Vé (Ticket Lookup)](#5-tra-cứu-vé-ticket-lookup)
+  - [6. Cổng Check-in Quét QR Sự Kiện](#6-cổng-check-in-quét-qr-sự-kiện)
+  - [7. Trang Quản Trị Hệ Thống (Admin Dashboard)](#7-trang-quản-trị-hệ-thống-admin-dashboard)
+  - [8. Serverless APIs & Tác Vụ Cron Định Kỳ](#8-serverless-apis--tác-vụ-cron-định-kỳ)
+- [Công nghệ sử dụng](#-công-nghệ-sử-dụng)
+- [Cấu trúc thư mục](#-cấu-trúc-thư-mục)
+- [Hướng dẫn Cài đặt & Khởi chạy](#-hướng-dẫn-cài-đặt--khởi-chạy)
+  - [1. Yêu cầu hệ thống](#1-yêu-cầu-hệ-thống)
+  - [2. Cài đặt các gói phụ thuộc](#2-cài-đặt-các-gói-phụ-thuộc)
+  - [3. Cấu hình biến môi trường](#3-cấu-hình-biến-môi-trường)
+  - [4. Khởi tạo Cơ sở Dữ liệu & RPC (Supabase SQL)](#4-khởi-tạo-cơ-sở-dữ-liệu--rpc-supabase-sql)
+  - [5. Chạy ứng dụng](#5-chạy-ứng-dụng)
+- [Đóng góp & Bản quyền](#-đóng-góp--bản-quyền)
 
 ---
 
 ## 📌 Giới thiệu dự án
 
-**Tò He Ngựa Hé** là nền tảng trực tuyến dành riêng cho chuỗi sự kiện workshop trải nghiệm nặn tò he truyền thống kết hợp không gian thưởng trà, cà phê và nghệ thuật tạo hình sáng tạo. Dự án kết hợp giữa giao diện người dùng (Landing Page) bắt mắt, giàu bản sắc văn hóa cùng hệ thống quản trị dữ liệu (Admin Dashboard) mạnh mẽ hỗ trợ quản lý đặt chỗ, gói dịch vụ, mã coupon và giao dịch thanh toán.
+**Tò He Ngựa Hé** là giải pháp công nghệ toàn diện phục vụ chuỗi sự kiện workshop trải nghiệm nặn tò he truyền thống kết hợp không gian nghệ thuật đương đại, trà và cà phê.
+
+Hệ thống kết nối liền mạch hành trình của người tham gia từ khâu khám phá văn hoá, đặt vé trực tuyến, thanh toán quét mã QR tự động nhận diện, nhận vé điện tử qua email, tra cứu vé, cho đến khâu soát vé check-in bằng camera tại cửa sự kiện và quản trị vận hành dữ liệu thời gian thực.
 
 ---
 
-## ✨ Tính năng nổi bật chính
+## 🔄 Quy trình luồng hoạt động
 
-### 🌟 1. Dành cho Khách hàng (Landing Page).
-- **Giao diện đậm chất văn hoá & hiện đại:** Thiết kế responsive chuẩn mực trên Mobile, Tablet và Desktop. Hỗ trợ chuyển đổi giao diện **Sáng / Tối (Dark / Light Mode)** linh hoạt lưu trữ theo trình duyệt.
-- **Giới thiệu gói trải nghiệm (Plans):** Hiển thị danh sách các gói dịch vụ cập nhật trực tiếp theo thời gian thực từ cơ sở dữ liệu (giá vé, số người, phần nước, số lượng tò he mang về).
-- **Quy trình đăng ký 3 bước mượt mà (Stepper Wizard):**
-  1. **Bước 1 - Chọn gói & Thông tin:** Nhập thông tin liên hệ, chọn gói workshop và áp dụng mã giảm giá (Coupon).
-  2. **Bước 2 - Xác nhận đơn đăng ký:** Tự động tạo mã đơn hàng độc nhất (`THNHxxxx`), hiển thị chi tiết số tiền và chiết khấu.
-  3. **Bước 3 - Thanh toán chuyển khoản thông minh:** 
-     - Tích hợp mã QR thanh toán ngân hàng (VietQR / payOS).
-     - Sao chép nhanh số tài khoản, số tiền và nội dung chuyển khoản chỉ với 1 click.
-     - **Tự động nhận diện thanh toán:** Tích hợp Webhook Supabase Realtime, tự động phát hiện giao dịch thành công và xuất vé điện tử tức thì.
+```mermaid
+flowchart TD
+    A[Khách truy cập Landing Page] --> B[Chọn gói Workshop & Áp mã giảm giá]
+    B --> C[Tạo đơn đặt chỗ THNH-xxxx-xxxx]
+    C --> D[Thanh toán qua mã QR VietQR / payOS]
+    D -->|Webhook Realtime| E[payOS Webhook & Supabase RPC confirm_payment]
+    E --> F[Tự động kích hoạt vé & Cập nhật trạng thái thanh toán]
+    F --> G[Gửi email vé điện tử HTML kèm mã QR cá nhân / nhóm]
+    G --> H[Khách nhận vé & có thể Tra cứu trên web]
+    H --> I[Tại sự kiện: Quét QR Check-in bằng camera điện thoại/tablet]
+    I --> J[Hệ thống xác thực vé hợp lệ & ghi nhận thời gian check-in]
+    E -.-> K[Admin Dashboard: Thống kê doanh thu & quản lý dữ liệu]
+```
 
-### 🛡️ 2. Dành cho Quản trị viên (Admin Dashboard)
-- **Xác thực bảo mật:** Đăng nhập an toàn thông qua Supabase Authentication.
-- **Quản lý toàn diện 4 thực thể dữ liệu:**
-  - 🏷️ **Mã Giảm Giá (Coupon):** Thêm, sửa, kích hoạt/hủy kích hoạt mã, cấu hình số tiền giảm, giới hạn lượt dùng và thời hạn sử dụng.
-  - 📦 **Gói Dịch Vụ (Plan):** Điều chỉnh tên gói, đơn giá, số người tham gia, suất tò he và quyền lợi đi kèm.
-  - 📝 **Đăng Ký Tham Gia (Registration):** Quản lý hồ sơ khách đăng ký, số điện thoại, email và gói đăng ký.
-  - 💳 **Giao Dịch Thanh Toán (Payment):** Theo dõi lịch sử dòng tiền, doanh thu và mã ưu đãi đã sử dụng.
-- **Trải nghiệm quản trị thông minh:**
-  - Tìm kiếm toàn văn (Search) và sắp xếp dữ liệu linh hoạt.
-  - Form thêm mới và chỉnh sửa trực quan qua Modal có kiểm tra dữ liệu đầu vào.
-  - Xóa dữ liệu an toàn với Modal xác nhận 2 lớp.
-  - Đồng bộ trạng thái tức thì giữa Dashboard và Landing Page thông qua Supabase Realtime & Custom Event Bus.
+---
+
+## ✨ Tính năng nổi bật
+
+### 1. Landing Page & Trải nghiệm tương tác
+- **Thiết kế văn hoá kết hợp hiện đại:** Giao diện Responsive hoàn hảo cho Mobile, Tablet và Desktop.
+- **Hỗ trợ Dual Theme (Light / Dark):** Lưu trạng thái giao diện vào LocalStorage kèm cơ chế **Anti-FOUC** (ngăn chặn chớp nháy màn hình khi tải trang).
+- **Kể chuyện 4 chặng workshop (Storytelling):**
+  - *Chặng 1 - Trầm Tịch:* Giới thiệu nguồn gốc và chất liệu truyền thống.
+  - *Chặng 2 - Khởi Sắc:* Pha phối sắc màu tự nhiên từ cỏ cây hoa lá.
+  - *Chặng 3 - Tác Hình:* Kỹ thuật tạo hình và điêu khắc cùng nghệ nhân.
+  - *Chặng 4 - Trùng Tích:* Hoàn thiện tác phẩm tò he và lưu giữ kỷ niệm.
+- **Hiệu ứng chuyển động mượt mà:** Hoạt ảnh linh vật ngựa tò he chuyển động, thư viện ảnh nghệ thuật và bảng FAQ giải đáp thắc mắc.
+
+### 2. Hệ thống Đặt vé & Mua vé thông minh
+- **Hỗ trợ vé đơn & vé nhóm:** Tự động điều chỉnh số lượng thông tin người tham gia theo gói dịch vụ đã chọn.
+- **Mã đơn hàng chuẩn hoá:** Tự động sinh mã đơn duy nhất định dạng `THNH-xxxx-xxxx`.
+- **Kiểm tra mã giảm giá (Coupon):**
+  - Xác thực trực tiếp qua Database Function RPC (`validate_coupon`), ngăn chặn nguy cơ rò rỉ mã hoặc coupon enumeration.
+  - Kiểm tra điều kiện hiệu lực: hạn dùng, số lượt còn lại và trạng thái kích hoạt.
+
+### 3. Tích hợp Thanh toán Realtime (payOS & VietQR)
+- **Tạo mã QR tức thì:** Sinh mã QR thanh toán chuẩn VietQR và payOS với số tiền và nội dung chuyển khoản được nhúng sẵn.
+- **Tiện ích thao tác 1 chạm:** Hỗ trợ sao chép số tài khoản, số tiền, cú pháp chuyển khoản và tải hình ảnh mã QR về máy.
+- **Nhận diện thanh toán tự động:**
+  - Bắt Webhook tự động từ payOS cập nhật đơn hàng sang trạng thái `paid`.
+  - Kết hợp Supabase Realtime thông báo trực tiếp trên màn hình của khách hàng mà không cần tải lại trang.
+
+### 4. Hệ thống Email Vé Điện Tử Tự Động
+- **Mẫu email HTML thiết kế chuyên nghiệp:** Mẫu email riêng biệt cho vé người đại diện (Group Ticket), vé từng thành viên (Member Ticket) và email tra cứu (Lookup Email).
+- **Mã QR vé cá nhân hoá:** Nhúng mã QR vé điện tử trực tiếp vào email giúp khách hàng dễ dàng lưu lại.
+- **Tích hợp Google Apps Script (GAS) Web App:** Hỗ trợ gửi email tự động với độ ổn định cao và chi phí tối ưu.
+
+### 5. Tra cứu Vé (Ticket Lookup)
+- **Tra cứu đa phương thức:** Tra cứu nhanh chóng thông qua Số điện thoại, Email hoặc Mã đơn hàng (`THNH-xxxx-xxxx`).
+- **Giao diện thẻ vé điện tử:** Hiển thị chi tiết thông tin gói vé, danh sách thành viên trong đoàn và trạng thái check-in của từng cá nhân.
+- **Tính năng chia sẻ & Tải vé:** Tải mã QR về điện thoại hoặc gửi lại email xác nhận vé về hòm thư chỉ với 1 click.
+
+### 6. Cổng Check-in Quét QR Sự Kiện
+- **Quét trực tiếp qua Camera:** Tích hợp bộ giải mã mã vạch mạnh mẽ (`html5-qrcode` & `jsqr`), hoạt động trơn tru trên trình duyệt di động.
+- **Bảo mật & Chống gian lận:** Xác thực chữ ký mã vé qua Database RPC (`checkin_ticket`), ngăn chặn check-in lặp hoặc vé không hợp lệ.
+- **Chế độ soát vé linh hoạt:** Hỗ trợ check-in lẻ từng thành viên hoặc check-in toàn bộ đoàn cùng một lúc.
+- **Phản hồi xúc giác & âm thanh:** Phát âm thanh thông báo và rung xúc giác (Haptic Feedback) ngay khi quét thành công.
+
+### 7. Trang Quản Trị Hệ Thống (Admin Dashboard)
+- **Xác thực bảo mật:** Phân quyền quản trị viên thông qua Supabase Authentication.
+- **Quản lý dữ liệu toàn diện:**
+  - 📦 **Gói Dịch Vụ (Plan):** Quản lý giá tiền, số lượng vé, giới hạn mỗi đơn, quà tặng kèm (nước, tò he).
+  - 🏷️ **Mã Giảm Giá (Coupon):** Quản lý mức giảm giá, hạn sử dụng, giới hạn lượt dùng và bật/tắt kích hoạt.
+  - 📝 **Khách Hàng Đăng Ký (Registration):** Quản lý danh sách khách tham dự, gói vé, mã nhóm và liên hệ.
+  - 💳 **Giao Dịch Thanh Toán (Payment):** Theo dõi doanh thu, trạng thái thanh toán và lịch sử giao dịch.
+  - 📰 **Bài Viết & Tin Tức (News/Posts):** Quản lý tin tức truyền thông sự kiện.
+- **Báo cáo & Thống kê:** Theo dõi số lượng đơn thành công, tổng doanh thu và tỷ lệ check-in tại hội trường.
+
+### 8. Serverless APIs & Tác Vụ Cron Định Kỳ
+- `api/create-payment-link.js`: Tạo yêu cầu thanh toán bảo mật với payOS.
+- `api/payos-webhook.js`: Tiếp nhận webhook xác thực chữ ký từ payOS.
+- `api/send-email.js`: Điều phối và gửi email vé điện tử.
+- `api/cron-cleanup-orders.js`: Tự động hủy và giải phóng suất cho các đơn hết hạn thanh toán (chạy định kỳ qua Vercel Cron).
+- `api/cron-scan-emails.js`: Tự động quét và gửi bù email cho các giao dịch thành công chưa nhận được vé.
 
 ---
 
 ## 🛠️ Công nghệ sử dụng
 
-| Phân hệ | Công nghệ | Chi tiết |
+| Phân hệ | Công nghệ | Mục đích |
 | :--- | :--- | :--- |
-| **Frontend Framework** | [React 18](https://react.dev/) | React Hooks, Lazy Loading, Suspense |
-| **Build Tool & Server** | [Vite 6](https://vitejs.dev/) | HMR siêu tốc, tối ưu hóa bundle chunks và bảo mật Proxy API |
-| **Backend & Database** | [Supabase](https://supabase.com/) | PostgreSQL, Supabase Auth, Row Level Security (RLS), Realtime Broadcast |
-| **Icons & Visuals** | [Lucide React](https://lucide.dev/) | Bộ icon hiện đại, tải nhẹ và mượt mà |
-| **Styling** | Vanilla CSS + CSS Variables | Hỗ trợ Dual Theme (Light/Dark mode), Glassmorphism, Hiệu ứng chuyển động mượt mà |
-| **Cổng thanh toán** | VietQR / payOS Webhook | Tự động sinh mã QR chuyển khoản và bắt sự kiện thanh toán qua Realtime |
+| **Giao diện (Frontend)** | [React 18](https://react.dev/) | Xây dựng Single Page Application với React Hooks, Lazy & Suspense |
+| **Công cụ Build** | [Vite 6](https://vite.dev/) | HMR tốc độ cao, cấu hình HTTPS dev server và tối ưu bundle chunks |
+| **Cơ sở dữ liệu & Auth** | [Supabase](https://supabase.com/) | PostgreSQL, Stored Procedures (RPC), Realtime Channel & Supabase Auth |
+| **Cổng thanh toán** | [payOS](https://payos.vn/) & [VietQR](https://vietqr.io/) | Sinh mã QR thanh toán ngân hàng tự động và Webhook xác thực giao dịch |
+| **Quét mã Check-in** | [html5-qrcode](https://scanapp.org/) & [jsqr](https://github.com/cozmo/jsQR) | Quét và nhận diện mã QR thời gian thực từ camera thiết bị |
+| **Biểu tượng (Icons)** | [Lucide React](https://lucide.dev/) | Bộ icon vector hiện đại, sắc nét |
+| **Xử lý ảnh & Email** | Sharp, PNGJS, Google Apps Script | Tối ưu hóa hình ảnh và hệ thống gửi thư điện tử tự động |
+| **Triển khai & Cron** | [Vercel](https://vercel.com/) | Serverless Functions, Static Hosting, Header CSP & Cron Jobs |
 
 ---
 
@@ -69,168 +149,150 @@
 
 ```text
 to-he-ngua-he/
-├── public/                     # Static assets công khai
+├── api/                           # Vercel Serverless Functions
+│   ├── _cors.js                   # Cấu hình CORS dùng chung
+│   ├── create-payment-link.js     # Khởi tạo liên kết thanh toán payOS
+│   ├── cron-cleanup-orders.js     # Cron dọn dẹp đơn hàng hết hạn
+│   ├── cron-scan-emails.js        # Cron quét gửi bù email vé
+│   ├── payos-webhook.js           # Webhook nhận xác nhận thanh toán từ payOS
+│   └── send-email.js              # API gửi email vé điện tử
+├── db/                            # Kịch bản SQL và Stored Procedures Supabase
+│   ├── schema_public.sql          # Định nghĩa cấu trúc bảng, RLS và triggers
+│   ├── create_booking.sql         # RPC giao dịch tạo đơn hàng & đăng ký slot
+│   ├── confirm_payment.sql        # RPC xác nhận giao dịch thanh toán
+│   ├── validate_coupon.sql        # RPC kiểm tra tính hợp lệ của mã giảm giá
+│   ├── lookup_booking.sql         # RPC tra cứu đơn vé an toàn
+│   ├── checkin_ticket.sql         # RPC quét và xác thực vé check-in
+│   └── check_payment_status.sql   # RPC kiểm tra trạng thái thanh toán
+├── mail/                          # Mẫu email HTML & Script gửi email
+│   ├── group-ticket-email-template.html   # Mẫu email vé đoàn
+│   ├── member-ticket-email-template.html  # Mẫu email vé cá nhân
+│   ├── lookup-email-template.html         # Mẫu email gửi lại thông tin tra cứu
+│   └── send-email-gas.js                  # Script gửi thư qua Google Apps Script
+├── public/                        # Tài nguyên tĩnh công khai (Logo, Mascot, Banner)
+│   ├── to-he-mascot-run.webp      # Linh vật tò he chuyển động
+│   ├── to-he-title-horizontal.png # Logo chữ thương hiệu ngang
+│   ├── to-he-title-calligraphy.png# Chữ thư pháp nghệ thuật Tò He Ngựa Hé
+│   └── phases/                    # Hình ảnh các chặng workshop
 ├── src/
-│   ├── components/
-│   │   ├── DataManager.jsx     # Bảng điều khiển quản trị viên (Admin Dashboard)
-│   │   ├── DeleteConfirmModal.jsx # Modal xác nhận thao tác xóa
-│   │   ├── EditModal.jsx       # Modal thêm/sửa bản ghi đa năng
-│   │   ├── LandingPage.jsx     # Giao diện chính của Landing Page & Stepper thanh toán
-│   │   └── ToggleCouponModal.jsx # Modal bật/tắt kích hoạt coupon
-│   ├── App.jsx                 # Điều hướng chính giữa Landing Page và Admin Dashboard
-│   ├── index.css               # Phong cách toàn cục & CSS biến (Themes)
-│   ├── landing.css             # Phong cách riêng cho Landing Page & Booking Stepper
-│   ├── Login.jsx               # Form đăng nhập tài khoản quản trị
-│   ├── main.jsx                # Điểm khởi động ứng dụng React
-│   ├── supabaseClient.js       # Khởi tạo và cấu hình Supabase Client
-│   └── tableConfig.js          # Khai báo schema, trường dữ liệu & quan hệ cho Admin
-├── .env.example                # File mẫu định nghĩa biến môi trường
-├── index.html                  # HTML entry point
-├── package.json                # Danh sách thư viện và scripts npm
-└── vite.config.js              # Cấu hình Vite, Server Proxy bảo mật và tối ưu Chunks
+│   ├── components/                # Các thành phần giao diện chính
+│   │   ├── AdminCheckin.jsx       # Bảng điều khiển soát vé cho Admin
+│   │   ├── AdminDashboard.jsx     # Tổng quan quản trị viên và báo cáo
+│   │   ├── AdminSidebar.jsx       # Thanh điều hướng Admin
+│   │   ├── CheckinQrScanner.jsx   # Thành phần quét mã QR qua Camera
+│   │   ├── DataManager.jsx        # Trình quản lý dữ liệu (CRUD các bảng)
+│   │   ├── DeleteConfirmModal.jsx # Modal xác nhận xóa an toàn
+│   │   ├── EditModal.jsx          # Modal thêm và chỉnh sửa dữ liệu
+│   │   ├── LandingPage.jsx        # Trang chủ giới thiệu workshop
+│   │   ├── LoadingScreen.jsx      # Màn hình chờ mở đầu ứng dụng
+│   │   ├── LookupModal.jsx        # Hộp thoại tra cứu vé nhanh
+│   │   ├── RegistrationForm.jsx   # Form đăng ký và thanh toán đa bước
+│   │   └── ToggleCouponModal.jsx  # Modal bật/tắt kích hoạt coupon
+│   ├── utils/                     # Các hàm tiện ích hỗ trợ
+│   ├── AdminPage.jsx              # Trang quản trị tổng thể
+│   ├── App.jsx                    # Bộ điều hướng Route và quản lý Theme
+│   ├── CheckinPage.jsx            # Trang check-in chuyên dụng tại cửa
+│   ├── Login.jsx                  # Màn hình đăng nhập quản trị
+│   ├── LookupPage.jsx             # Trang tra cứu vé đầy đủ
+│   ├── RegisterPage.jsx           # Trang đăng ký workshop độc lập
+│   ├── supabaseClient.js          # Kết nối Supabase Client
+│   └── tableConfig.js             # Cấu hình bảng dữ liệu và quan hệ
+├── index.html                     # Điểm vào HTML chính
+├── package.json                   # Danh sách thư viện và scripts
+├── vercel.json                    # Cấu hình bảo mật, chuyển hướng và Crons
+└── vite.config.js                 # Cấu hình Vite & máy chủ proxy
 ```
 
 ---
 
-## 🚀 Hướng dẫn cài đặt & Khởi chạy
+## 🚀 Hướng dẫn Cài đặt & Khởi chạy
 
 ### 1. Yêu cầu hệ thống
-- [Node.js](https://nodejs.org/) phiên bản `18.x` hoặc cao hơn
-- Quản lý gói: `npm` hoặc `yarn` / `pnpm`
+- **Node.js**: Phiên bản `18.x` trở lên (Khuyến nghị `20.x LTS`)
+- **Trình quản lý gói**: `npm`, `yarn` hoặc `pnpm`
 
 ### 2. Cài đặt các gói phụ thuộc
-Clone repository và cài đặt thư viện:
 ```bash
+# Clone dự án từ GitHub
 git clone https://github.com/MN1356/to-he-ngua-he.git
+
+# Di chuyển vào thư mục dự án
 cd to-he-ngua-he
+
+# Cài đặt các gói thư viện
 npm install
 ```
 
 ### 3. Cấu hình biến môi trường
-Tạo file `.env` tại thư mục gốc dự án dựa trên file `.env.example`:
-
+Tạo file `.env` tại thư mục gốc dự án:
 ```bash
 cp .env.example .env
 ```
 
-Điền các thông tin kết nối Supabase của bạn vào file `.env`:
+Cập nhật các giá trị cấu hình tương ứng trong file `.env`:
 ```env
-# URL dự án Supabase của bạn
-VITE_SUPABASE_URL=https://your-project-id.supabase.co
-
-# Public Anon Key của Supabase
+# Cấu hình Supabase (Lấy từ Supabase Project Settings > API)
+VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-public-key
+SUPABASE_API_KEY=your-supabase-service-role-or-anon-key
 
-# Hoặc cấu hình cho Vite Proxy an toàn:
-SUPABASE_HOST=https://your-project-id.supabase.co
-SUPABASE_ANON_PUBLIC_KEY=your-anon-public-key
-SUPABASE_API_KEY=your-service-role-or-anon-key
+# Cấu hình Cổng thanh toán payOS (Lấy từ https://my.payos.vn)
+PAYOS_CLIENT_ID=your-payos-client-id
+PAYOS_API_KEY=your-payos-api-key
+PAYOS_CHECKSUM_KEY=your-payos-checksum-key
+
+# Cấu hình Web App Google Apps Script gửi email tự động (tùy chọn)
+GOOGLE_SCRIPT_WEBHOOK_URL=https://script.google.com/macros/s/your-script-id/exec
 ```
 
-### 4. Khởi tạo Cơ sở dữ liệu (Supabase SQL)
-Truy cập vào **Supabase Dashboard > SQL Editor** và chạy đoạn mã SQL dưới đây để tạo cấu trúc 4 bảng và kích hoạt tính năng Realtime:
-
-```sql
--- 1. Bảng Gói Dịch Vụ (plan)
-CREATE TABLE IF NOT EXISTS public.plan (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name TEXT NOT NULL,
-    price BIGINT NOT NULL,
-    people INT DEFAULT 1,
-    drink INT DEFAULT 0,
-    tohe INT DEFAULT 0,
-    description TEXT,
-    created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- 2. Bảng Mã Giảm Giá (coupon)
-CREATE TABLE IF NOT EXISTS public.coupon (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    code TEXT NOT NULL UNIQUE,
-    discount BIGINT NOT NULL,
-    remaining INT NOT NULL DEFAULT 0,
-    active BOOLEAN DEFAULT true,
-    expiry_date TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- 3. Bảng Đăng Ký Khách Hàng (registration)
-CREATE TABLE IF NOT EXISTS public.registration (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    email TEXT NOT NULL,
-    plan_id UUID REFERENCES public.plan(id) ON DELETE SET NULL,
-    payment_id TEXT,
-    created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- 4. Bảng Giao Dịch Thanh Toán (payment)
-CREATE TABLE IF NOT EXISTS public.payment (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    buyer_name TEXT NOT NULL,
-    buyer_phone TEXT NOT NULL,
-    buyer_email TEXT,
-    amount BIGINT NOT NULL,
-    coupon_id UUID REFERENCES public.coupon(id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- 5. Bảng Bài Viết Truyền Thông (post)
-CREATE TABLE IF NOT EXISTS public.post (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    title TEXT NOT NULL,
-    category TEXT NOT NULL,
-    author TEXT,
-    featured BOOLEAN DEFAULT false,
-    image_url TEXT,
-    summary TEXT NOT NULL,
-    content TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- Bật tính năng Realtime cho các bảng
-ALTER PUBLICATION supabase_realtime ADD TABLE public.plan;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.coupon;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.payment;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.registration;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.post;
-```
+### 4. Khởi tạo Cơ sở Dữ liệu & RPC (Supabase SQL)
+Truy cập vào **Supabase Dashboard** > **SQL Editor** và lần lượt thực thi các kịch bản SQL nằm trong thư mục `db/`:
+1. `db/schema_public.sql`: Khởi tạo bảng dữ liệu (`plan`, `coupon`, `payment`, `registration`, `checkin`), thiết lập RLS và triggers.
+2. `db/create_booking.sql`: Hàm RPC xử lý đặt vé an toàn.
+3. `db/confirm_payment.sql`: Hàm RPC xác nhận giao dịch thanh toán.
+4. `db/validate_coupon.sql`: Hàm RPC kiểm tra mã giảm giá an toàn.
+5. `db/lookup_booking.sql`: Hàm RPC hỗ trợ tra cứu thông tin vé.
+6. `db/checkin_ticket.sql`: Hàm RPC soát vé qua mã QR.
 
 ### 5. Chạy ứng dụng
 
-- **Môi trường phát triển (Development):**
+- **Môi trường phát triển thông thường (Development):**
   ```bash
   npm run dev
   ```
-  Truy cập ứng dụng tại: `http://localhost:3000`
+  Truy cập tại: `http://localhost:5173`
+
+- **Môi trường phát triển với HTTPS (Cần thiết khi thử nghiệm Camera quét QR trên điện thoại):**
+  ```bash
+  npm run dev:https
+  ```
 
 - **Đóng gói sản phẩm (Production Build):**
   ```bash
   npm run build
   ```
 
-- **Xem thử bản build (Preview):**
+- **Xem trước bản đóng gói (Preview):**
   ```bash
   npm run preview
   ```
 
 ---
 
-## 🔒 Đăng nhập Quản trị viên (Admin)
+## 🔒 Hướng dẫn Quản trị & Soát vé
 
-1. Trên góc phải thanh điều hướng của Landing Page, nhấp vào biểu tượng 🔒 **Ổ khóa** (hoặc truy cập chế độ Admin).
-2. Đăng nhập bằng tài khoản email & mật khẩu đã được cấp phép trong **Supabase Auth**.
-3. Sau khi xác thực thành công, hệ thống sẽ mở giao diện **Quản trị dữ liệu (Data Manager)** cho phép quản lý mã giảm giá, gói dịch vụ, đơn đăng ký và lịch sử giao dịch.
-
----
-
-## 🤝 Đóng góp & Phát triển
-
-Mọi ý kiến đóng góp, báo lỗi hoặc yêu cầu tính năng mới xin vui lòng mở [Issue](https://github.com/MN1356/to-he-ngua-he/issues) hoặc gửi [Pull Request](https://github.com/MN1356/to-he-ngua-he/pulls).
+- **Đăng nhập Quản trị viên:**
+  - Nhấp vào biểu tượng 🔒 ở góc phải thanh điều hướng hoặc truy cập đường dẫn `/admin` (hoặc `#admin`).
+  - Đăng nhập bằng tài khoản Quản trị viên được cấp phép qua Supabase Auth.
+- **Trang Soát vé Check-in:**
+  - Nhân sự ban tổ chức truy cập đường dẫn `/checkin` để mở máy quét QR camera.
+  - Hướng camera vào mã QR vé của người tham gia để tự động xác thực và ghi nhận check-in.
 
 ---
 
-## 📄 Bản quyền
+## 🤝 Đóng góp & Bản quyền
 
-Dự án phát triển cho sự kiện workshop văn hóa **Tò He Ngựa Hé**. Bản quyền thuộc về đội ngũ phát triển dự án.
+Mọi đóng góp, đề xuất và báo cáo lỗi xin vui lòng tạo [Issue](https://github.com/MN1356/to-he-ngua-he/issues) hoặc gửi [Pull Request](https://github.com/MN1356/to-he-ngua-he/pulls).
+
+Dự án được xây dựng và phát triển cho chuỗi workshop văn hóa nghệ thuật **Tò He Ngựa Hé**.
+Bản quyền © 2026 Tò He Ngựa Hé Team. Toàn bộ quyền được bảo lưu.
