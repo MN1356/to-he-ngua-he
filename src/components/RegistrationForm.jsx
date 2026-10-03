@@ -2551,46 +2551,83 @@ export default function RegistrationForm({
                         <div className="payOS-wrapper">
                           {/* VietQR Code Box */}
                           <div className="qr-box">
-                            <div className="qr-image-frame">
-                              <div className="qr-scan-line" />
-                              <img
-                                src={
-                                  payosPaymentData?.qrLink ||
-                                  (payosPaymentData?.accountNumber
-                                    ? `https://img.vietqr.io/image/${payosPaymentData.bin || '970422'}-${payosPaymentData.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(payosPaymentData.description || `TOHE ${orderCode}`)}&amount=${payosPaymentData.amount || finalPrice}`
-                                    : `https://img.vietqr.io/image/970422-VQRQAMJMJ-payos.jpg?amount=${finalPrice}&addInfo=TOHE+${orderCode}`)
-                                }
-                                alt="VietQR Chuyển khoản payOS"
-                                className="qr-img"
-                                loading="lazy"
-                                decoding="async"
-                                width="320"
-                                height="320"
-                              />
-                            </div>
-                            <div className="qr-instruction">
-                              Quét mã QR bằng App Ngân hàng bất kỳ hoặc Ví MoMo/ZaloPay để thanh toán tự động
-                            </div>
+                            {payosPaymentData && (payosPaymentData.qrLink || payosPaymentData.accountNumber) ? (
+                              <>
+                                <div className="qr-image-frame">
+                                  <div className="qr-scan-line" />
+                                  <img
+                                    src={
+                                      payosPaymentData.qrLink ||
+                                      `https://img.vietqr.io/image/${payosPaymentData.bin || '970422'}-${payosPaymentData.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(payosPaymentData.description || `TOHE ${orderCode}`)}&amount=${payosPaymentData.amount || finalPrice}`
+                                    }
+                                    alt="VietQR Chuyển khoản payOS"
+                                    className="qr-img"
+                                    loading="lazy"
+                                    decoding="async"
+                                    width="320"
+                                    height="320"
+                                  />
+                                </div>
+                                <div className="qr-instruction">
+                                  Quét mã QR bằng App Ngân hàng bất kỳ hoặc Ví MoMo/ZaloPay để thanh toán tự động
+                                </div>
+                              </>
+                            ) : (
+                              <div
+                                className="qr-image-frame qr-loading-frame"
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  minHeight: '280px',
+                                  padding: '1.75rem 1.25rem',
+                                  background: 'rgba(0, 0, 0, 0.04)',
+                                  borderRadius: 'var(--radius-md, 12px)',
+                                  border: '1px dashed var(--card-border, #ddd)',
+                                  gap: '0.85rem'
+                                }}
+                              >
+                                <RefreshCw size={36} className="registration-spin lookup-spin" style={{ color: 'var(--accent-gold)' }} />
+                                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', textAlign: 'center' }}>
+                                  {loadingPayos ? 'Đang kết nối cổng payOS...' : 'Đang nạp mã QR thanh toán...'}
+                                </div>
+                                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center', maxWidth: '240px', lineHeight: 1.45 }}>
+                                  Hệ thống đang kết nối ngân hàng để lấy mã thanh toán định danh tự động
+                                </div>
+                                {!loadingPayos && (
+                                  <button
+                                    type="button"
+                                    className="btn-payos-retry"
+                                    style={{ fontSize: '0.82rem', padding: '0.45rem 0.95rem', marginTop: '0.25rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', cursor: 'pointer' }}
+                                    onClick={() => createPayosPaymentLink(orderCode)}
+                                  >
+                                    <RefreshCw size={13} />
+                                    <span>Tải lại mã QR</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
 
                             {/* Các nút hành động tối ưu cho điện thoại */}
                             <div className="qr-mobile-actions">
-                              <button
-                                type="button"
-                                className="btn-qr-action btn-download-qr"
-                                onClick={() =>
-                                  handleDownloadQr(
-                                    payosPaymentData?.qrLink ||
-                                      (payosPaymentData?.accountNumber
-                                        ? `https://img.vietqr.io/image/${payosPaymentData.bin || '970422'}-${payosPaymentData.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(payosPaymentData.description || `TOHE ${orderCode}`)}&amount=${payosPaymentData.amount || finalPrice}`
-                                        : `https://img.vietqr.io/image/970422-VQRQAMJMJ-payos.jpg?amount=${finalPrice}&addInfo=TOHE+${orderCode}`),
-                                    orderCode
-                                  )
-                                }
-                                disabled={downloadingQr}
-                              >
-                                <Download size={14} />
-                                <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
-                              </button>
+                              {payosPaymentData && (payosPaymentData.qrLink || payosPaymentData.accountNumber) && (
+                                <button
+                                  type="button"
+                                  className="btn-qr-action btn-download-qr"
+                                  onClick={() =>
+                                    handleDownloadQr(
+                                      payosPaymentData.qrLink ||
+                                        `https://img.vietqr.io/image/${payosPaymentData.bin || '970422'}-${payosPaymentData.accountNumber}-payos.jpg?addInfo=${encodeURIComponent(payosPaymentData.description || `TOHE ${orderCode}`)}&amount=${payosPaymentData.amount || finalPrice}`,
+                                      orderCode
+                                    )
+                                  }
+                                  disabled={downloadingQr}
+                                >
+                                  <Download size={14} />
+                                  <span>{downloadingQr ? 'Đang lưu ảnh...' : 'Tải mã QR về máy'}</span>
+                                </button>
+                              )}
 
                               {payosCheckoutUrl && (
                                 <a
@@ -2606,9 +2643,11 @@ export default function RegistrationForm({
                               )}
                             </div>
 
-                            <div className="qr-mobile-hint">
-                              💡 <strong>Mẹo trên điện thoại:</strong> Bạn có thể bấm <em>Tải mã QR</em> để lưu vào máy, sau đó mở app ngân hàng chọn <em>Quét QR từ ảnh</em> để thanh toán ngay.
-                            </div>
+                            {payosPaymentData && (payosPaymentData.qrLink || payosPaymentData.accountNumber) && (
+                              <div className="qr-mobile-hint">
+                                💡 <strong>Mẹo trên điện thoại:</strong> Bạn có thể bấm <em>Tải mã QR</em> để lưu vào máy, sau đó mở app ngân hàng chọn <em>Quét QR từ ảnh</em> để thanh toán ngay.
+                              </div>
+                            )}
                           </div>
 
                           {/* Bank Transfer Details Table */}
