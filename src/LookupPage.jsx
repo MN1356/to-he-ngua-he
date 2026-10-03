@@ -21,7 +21,8 @@ import {
   MapPin,
   Zap,
   Download,
-  Smartphone
+  Smartphone,
+  Ticket
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { lookupPayment, restoreFromLocalStorage, clearCachedLookup, CACHE_KEY } from './utils/lookupService';
