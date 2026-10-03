@@ -1762,7 +1762,7 @@ export default function RegistrationForm({
                   <div className="tab1-coupon-col">
                     <label className="tab1-bottom-label">Mã ưu đãi</label>
                     <div className="tab1-coupon-input-row">
-                      <div className="input-wrapper" style={{ flex: 1 }}>
+                      <div className="input-wrapper" style={{ flex: 1, minWidth: 0 }}>
                         <Tag size={15} className="input-icon" />
                         <input
                           type="text"
@@ -2826,8 +2826,8 @@ export default function RegistrationForm({
                               className="bank-item-row"
                               style={{
                                 background: 'var(--tag-bg)',
-                                margin: '0.5rem -0.5rem 0',
-                                padding: '0.75rem 0.5rem',
+                                marginTop: '0.5rem',
+                                padding: '0.75rem 0.75rem',
                                 borderRadius: 'var(--radius-sm, 8px)',
                                 border: '1px solid var(--tag-border)'
                               }}
@@ -3037,8 +3037,8 @@ export default function RegistrationForm({
 
             <button
               type="button"
-              className="btn-submit-reg"
-              style={{ flex: 1, opacity: !isConfirmed ? 0.65 : 1, transition: 'all 0.25s ease' }}
+              className="btn-submit-reg btn-confirm-pay"
+              style={{ opacity: !isConfirmed ? 0.65 : 1, transition: 'all 0.25s ease' }}
               onClick={handleConfirmAndPay}
               disabled={submitting || !isConfirmed}
             >
@@ -3050,11 +3050,11 @@ export default function RegistrationForm({
         )}
 
         {currentTab === 3 && !paymentConfirmed && (
-          <div style={{ textAlign: 'center' }}>
+          <div style={{ textAlign: 'center', width: '100%' }}>
             <button
               type="button"
               className="btn-reg-back"
-              style={{ display: 'inline-flex', padding: '0.75rem 1.5rem', margin: '0 auto' }}
+              style={{ display: 'inline-flex', padding: '0.75rem 1.25rem', margin: '0 auto', maxWidth: '100%', boxSizing: 'border-box' }}
               onClick={handleCancelAndEditInfo}
               disabled={cancelingOrder}
             >
