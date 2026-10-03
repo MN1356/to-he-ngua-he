@@ -1138,11 +1138,12 @@ export default function LookupPage({
                   <h2 className="lookup-table-title">Danh sách người tham gia</h2>
                 </div>
                 <span className="lookup-participant-count-badge">
-                  {parsed.participants.length} người tham gia
+                  {parsed.participants.length} người
                 </span>
               </div>
 
-              <div className="lookup-table-responsive">
+              {/* 1. Màn hình Desktop: Bảng danh sách truyền thống */}
+              <div className="lookup-table-responsive lookup-desktop-only">
                 <table className="lookup-table">
                   <thead>
                     <tr>
@@ -1200,6 +1201,99 @@ export default function LookupPage({
                     )}
                   </tbody>
                 </table>
+              </div>
+
+              {/* 2. Màn hình Điện thoại (Mobile): Dạng thẻ Card (tham khảo style trang Registration) */}
+              <div className="lookup-members-mobile-list lookup-mobile-only">
+                {parsed.participants.length === 0 ? (
+                  <div className="members-empty-card" style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    Không có thông tin chi tiết người tham gia.
+                  </div>
+                ) : (
+                  parsed.participants.map((person, idx) => {
+                    const personName = person.name || person.buyer_name || parsed.buyerName || '---';
+                    const personPhone = person.phone || person.buyer_phone || parsed.buyerPhone || '---';
+                    const personEmail = person.email || person.buyer_email || parsed.buyerEmail || '---';
+                    const isCheckedIn = Boolean(person.checked_in || person.checkedIn);
+                    const isBuyerRow = Boolean(
+                      (person.name && parsed.buyerName && person.name.trim().toLowerCase() === parsed.buyerName.trim().toLowerCase()) ||
+                      (person.phone && parsed.buyerPhone && person.phone.replace(/\D/g, '') === parsed.buyerPhone.replace(/\D/g, '')) ||
+                      idx === 0
+                    );
+
+                    return (
+                      <div key={person.id || idx} className="lookup-info-table-panel member-lookup-card">
+                        <div className="lookup-info-table-header member-card-header">
+                          <div className="member-card-header-left">
+                            <Users size={17} className="lookup-table-icon" />
+                            <h4 className="lookup-info-table-title">
+                              Thành viên {idx + 1}
+                              {isBuyerRow && <span className="buyer-mini-tag">Người mua</span>}
+                            </h4>
+                          </div>
+                        </div>
+
+                        <div className="lookup-info-table-body">
+                          <div className="lookup-info-row">
+                            <span className="lookup-info-label">
+                              <Users size={14} />
+                              <span>Họ và tên</span>
+                            </span>
+                            <span className="lookup-info-value">{personName}</span>
+                          </div>
+
+                          <div className="lookup-info-row">
+                            <span className="lookup-info-label">
+                              <Phone size={14} />
+                              <span>Số điện thoại</span>
+                            </span>
+                            <span className="lookup-info-value">{personPhone}</span>
+                          </div>
+
+                          <div className="lookup-info-row">
+                            <span className="lookup-info-label">
+                              <Mail size={14} />
+                              <span>Email</span>
+                            </span>
+                            <span className="lookup-info-value" style={{ fontSize: '0.92rem' }}>
+                              {personEmail}
+                            </span>
+                          </div>
+
+                          <div className="lookup-info-row">
+                            <span className="lookup-info-label">
+                              <CheckCircle2 size={14} />
+                              <span>Tình trạng</span>
+                            </span>
+                            <span
+                              className={`lookup-info-value lookup-member-status-val ${
+                                isCheckedIn ? 'checked-in' : parsed.isPaid ? 'ready' : 'unpaid'
+                              }`}
+                            >
+                              {isCheckedIn
+                                ? 'Đã Check-in'
+                                : parsed.isPaid
+                                ? 'Sẵn sàng tham gia'
+                                : 'Chờ thanh toán'}
+                            </span>
+                          </div>
+
+                          {isCheckedIn && person.checkin_time && (
+                            <div className="lookup-info-row">
+                              <span className="lookup-info-label">
+                                <Clock size={14} />
+                                <span>Giờ Check-in</span>
+                              </span>
+                              <span className="lookup-info-value" style={{ fontSize: '0.86rem', color: '#10b981', fontWeight: 600 }}>
+                                {formatDateTime(person.checkin_time)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
 

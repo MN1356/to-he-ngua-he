@@ -1433,8 +1433,13 @@
   .lookup-payment-guide-box,
   .lookup-copy-btn,
   .lookup-page-breadcrumb,
-  .btn-lookup-nav-action {
+  .btn-lookup-nav-action,
+  .lookup-mobile-only {
     display: none !important;
+  }
+
+  .lookup-desktop-only {
+    display: block !important;
   }
 
   /* Ép toàn bộ thành phần sang chế độ sáng, loại bỏ hiệu ứng bóng mờ & trong suốt */
@@ -1812,6 +1817,83 @@
   .lookup-nav-left .landing-brand-typo {
     height: 30px;
     max-width: 140px;
+  }
+}
+
+/* ==========================================================================
+   Điều khiển hiển thị Table / Mobile Card danh sách người tham gia
+   ========================================================================== */
+.lookup-desktop-only {
+  display: block;
+}
+
+.lookup-mobile-only {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .lookup-desktop-only {
+    display: none !important;
+  }
+
+  .lookup-mobile-only {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .lookup-members-mobile-list .member-lookup-card {
+    background: rgba(22, 16, 12, 0.75);
+    border: 1px solid rgba(229, 193, 88, 0.2);
+    border-radius: var(--radius-lg, 16px);
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  }
+
+  [data-theme="light"] .lookup-members-mobile-list .member-lookup-card {
+    background: #fdfbf7;
+    border-color: rgba(184, 58, 40, 0.18);
+    box-shadow: 0 2px 8px rgba(184, 58, 40, 0.05);
+  }
+
+  .lookup-members-mobile-list .member-card-header {
+    padding: 0.75rem 1rem;
+    background: rgba(229, 193, 88, 0.08);
+    border-bottom: 1px solid rgba(229, 193, 88, 0.18);
+  }
+
+  [data-theme="light"] .lookup-members-mobile-list .member-card-header {
+    background: rgba(184, 58, 40, 0.06);
+    border-bottom: 1px solid rgba(184, 58, 40, 0.12);
+  }
+
+  .lookup-members-mobile-list .member-lookup-card .lookup-info-table-body {
+    padding: 0.25rem 1rem 0.5rem;
+  }
+
+  .lookup-members-mobile-list .member-lookup-card .lookup-info-row {
+    padding: 0.65rem 0;
+  }
+
+  .lookup-member-status-val {
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+
+  .lookup-member-status-val.checked-in {
+    color: #10b981;
+  }
+
+  .lookup-member-status-val.ready {
+    color: #10b981;
+  }
+
+  .lookup-member-status-val.unpaid {
+    color: #f59e0b;
+  }
+
+  [data-theme="light"] .lookup-member-status-val.unpaid {
+    color: #b83a28;
   }
 }
 
