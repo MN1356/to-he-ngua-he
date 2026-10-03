@@ -68,7 +68,7 @@ BEGIN
       AND paid = false 
       AND created_at > (NOW() - INTERVAL '10 minutes')
   ) THEN
-    RAISE EXCEPTION 'Số điện thoại này đang có một đơn hàng chờ thanh toán trong vòng 10 phút. Vui lòng hoàn tất hoặc hủy đơn cũ trước khi đặt đơn mới!';
+    RAISE EXCEPTION 'Số điện thoại đang có đơn, vui lòng thử lại sau 10 phút.';
   END IF;
   
   -- 1. Chuẩn hóa và kiểm tra số lượng gói (p_quantity)

@@ -1105,7 +1105,16 @@ export default function RegistrationForm({
       createPayosPaymentLink(createdGroupId);
     } catch (err) {
       console.error('Lỗi khi đăng ký và tạo đơn thanh toán:', err);
-      setRegError(err.message || 'Có lỗi xảy ra khi lưu thông tin đơn đăng ký. Vui lòng thử lại!');
+      let errMsg = err.message || 'Có lỗi xảy ra khi lưu thông tin đơn đăng ký. Vui lòng thử lại!';
+      if (
+        errMsg.includes('chờ thanh toán') ||
+        errMsg.includes('đang có đơn') ||
+        errMsg.includes('đang có một đơn hàng') ||
+        (errMsg.includes('Số điện thoại') && errMsg.includes('10 phút'))
+      ) {
+        errMsg = 'Số điện thoại đang có đơn, vui lòng thử lại sau 10 phút.';
+      }
+      setRegError(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -1517,38 +1526,9 @@ export default function RegistrationForm({
         onTouchEnd={handleTouchEnd}
       >
         {regError && (
-          <div className="alert alert-error" style={{ marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem' }}>
-              <AlertCircle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
-              <span style={{ flex: 1, lineHeight: '1.5' }}>{regError}</span>
-            </div>
-            {regError.includes('đang có một đơn hàng chờ thanh toán') && (
-              <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', paddingLeft: '1.85rem' }}>
-                <button
-                  type="button"
-                  className="btn-copy-chip"
-                  style={{ color: 'var(--accent-gold)', borderColor: 'var(--accent-gold)', padding: '0.45rem 1rem', fontSize: '0.85rem' }}
-                  onClick={() => {
-                    setRegError('');
-                    setCurrentTab(3);
-                    scrollToFormTop();
-                  }}
-                >
-                  <CreditCard size={14} />
-                  <span>Tiếp tục thanh toán đơn này</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn-copy-chip"
-                  style={{ color: '#ef4444', borderColor: '#ef4444', padding: '0.45rem 1rem', fontSize: '0.85rem' }}
-                  onClick={handleCancelExistingPendingOrder}
-                  disabled={cancelingOrder}
-                >
-                  <Trash2 size={14} />
-                  <span>{cancelingOrder ? 'Đang hủy...' : 'Hủy đơn cũ để đặt lại ngay'}</span>
-                </button>
-              </div>
-            )}
+          <div className="alert alert-error" style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'flex-start', gap: '0.65rem' }}>
+            <AlertCircle size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span style={{ flex: 1, lineHeight: '1.5' }}>{regError}</span>
           </div>
         )}
 
