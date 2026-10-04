@@ -1930,14 +1930,6 @@ export default function LandingPage({
                         <span className="plan-unit">VNĐ</span>
                       </div>
 
-                      {plan.remaining !== undefined && plan.remaining !== null && Number(plan.remaining) <= 0 && (
-                        <div className="plan-remaining-badge-wrap" style={{ margin: '0.6rem 0 0.8rem', textAlign: 'center' }}>
-                          <span style={{ display: 'inline-block', padding: '0.25rem 0.75rem', borderRadius: '20px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#ef4444', fontSize: '0.8rem', fontWeight: '700' }}>
-                            Đã hết chỗ (Sold Out)
-                          </span>
-                        </div>
-                      )}
-
                       <button 
                         type="button"
                         className={`btn-select-plan ${Number(plan.remaining) <= 0 ? 'disabled' : ''}`}
