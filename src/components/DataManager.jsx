@@ -552,7 +552,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
 
   // Delete
   const handleDelete = async () => {
-    if (!deleteItem) return;
+    if (!deleteItem || activeTab === 'payment') return;
     try {
       setActionLoading(true);
       setErrorMsg('');
@@ -1217,7 +1217,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
                           {isItemDisabled ? <CheckCircle size={16} /> : <Ban size={16} />}
                           <span>{isItemDisabled ? 'Kích hoạt' : 'Vô hiệu'}</span>
                         </button>
-                      ) : (
+                      ) : activeTab === 'payment' ? null : (
                         <button
                           type="button"
                           className="data-card-action-btn card-delete-btn"
@@ -1251,8 +1251,8 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
                     ))}
                   <th
                     style={{
-                      width: activeTab === 'coupon' ? '220px' : (activeTab === 'payment' ? '255px' : '165px'),
-                      minWidth: activeTab === 'coupon' ? '220px' : (activeTab === 'payment' ? '255px' : '165px'),
+                      width: activeTab === 'coupon' ? '220px' : (activeTab === 'payment' ? '200px' : '165px'),
+                      minWidth: activeTab === 'coupon' ? '220px' : (activeTab === 'payment' ? '200px' : '165px'),
                       textAlign: 'center',
                       whiteSpace: 'nowrap'
                     }}
@@ -1403,8 +1403,8 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
                                   {isItemDisabled ? 'Kích hoạt' : 'Vô hiệu'}
                                 </span>
                               </button>
-                            ) : (
-                              /* Các bảng khác: Nút Xóa thông thường */
+                            ) : activeTab === 'payment' ? null : (
+                              /* Các bảng khác (registration): Nút Xóa thông thường */
                               <button
                                 className="action-btn delete-btn"
                                 title="Xóa bản ghi"
@@ -1523,7 +1523,7 @@ function DataManager({ user, onSignOut, onGoHome, theme = 'dark', onToggleTheme,
         loading={actionLoading}
       />
 
-      {/* Confirm Delete Dialog (Cho các bảng payment, plan, registration) */}
+      {/* Confirm Delete Dialog (Cho bảng registration) */}
       <DeleteConfirmModal
         isOpen={isDeleteOpen}
         onClose={() => {
