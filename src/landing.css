@@ -6618,13 +6618,14 @@ html {
 
 
 /* ==========================================================================
-   ARTISAN SECTION (SPECIAL GUEST MASTER MOCKUP)
+   ARTISAN SECTION (SPECIAL GUEST MASTER POSTER)
    ========================================================================== */
 .artisan-section {
   position: relative;
   padding-bottom: 2.5rem;
 }
 
+.artisan-container,
 .artisan-minimal-container {
   display: flex;
   justify-content: center;
@@ -6634,79 +6635,44 @@ html {
   padding: 0 1rem;
 }
 
-.artisan-avatar-mockup-wrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.35rem;
-  margin-top: 0.5rem;
-}
-
-.artisan-mockup-frame {
+.artisan-poster-wrapper {
   position: relative;
-  width: 290px;
-  height: 290px;
-  max-width: 82vw;
-  max-height: 82vw;
-  border-radius: 50%;
+  width: 100%;
+  max-width: 520px;
+  margin: 0.5rem auto 0;
+  border-radius: var(--radius-modal, 20px);
   overflow: hidden;
-  border: 3.5px solid rgba(229, 193, 88, 0.7);
-  box-shadow: 0 0 35px rgba(229, 193, 88, 0.32), 0 18px 45px rgba(0, 0, 0, 0.5);
+  border: 2px solid rgba(229, 193, 88, 0.5);
+  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.5), 0 0 35px rgba(229, 193, 88, 0.22);
   background: #18110b;
   transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease, border-color 0.4s ease;
 }
 
-.artisan-mockup-frame:hover {
-  transform: scale(1.035) translateY(-4px);
-  border-color: rgba(229, 193, 88, 0.95);
-  box-shadow: 0 0 50px rgba(229, 193, 88, 0.5), 0 25px 55px rgba(0, 0, 0, 0.6);
+.artisan-poster-wrapper:hover {
+  transform: translateY(-4px) scale(1.015);
+  border-color: rgba(229, 193, 88, 0.9);
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.65), 0 0 50px rgba(229, 193, 88, 0.4);
 }
 
-[data-theme="light"] .artisan-mockup-frame {
-  border-color: rgba(184, 58, 40, 0.7);
-  box-shadow: 0 0 35px rgba(184, 58, 40, 0.22), 0 18px 40px rgba(110, 35, 22, 0.16);
+[data-theme="light"] .artisan-poster-wrapper {
+  border-color: rgba(184, 58, 40, 0.4);
+  box-shadow: 0 14px 40px rgba(110, 35, 22, 0.16), 0 0 30px rgba(184, 58, 40, 0.15);
+  background: #fcf9f2;
 }
 
-[data-theme="light"] .artisan-mockup-frame:hover {
+[data-theme="light"] .artisan-poster-wrapper:hover {
   border-color: #a82518;
-  box-shadow: 0 0 50px rgba(184, 58, 40, 0.38), 0 25px 50px rgba(110, 35, 22, 0.22);
+  box-shadow: 0 20px 48px rgba(110, 35, 22, 0.25), 0 0 45px rgba(184, 58, 40, 0.25);
 }
 
-.artisan-blank-avatar-svg {
+.artisan-poster-img {
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
   display: block;
+  object-fit: cover;
+  border-radius: inherit;
   user-select: none;
-}
-
-.blank-ava-bg {
-  fill: #1a110a;
-  transition: fill 0.3s ease;
-}
-
-.blank-ava-head,
-.blank-ava-body {
-  fill: rgba(229, 193, 88, 0.35);
-  transition: fill 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.artisan-mockup-frame:hover .blank-ava-head,
-.artisan-mockup-frame:hover .blank-ava-body {
-  fill: rgba(229, 193, 88, 0.52);
-}
-
-[data-theme="light"] .blank-ava-bg {
-  fill: #ede0cd;
-}
-
-[data-theme="light"] .blank-ava-head,
-[data-theme="light"] .blank-ava-body {
-  fill: rgba(184, 58, 40, 0.3);
-}
-
-[data-theme="light"] .artisan-mockup-frame:hover .blank-ava-head,
-[data-theme="light"] .artisan-mockup-frame:hover .blank-ava-body {
-  fill: rgba(184, 58, 40, 0.48);
 }
 
 /* ==========================================================================

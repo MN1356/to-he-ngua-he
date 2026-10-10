@@ -1701,12 +1701,12 @@ export default function LandingPage({
         </div>
       </section>
 
-      {/* Artisan Section - Giới thiệu Nghệ nhân đặc biệt (...) */}
+      {/* Artisan Section - Giới thiệu Nghệ nhân đặc biệt */}
       <section id="artisan" className="landing-section artisan-section">
         <div className="section-header">
           <span className="section-badge">Khách Mời Đặc Biệt</span>
           <h2 className="section-title">
-            Bậc Thầy Ẩn Danh...
+            Nghệ Nhân Nhân Dân Nguyễn Văn Thành
           </h2>
           <div className="section-divider-ornament" aria-hidden="true">
             <span className="ornament-line" />
@@ -1714,34 +1714,24 @@ export default function LandingPage({
             <span className="ornament-line" />
           </div>
           <p className="section-desc">
-            Ba thập kỷ nặn hồn di sản làng Xuân La • Danh tính xin giấu lại, để tác phẩm tự cất lời tại workshop!
+            Ba thập kỷ nặn hồn di sản làng Xuân La • Trực tiếp hướng dẫn và truyền cảm hứng tại workshop!
           </p>
         </div>
 
-        <div className="artisan-container artisan-minimal-container">
-          <div className="artisan-avatar-mockup-wrapper">
-            <div className="artisan-mockup-frame">
-              <svg 
-                viewBox="0 0 128 128" 
-                className="artisan-blank-avatar-svg"
-                aria-label="Hình avatar trống nghệ nhân"
-                role="img"
-              >
-                <defs>
-                  <clipPath id="artisan-ava-clip">
-                    <circle cx="64" cy="64" r="64" />
-                  </clipPath>
-                </defs>
-                <g clipPath="url(#artisan-ava-clip)">
-                  <circle cx="64" cy="64" r="64" className="blank-ava-bg" />
-                  <circle cx="64" cy="45" r="22" className="blank-ava-head" />
-                  <path 
-                    d="M64 74c-26 0-46 16-52 46v16h104v-16c-6-30-26-46-52-46z" 
-                    className="blank-ava-body" 
-                  />
-                </g>
-              </svg>
-            </div>
+        <div className="artisan-container">
+          <div className="artisan-poster-wrapper">
+            <picture>
+              <source srcSet="/artisan-nguyen-van-thanh.webp" type="image/webp" />
+              <img 
+                src="/artisan-nguyen-van-thanh.jpg" 
+                alt="Nghệ nhân nhân dân Nguyễn Văn Thành - Tò He Ngựa Hí" 
+                className="artisan-poster-img"
+                width="600"
+                height="600"
+                loading="lazy"
+                decoding="async"
+              />
+            </picture>
           </div>
         </div>
       </section>
