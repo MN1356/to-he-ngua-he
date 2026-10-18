@@ -7,6 +7,7 @@ const AdminPage = lazy(() => import('./AdminPage'));
 const RegisterPage = lazy(() => import('./RegisterPage'));
 const LookupPage = lazy(() => import('./LookupPage'));
 const CheckinPage = lazy(() => import('./CheckinPage'));
+const DrinkOrderPage = lazy(() => import('./DrinkOrderPage'));
 
 // Helper phân tích URL và trả về thông tin route hiện tại
 const getRouteInfo = () => {
@@ -42,6 +43,14 @@ const getRouteInfo = () => {
     hash.startsWith('#tra-cuu')
   ) {
     return { route: 'lookup', planId: '' };
+  }
+  if (
+    path.startsWith('/order') ||
+    hash.startsWith('#order') ||
+    path.startsWith('/nuoc') ||
+    hash.startsWith('#nuoc')
+  ) {
+    return { route: 'order', planId: '' };
   }
   return { route: 'home', planId: '' };
 };
@@ -209,6 +218,15 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
         />
+      </Suspense>
+    );
+  }
+
+  // Trang Order Nước riêng biệt (DrinkOrderPage.jsx)
+  if (routeInfo.route === 'order') {
+    return (
+      <Suspense fallback={<LoadingScreen message="Đang mở không gian gọi nước..." />}>
+        <DrinkOrderPage onGoHome={navigateToHome} />
       </Suspense>
     );
   }

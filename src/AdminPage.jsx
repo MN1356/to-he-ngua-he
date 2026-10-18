@@ -7,6 +7,7 @@ import LoadingScreen from './components/LoadingScreen';
 
 const AdminCheckin = lazy(() => import('./components/AdminCheckin'));
 const DataManager = lazy(() => import('./components/DataManager'));
+const AdminDrinkOrders = lazy(() => import('./components/AdminDrinkOrders'));
 import {
   Menu,
   Home,
@@ -329,6 +330,10 @@ VITE_SUPABASE_ANON_KEY=your-anon-key`}
 
             {activeSection === 'checkin' && (
               <AdminCheckin />
+            )}
+
+            {activeSection === 'drinks' && (
+              <AdminDrinkOrders />
             )}
 
             {activeSection === 'edit' && (

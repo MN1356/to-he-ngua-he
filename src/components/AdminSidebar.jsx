@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   UserCheck,
   Sliders,
+  Coffee,
   ChevronLeft,
   ChevronRight,
   Home,
@@ -14,6 +15,11 @@ const NAV_ITEMS = [
     id: 'dashboard',
     label: 'Dashboard',
     icon: LayoutDashboard
+  },
+  {
+    id: 'drinks',
+    label: 'Order Nước',
+    icon: Coffee
   },
   {
     id: 'checkin',
