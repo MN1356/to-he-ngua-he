@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import QRCode from 'qrcode';
 import {
   Coffee,
   CheckCircle2,
@@ -17,7 +18,9 @@ import {
   Flame,
   User,
   Sliders,
-  Filter
+  Filter,
+  Download,
+  Loader2
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import {
@@ -86,6 +89,8 @@ export default function AdminDrinkOrders() {
 
   // Chữ ký của các bàn cho QR Tool: { [tableCode]: sig }
   const [tableSignatures, setTableSignatures] = useState({});
+  // Dữ liệu ảnh QR Base64: { [tableCode]: dataUrl }
+  const [qrDataUrls, setQrDataUrls] = useState({});
 
   // Tải dữ liệu ban đầu
   const loadData = async () => {
@@ -105,17 +110,37 @@ export default function AdminDrinkOrders() {
     loadData();
   }, []);
 
-  // Tính sẵn chữ ký HMAC cho toàn bộ bàn để phục vụ QR Tool
+  // Tính sẵn chữ ký HMAC và sinh ảnh QR Base64 trực tiếp trên client (100% offline, không phụ thuộc API bên ngoài)
   useEffect(() => {
     if (tables.length === 0) return;
-    const calculateAllSigs = async () => {
+    const calculateAllSigsAndQRs = async () => {
       const sigMap = {};
+      const qrMap = {};
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
       for (const tbl of tables) {
-        sigMap[tbl.code] = await computeTableSignature(tbl.code);
+        const sig = await computeTableSignature(tbl.code);
+        sigMap[tbl.code] = sig;
+
+        const targetUrl = `${origin}/order?table=${encodeURIComponent(tbl.code)}&sig=${encodeURIComponent(sig)}`;
+        try {
+          qrMap[tbl.code] = await QRCode.toDataURL(targetUrl, {
+            width: 320,
+            margin: 2,
+            errorCorrectionLevel: 'M',
+            color: {
+              dark: '#1c1510',
+              light: '#ffffff'
+            }
+          });
+        } catch (e) {
+          console.error('Lỗi khi sinh mã QR:', tbl.code, e);
+        }
       }
       setTableSignatures(sigMap);
+      setQrDataUrls(qrMap);
     };
-    calculateAllSigs();
+    calculateAllSigsAndQRs();
   }, [tables]);
 
   // Lắng nghe Supabase Realtime WebSocket
@@ -562,23 +587,43 @@ export default function AdminDrinkOrders() {
               const sig = tableSignatures[tbl.code] || '';
               const origin = typeof window !== 'undefined' ? window.location.origin : '';
               const targetUrl = `${origin}/order?table=${encodeURIComponent(tbl.code)}&sig=${encodeURIComponent(sig)}`;
-              const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(targetUrl)}`;
+              const qrBase64 = qrDataUrls[tbl.code];
 
               return (
                 <div key={tbl.id} className="qr-table-card">
                   <div className="qr-table-name">{tbl.name}</div>
-                  <img src={qrImageUrl} alt={tbl.name} className="qr-table-img" loading="lazy" />
+                  {qrBase64 ? (
+                    <img src={qrBase64} alt={tbl.name} className="qr-table-img" />
+                  ) : (
+                    <div className="qr-table-img" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 140 }}>
+                      <Loader2 size={24} className="lookup-spin" style={{ color: 'var(--accent-gold)' }} />
+                    </div>
+                  )}
                   <div className="qr-table-code">Code: {tbl.code} • sig: {sig}</div>
-                  <a
-                    href={targetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="drink-btn-secondary"
-                    style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }}
-                  >
-                    <span>Mở thử link</span>
-                    <ExternalLink size={12} />
-                  </a>
+                  <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.35rem' }}>
+                    {qrBase64 && (
+                      <a
+                        href={qrBase64}
+                        download={`QR_${tbl.code}_${tbl.name}.png`}
+                        className="drink-btn-secondary"
+                        style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }}
+                        title="Tải ảnh QR về máy"
+                      >
+                        <Download size={12} />
+                        <span>Tải ảnh</span>
+                      </a>
+                    )}
+                    <a
+                      href={targetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="drink-btn-secondary"
+                      style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem' }}
+                    >
+                      <span>Mở link</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  </div>
                 </div>
               );
             })}

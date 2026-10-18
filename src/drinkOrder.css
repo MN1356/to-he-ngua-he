@@ -894,3 +894,33 @@
     justify-content: flex-end;
   }
 }
+
+/* Tối ưu khi in ra giấy (Print Media) */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .admin-sidebar,
+  .admin-header,
+  .admin-drinks-header,
+  .admin-filter-btn,
+  .drink-btn-primary,
+  .drink-btn-secondary {
+    display: none !important;
+  }
+  .qr-export-grid {
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 1.5rem !important;
+  }
+  .qr-table-card {
+    border: 1px dashed #888888 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    page-break-inside: avoid;
+  }
+  .qr-table-img {
+    width: 150px !important;
+    height: 150px !important;
+  }
+}
