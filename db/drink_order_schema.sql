@@ -341,18 +341,23 @@ BEGIN
 
   v_quota := coalesce(v_payment.drink, 1);
 
-  -- 5. Kiểm tra hạn mức atomic
-  SELECT coalesce(sum(total_quantity), 0) INTO v_ordered_count
-  FROM public.drink_orders
-  WHERE group_id = v_clean_group_id
-    AND is_premium = false
-    AND status != 'cancelled';
-
-  IF (v_ordered_count + v_new_count) > v_quota THEN
+  -- 5. KIỂM TRA CHỈ ĐẶT 1 LẦN THÀNH CÔNG: Nếu đã có đơn thành công (chưa bị hủy) thì không cho đặt thêm
+  IF EXISTS (
+    SELECT 1 FROM public.drink_orders
+    WHERE group_id = v_clean_group_id
+      AND status != 'cancelled'
+  ) THEN
     RETURN jsonb_build_object(
       'success', false,
-      'message', format('Vượt quá số ly cho phép! Gói được %s ly (đã đặt %s ly, còn lại %s ly).', 
-                        v_quota, v_ordered_count, greatest(0, v_quota - v_ordered_count))
+      'already_ordered', true,
+      'message', 'Mã đặt hàng này đã ghi nhận đặt nước rồi! Mỗi vé chỉ được đặt nước 1 lần thành công duy nhất.'
+    );
+  END IF;
+
+  IF v_new_count > v_quota THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'message', format('Vượt quá số ly cho phép! Gói của bạn được chọn tối đa %s ly.', v_quota)
     );
   END IF;
 
@@ -396,7 +401,7 @@ BEGIN
     'order_id', v_new_order_id,
     'buyer_name', v_payment.buyer_name,
     'table_name', v_table.name,
-    'remaining_quota', v_quota - (v_ordered_count + v_new_count),
+    'remaining_quota', 0,
     'message', 'Đặt nước thành công! Hậu cần đang chuẩn bị đồ uống.'
   );
 END;
@@ -444,4 +449,145 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_order_status(uuid) TO anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 8. HÀM RPC LẤY ĐƠN ĐANG HOẠT ĐỘNG CỦA MÃ VÉ (get_active_order_by_group)
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.get_active_order_by_group(p_group_id text, p_phone text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_order record;
+  v_clean_phone text;
+  v_clean_group_id text;
+BEGIN
+  v_clean_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  IF length(v_clean_phone) = 11 AND v_clean_phone LIKE '84%' THEN
+    v_clean_phone := '0' || substring(v_clean_phone FROM 3);
+  END IF;
+  v_clean_group_id := upper(btrim(coalesce(p_group_id, '')));
+
+  SELECT o.id, o.status, o.total_quantity, o.items, o.is_premium, o.created_at, t.name AS table_name
+  INTO v_order
+  FROM public.drink_orders o
+  JOIN public.payment p ON p.group_id = o.group_id
+  JOIN public.event_table t ON t.id = o.table_id
+  WHERE o.group_id = v_clean_group_id
+    AND regexp_replace(p.buyer_phone, '\D', '', 'g') = v_clean_phone
+    AND o.status != 'cancelled'
+  ORDER BY o.created_at DESC
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('has_order', false);
+  END IF;
+
+  RETURN jsonb_build_object(
+    'has_order', true,
+    'order', jsonb_build_object(
+      'id', v_order.id,
+      'status', v_order.status,
+      'total_quantity', v_order.total_quantity,
+      'items', v_order.items,
+      'is_premium', v_order.is_premium,
+      'table_name', v_order.table_name,
+      'created_at', v_order.created_at
+    )
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_active_order_by_group(text, text) TO anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 9. HÀM RPC HỦY ĐƠN TỪ NGƯỜI ĐẶT KHI ĐƠN CÒN CHỜ DUYỆT (cancel_drink_order_by_guest)
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cancel_drink_order_by_guest(
+  p_order_id uuid,
+  p_group_id text,
+  p_phone text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_clean_phone text;
+  v_clean_group_id text;
+  v_order record;
+BEGIN
+  v_clean_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  IF length(v_clean_phone) = 11 AND v_clean_phone LIKE '84%' THEN
+    v_clean_phone := '0' || substring(v_clean_phone FROM 3);
+  END IF;
+  v_clean_group_id := upper(btrim(coalesce(p_group_id, '')));
+
+  SELECT o.id, o.status
+  INTO v_order
+  FROM public.drink_orders o
+  JOIN public.payment p ON p.group_id = o.group_id
+  WHERE o.id = p_order_id
+    AND o.group_id = v_clean_group_id
+    AND regexp_replace(p.buyer_phone, '\D', '', 'g') = v_clean_phone;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Không tìm thấy đơn hàng hoặc thông tin không khớp.');
+  END IF;
+
+  -- Chỉ cho phép người đặt hủy khi đơn còn đang ở trạng thái pending hoặc premium_call
+  IF v_order.status NOT IN ('pending', 'premium_call') THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Đơn hàng đã được pha chế hoặc đang xử lý, không thể tự hủy.');
+  END IF;
+
+  UPDATE public.drink_orders
+  SET status = 'cancelled', updated_at = (now() AT TIME ZONE 'utc')
+  WHERE id = p_order_id;
+
+  RETURN jsonb_build_object('success', true, 'message', 'Đã hủy đơn hàng thành công. Bạn có thể tiến hành đặt lại.');
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.cancel_drink_order_by_guest(uuid, text, text) TO anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 10. HÀM RPC CHO PHÉP ADMIN XÓA ĐƠN ĐÃ HỦY (delete_cancelled_drink_order)
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.delete_cancelled_drink_order(p_order_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_status text;
+BEGIN
+  IF p_order_id IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Mã đơn không hợp lệ.');
+  END IF;
+
+  SELECT status INTO v_status
+  FROM public.drink_orders
+  WHERE id = p_order_id;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Không tìm thấy đơn hàng trong hệ thống.');
+  END IF;
+
+  -- RÀNG BUỘC CHẶT CHẼ: Chỉ được phép xóa các đơn có status = 'cancelled'
+  IF v_status != 'cancelled' THEN
+    RETURN jsonb_build_object('success', false, 'message', 'Chỉ có thể xóa các đơn hàng đã bị hủy.');
+  END IF;
+
+  DELETE FROM public.drink_orders WHERE id = p_order_id;
+
+  RETURN jsonb_build_object('success', true, 'message', 'Đã xóa đơn đã hủy thành công.');
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.delete_cancelled_drink_order(uuid) TO authenticated, anon;
+
 

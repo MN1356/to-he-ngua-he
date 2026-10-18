@@ -14,7 +14,8 @@ import {
   Plus,
   Minus,
   MapPin,
-  Loader2
+  Loader2,
+  X
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import {
@@ -29,7 +30,9 @@ import {
   fetchTableByCode,
   placeDrinkOrder,
   requestPremiumService,
-  getOrderStatus
+  getOrderStatus,
+  getActiveOrderByGroup,
+  cancelDrinkOrderByGuest
 } from './utils/drinkOrderService';
 import './drinkOrder.css';
 
@@ -95,7 +98,6 @@ export default function DrinkOrderPage({ onGoHome }) {
   // Tự động khôi phục dữ liệu vé từ localStorage nếu khách đã từng tra cứu
   useEffect(() => {
     try {
-      const cached = restoreFromLocalStorage();
       const rawStored = localStorage.getItem('cached_payment_lookup');
       if (rawStored) {
         const parsed = JSON.parse(rawStored);
@@ -104,6 +106,14 @@ export default function DrinkOrderPage({ onGoHome }) {
           setGroupId(parsed.group_id);
           setTicketData(parsed.data);
           setIsCachedSession(true);
+
+          // Kiểm tra xem mã đặt hàng này đã có đơn nước nào được ghi nhận chưa
+          getActiveOrderByGroup(parsed.group_id, parsed.phone).then((activeRes) => {
+            if (activeRes?.has_order && activeRes.order) {
+              setActiveOrder(activeRes.order);
+              localStorage.setItem('tohe_active_order_id', activeRes.order.id);
+            }
+          });
         }
       }
     } catch (e) {
@@ -172,12 +182,46 @@ export default function DrinkOrderPage({ onGoHome }) {
     setLookupLoading(true);
     const res = await lookupPayment(phone, groupId, {
       onError: (msg) => setLookupError(msg),
-      onSuccess: (data) => {
+      onSuccess: async (data) => {
         setTicketData(data);
         setIsCachedSession(false);
+
+        // Kiểm tra xem mã vé này đã có đơn nước nào chưa
+        const activeRes = await getActiveOrderByGroup(groupId, phone);
+        if (activeRes?.has_order && activeRes.order) {
+          setActiveOrder(activeRes.order);
+          localStorage.setItem('tohe_active_order_id', activeRes.order.id);
+        }
       }
     });
     setLookupLoading(false);
+  };
+
+  // Người đặt tự hủy đơn khi đơn còn ở pending hoặc premium_call
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const handleGuestCancelOrder = async () => {
+    if (!activeOrder?.id) return;
+    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn nước này để đặt lại không?')) {
+      return;
+    }
+
+    setCancelLoading(true);
+    const res = await cancelDrinkOrderByGuest({
+      orderId: activeOrder.id,
+      groupId: groupId || activeOrder.group_id,
+      phone: phone
+    });
+    setCancelLoading(false);
+
+    if (res?.success) {
+      localStorage.removeItem('tohe_active_order_id');
+      setActiveOrder(null);
+      setOrderItems({});
+      setSubmitError('');
+      alert('Đã hủy đơn thành công. Bạn có thể tiến hành chọn và đặt lại đồ uống.');
+    } else {
+      alert(res?.message || 'Không thể hủy đơn. Có thể đơn đang được pha chế hoặc đã giao.');
+    }
   };
 
   // Đổi vé khác (xóa phiên hiện tại)
@@ -187,7 +231,10 @@ export default function DrinkOrderPage({ onGoHome }) {
     setGroupId('');
     setOrderItems({});
     setSubmitError('');
+    localStorage.removeItem('tohe_active_order_id');
+    setActiveOrder(null);
   };
+
 
   // Kiểm tra gói vé
   const planInfo = ticketData?.plan;
@@ -448,19 +495,57 @@ export default function DrinkOrderPage({ onGoHome }) {
               </>
             )}
 
-            <button
-              type="button"
-              className="drink-btn-secondary"
-              style={{ marginTop: '0.5rem' }}
-              onClick={() => {
-                localStorage.removeItem('tohe_active_order_id');
-                setActiveOrder(null);
-                setOrderItems({});
-              }}
-            >
-              <RotateCcw size={14} />
-              <span>Đặt thêm hoặc gọi đơn khác</span>
-            </button>
+            <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {/* Nếu đơn đang ở pending hoặc premium_call, cho phép khách hủy để đặt lại */}
+              {['pending', 'premium_call'].includes(currentStatus) && (
+                <button
+                  type="button"
+                  className="drink-btn-secondary"
+                  style={{
+                    color: 'var(--error, #e53e3e)',
+                    borderColor: 'rgba(229, 62, 62, 0.35)',
+                    background: 'rgba(229, 62, 62, 0.05)'
+                  }}
+                  disabled={cancelLoading}
+                  onClick={handleGuestCancelOrder}
+                >
+                  {cancelLoading ? (
+                    <Loader2 size={14} className="lookup-spin" />
+                  ) : (
+                    <X size={14} />
+                  )}
+                  <span>Hủy đơn này để chọn lại</span>
+                </button>
+              )}
+
+              {/* Nếu đơn bị hủy từ admin hoặc khách */}
+              {currentStatus === 'cancelled' ? (
+                <div style={{ textAlign: 'center', padding: '0.5rem 0' }}>
+                  <p style={{ fontSize: '0.88rem', color: 'var(--error, #e53e3e)', fontWeight: 600, marginBottom: '0.5rem' }}>
+                    Đơn nước này đã được hủy.
+                  </p>
+                  <button
+                    type="button"
+                    className="drink-btn-primary"
+                    onClick={() => {
+                      localStorage.removeItem('tohe_active_order_id');
+                      setActiveOrder(null);
+                      setOrderItems({});
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    <span>Đặt lại đồ uống</span>
+                  </button>
+                </div>
+              ) : (
+                <div style={{ textAlign: 'center', paddingTop: '0.25rem' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    ℹ️ Mỗi vé chỉ đặt nước 1 lần duy nhất trong suốt buổi workshop.
+                  </span>
+                </div>
+              )}
+            </div>
+
           </div>
         </div>
       </div>

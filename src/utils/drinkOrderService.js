@@ -248,3 +248,61 @@ export async function fetchAllTablesAdmin() {
   }
   return data || [];
 }
+
+/**
+ * Lấy đơn hàng đang hoạt động (chưa hủy) của mã đặt hàng
+ */
+export async function getActiveOrderByGroup(groupId, phone) {
+  if (!groupId || !phone) return null;
+  const { data, error } = await supabase.rpc('get_active_order_by_group', {
+    p_group_id: groupId,
+    p_phone: phone
+  });
+
+  if (error) {
+    console.error('Lỗi RPC get_active_order_by_group:', error);
+    return null;
+  }
+  return data;
+}
+
+/**
+ * Cho phép người đặt tự hủy đơn khi đơn còn đang ở trạng thái pending hoặc premium_call
+ */
+export async function cancelDrinkOrderByGuest({ orderId, groupId, phone }) {
+  if (!orderId || !groupId || !phone) {
+    return { success: false, message: 'Thiếu thông tin để hủy đơn.' };
+  }
+
+  const { data, error } = await supabase.rpc('cancel_drink_order_by_guest', {
+    p_order_id: orderId,
+    p_group_id: groupId,
+    p_phone: phone
+  });
+
+  if (error) {
+    console.error('Lỗi RPC cancel_drink_order_by_guest:', error);
+    return { success: false, message: error.message || 'Không thể hủy đơn.' };
+  }
+  return data;
+}
+
+/**
+ * Cho phép Admin xóa vĩnh viễn đơn hàng đã bị hủy (status = 'cancelled')
+ */
+export async function deleteCancelledDrinkOrder(orderId) {
+  if (!orderId) {
+    return { success: false, message: 'Thiếu mã đơn hàng.' };
+  }
+
+  const { data, error } = await supabase.rpc('delete_cancelled_drink_order', {
+    p_order_id: orderId
+  });
+
+  if (error) {
+    console.error('Lỗi RPC delete_cancelled_drink_order:', error);
+    return { success: false, message: error.message || 'Không thể xóa đơn đã hủy.' };
+  }
+  return data;
+}
+

@@ -841,41 +841,63 @@
 /* Tool Xuất mã QR */
 .qr-export-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 1rem;
-  padding: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 1.25rem;
+  padding: 0.5rem 0;
 }
 
 .qr-table-card {
   background: var(--box-secondary-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-md);
-  padding: 1rem;
+  padding: 1.15rem 1rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.qr-table-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--card-shadow);
+}
+
+.qr-card-brand {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.qr-table-name {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 0.2rem;
 }
 
 .qr-table-img {
-  width: 140px;
-  height: 140px;
+  width: 150px;
+  height: 150px;
   object-fit: contain;
   background: #ffffff;
   padding: 6px;
   border-radius: var(--radius-sm);
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--card-border);
+  margin: 0.2rem 0;
 }
 
-.qr-table-name {
-  font-size: 0.95rem;
-  font-weight: 700;
+.qr-card-instruct {
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--text-main);
 }
 
 .qr-table-code {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--text-muted);
   word-break: break-all;
 }
@@ -895,32 +917,190 @@
   }
 }
 
-/* Tối ưu khi in ra giấy (Print Media) */
+/* ==============================================================================
+   TỐI ƯU HÓA IN ẤN KHỔ GIẤY A4 (PRINT MEDIA)
+   Đảm bảo triệt tiêu Sidebar, Navbar, căn lề 0 chuẩn xác, không bị đẩy lệch hoặc mất cột
+   ============================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 8mm 8mm;
+}
+
 @media print {
+  /* Ép toàn bộ giao diện sang nền trắng chuẩn in ấn */
+  *,
+  *::before,
+  *::after {
+    color-scheme: light !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  html,
   body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
     background: #ffffff !important;
     color: #000000 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
+  /* Triệt tiêu hoàn toàn margin-left của Sidebar và padding của Main Wrapper */
+  .admin-page-layout {
+    display: block !important;
+    width: 100% !important;
+    min-height: auto !important;
+    background: #ffffff !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .admin-main-wrapper,
+  .admin-main-wrapper.collapsed {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: auto !important;
+    position: static !important;
+    display: block !important;
+  }
+
+  .admin-content-body {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* Ẩn triệt để toàn bộ Sidebar, Navbar trên cùng, và các công cụ Admin */
+  .admin-unified-navbar,
+  .admin-sidebar-nav,
+  .admin-sidebar-container,
   .admin-sidebar,
-  .admin-header,
+  .mobile-overlay,
   .admin-drinks-header,
-  .admin-filter-btn,
+  .admin-drinks-title-group,
+  .admin-drinks-live-indicator,
+  .admin-table-filters,
+  .kitchen-summary-bar,
+  .admin-vip-calls-section,
+  .admin-orders-table-card,
+  .qr-no-print,
+  .qr-card-actions,
   .drink-btn-primary,
-  .drink-btn-secondary {
+  .drink-btn-secondary,
+  .admin-btn-action,
+  .admin-filter-btn {
     display: none !important;
   }
+
+  .admin-drinks-wrap {
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    display: block !important;
+  }
+
+  .drink-card-panel {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Grid in mã QR chuẩn A4 Portrait */
   .qr-export-grid {
-    grid-template-columns: repeat(4, 1fr) !important;
-    gap: 1.5rem !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 5mm !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
   }
+
+  .qr-export-grid.print-cols-2 {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8mm !important;
+  }
+
+  .qr-export-grid.print-cols-3 {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 5mm !important;
+  }
+
+  /* Thiết kế thẻ QR dán bàn (Table Sticker / Tent Card) */
   .qr-table-card {
-    border: 1px dashed #888888 !important;
+    border: 1.5px dashed #444444 !important;
+    border-radius: 6px !important;
     background: #ffffff !important;
-    color: #000000 !important;
-    page-break-inside: avoid;
+    color: #111111 !important;
+    padding: 4mm 3mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
+
+  .qr-table-card:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+
+  .qr-card-brand {
+    font-size: 7pt !important;
+    font-weight: 700 !important;
+    color: #666666 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+    margin-bottom: 1mm !important;
+  }
+
+  .qr-table-name {
+    font-size: 13pt !important;
+    font-weight: 800 !important;
+    color: #000000 !important;
+    margin: 0 0 1mm 0 !important;
+    line-height: 1.1 !important;
+  }
+
   .qr-table-img {
-    width: 150px !important;
-    height: 150px !important;
+    width: 36mm !important;
+    height: 36mm !important;
+    max-width: 135px !important;
+    max-height: 135px !important;
+    object-fit: contain !important;
+    padding: 0 !important;
+    border: 1px solid #d5d5d5 !important;
+    border-radius: 4px !important;
+    background: #ffffff !important;
+    margin-bottom: 1.2mm !important;
+  }
+
+  .qr-card-instruct {
+    font-size: 7.5pt !important;
+    font-weight: 600 !important;
+    color: #222222 !important;
+    margin-bottom: 0.8mm !important;
+    line-height: 1.2 !important;
+  }
+
+  .qr-table-code {
+    font-size: 6pt !important;
+    color: #888888 !important;
+    font-family: monospace !important;
+    margin: 0 !important;
   }
 }
+
