@@ -295,14 +295,47 @@ export async function deleteCancelledDrinkOrder(orderId) {
     return { success: false, message: 'Thiếu mã đơn hàng.' };
   }
 
-  const { data, error } = await supabase.rpc('delete_cancelled_drink_order', {
-    p_order_id: orderId
-  });
+  // 1. Thử gọi RPC Stored Procedure trước nếu database đã tạo function
+  try {
+    const { data, error } = await supabase.rpc('delete_cancelled_drink_order', {
+      p_order_id: orderId
+    });
 
-  if (error) {
-    console.error('Lỗi RPC delete_cancelled_drink_order:', error);
-    return { success: false, message: error.message || 'Không thể xóa đơn đã hủy.' };
+    if (!error) {
+      return data || { success: true };
+    }
+
+    // Nếu lỗi trả về từ stored procedure (ví dụ: đơn chưa hủy), trả về thông báo lỗi
+    if (
+      !error.message?.includes('Could not find the function') &&
+      !error.message?.includes('schema cache') &&
+      error.code !== '42883' &&
+      error.code !== 'PGRST202'
+    ) {
+      console.warn('Lỗi RPC delete_cancelled_drink_order:', error);
+      return { success: false, message: error.message };
+    }
+  } catch (e) {
+    console.warn('RPC delete_cancelled_drink_order chưa có trên DB:', e);
   }
-  return data;
+
+  // 2. Dự phòng (Fallback): Xóa trực tiếp qua Supabase Client
+  // Ràng buộc bảo mật: Chỉ cho phép xóa khi đơn thực sự có status = 'cancelled'
+  const { error: deleteError } = await supabase
+    .from('drink_orders')
+    .delete()
+    .eq('id', orderId)
+    .eq('status', 'cancelled');
+
+  if (deleteError) {
+    console.error('Lỗi khi xóa trực tiếp đơn đã hủy:', deleteError);
+    return {
+      success: false,
+      message: deleteError.message || 'Không thể xóa đơn đã hủy.'
+    };
+  }
+
+  return { success: true, message: 'Đã xóa đơn đã hủy thành công.' };
 }
+
 
