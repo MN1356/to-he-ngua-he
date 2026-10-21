@@ -19,7 +19,7 @@ export function isValidPhone(phone) {
 export function isValidOrderCode(code) {
   if (!code) return false;
   const clean = code.trim().toUpperCase();
-  return /^THNH-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(clean);
+  return /^THNH-[A-Z0-9]{4}-[A-Z0-9]{4}(-[0-9]{2})?$/.test(clean);
 }
 
 /**
@@ -78,8 +78,8 @@ export function formatOrderCodeInput(val) {
   if (!val) return '';
   let clean = val.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
 
-  if (clean.length > 12) {
-    clean = clean.slice(0, 12);
+  if (clean.length > 14) {
+    clean = clean.slice(0, 14);
   }
 
   if (clean.length <= 4) {
@@ -88,13 +88,16 @@ export function formatOrderCodeInput(val) {
   if (clean.length <= 8) {
     return `${clean.slice(0, 4)}-${clean.slice(4)}`;
   }
-  return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8)}`;
+  if (clean.length <= 12) {
+    return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8)}`;
+  }
+  return `${clean.slice(0, 4)}-${clean.slice(4, 8)}-${clean.slice(8, 12)}-${clean.slice(12)}`;
 }
 
 /**
  * Gọi hàm tra cứu thông tin thanh toán & người tham gia
  * @param {string} phone - Số điện thoại người mua
- * @param {string} groupId - Mã tra cứu (Định dạng: THNH-XXXX-XXXX)
+ * @param {string} groupId - Mã tra cứu (Định dạng: THNH-XXXX-XXXX hoặc THNH-XXXX-XXXX-XX)
  * @param {object} options - Tùy chọn (onError, onSuccess)
  */
 export async function lookupPayment(phone, groupId, options = {}) {
@@ -116,7 +119,7 @@ export async function lookupPayment(phone, groupId, options = {}) {
       return null;
     }
 
-    // 3. Ràng buộc định dạng Mã tra cứu THNH-XXXX-XXXX
+    // 3. Ràng buộc định dạng Mã tra cứu
     const cleanGroupId = rawGroupId.toUpperCase();
     if (!isValidOrderCode(cleanGroupId)) {
       const msg = 'Mã tra cứu không đúng định dạng THNH-XXXX-XXXX (VD: THNH-1234-5678).';
@@ -126,10 +129,13 @@ export async function lookupPayment(phone, groupId, options = {}) {
 
     const cleanPhone = rawPhone.replace(/[\s.-]/g, '');
 
+    // Nếu là mã vé con có hậu tố -01, -02..., tách lấy baseGroupId để tra cứu payment
+    const lookupGroupId = cleanGroupId.length > 14 ? cleanGroupId.slice(0, 14) : cleanGroupId;
+
     // 4. Gọi hàm RPC trong PostgreSQL
     const { data, error } = await supabase.rpc('lookup_payment', {
       p_phone: cleanPhone,
-      p_group_id: cleanGroupId
+      p_group_id: lookupGroupId
     });
 
     if (error) {

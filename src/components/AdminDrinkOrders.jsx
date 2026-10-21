@@ -32,7 +32,8 @@ import {
   toggleDrinkAvailability,
   fetchAllTablesAdmin,
   computeTableSignature,
-  deleteCancelledDrinkOrder
+  deleteCancelledDrinkOrder,
+  getDrinkVisualMeta
 } from '../utils/drinkOrderService';
 import '../drinkOrder.css';
 
@@ -398,12 +399,24 @@ export default function AdminDrinkOrders() {
               </p>
             ) : (
               <div className="kitchen-summary-chips">
-                {Object.entries(kitchenSummary.counts).map(([name, count]) => (
-                  <div key={name} className="kitchen-chip">
-                    <span className="kitchen-chip-name">{name}</span>
-                    <span className="kitchen-chip-badge">{count}</span>
-                  </div>
-                ))}
+                {Object.entries(kitchenSummary.counts).map(([name, count]) => {
+                  const meta = getDrinkVisualMeta(name);
+                  return (
+                    <div key={name} className={`kitchen-chip ${meta.className}`}>
+                      <div className="kitchen-chip-icon-box">
+                        <span className="kitchen-chip-icon">{meta.icon}</span>
+                      </div>
+                      <div className="kitchen-chip-info">
+                        <span className="kitchen-chip-name">{name}</span>
+                        <span className="kitchen-chip-sub">Đang cần pha</span>
+                      </div>
+                      <div className="kitchen-chip-badge-box">
+                        <span className="kitchen-chip-badge">{count}</span>
+                        <span className="kitchen-chip-unit">ly</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -562,19 +575,25 @@ export default function AdminDrinkOrders() {
                         {/* Chi tiết từng ly trong đơn */}
                         {Array.isArray(ord.items) && ord.items.length > 0 ? (
                           <div className="admin-order-items-detail">
-                            {ord.items.map((it, idx) => (
-                              <div key={idx}>
-                                <strong>🥤 {it.drink_name}</strong>
-                                <span className="admin-order-customization">
-                                  {' '}({it.sugar || '100%'} đường, {it.ice || 'Bình thường'})
-                                </span>
-                                {it.note && (
-                                  <span style={{ color: 'var(--primary)', marginLeft: '0.4rem', fontSize: '0.8rem' }}>
-                                    [Ghi chú: {it.note}]
+                            {ord.items.map((it, idx) => {
+                              const meta = getDrinkVisualMeta(it.drink_name);
+                              return (
+                                <div key={idx} className="admin-order-item-line">
+                                  <span className={`drink-item-badge ${meta.className}`}>
+                                    <span>{meta.icon}</span>
+                                    <span>{it.drink_name}</span>
                                   </span>
-                                )}
-                              </div>
-                            ))}
+                                  <span className="admin-order-customization">
+                                    ({it.sugar || '100%'} đường, {it.ice || 'Bình thường'})
+                                  </span>
+                                  {it.note && (
+                                    <span style={{ color: 'var(--primary)', marginLeft: '0.4rem', fontSize: '0.8rem', fontWeight: 600 }}>
+                                      [Ghi chú: {it.note}]
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         ) : (
                           <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic', marginTop: '0.2rem' }}>
@@ -754,39 +773,53 @@ export default function AdminDrinkOrders() {
           </p>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.5rem' }}>
-            {drinks.map((drink) => (
-              <div
-                key={drink.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0.85rem 1rem',
-                  background: 'var(--box-secondary-bg)',
-                  border: '1px solid var(--card-border)',
-                  borderRadius: 'var(--radius-md)'
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{drink.name}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{drink.description}</div>
-                </div>
-
-                <button
-                  type="button"
-                  className="admin-btn-action"
+            {drinks.map((drink) => {
+              const meta = getDrinkVisualMeta(drink.name);
+              return (
+                <div
+                  key={drink.id}
                   style={{
-                    background: drink.is_available ? 'rgba(54, 124, 37, 0.15)' : 'rgba(185, 28, 28, 0.15)',
-                    color: drink.is_available ? 'var(--success)' : 'var(--error)',
-                    border: `1px solid ${drink.is_available ? 'var(--success)' : 'var(--error)'}`,
-                    padding: '0.45rem 0.95rem'
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '0.85rem 1rem',
+                    background: 'var(--box-secondary-bg)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: 'var(--radius-md)',
+                    opacity: drink.is_available ? 1 : 0.75,
+                    transition: 'opacity 0.2s ease'
                   }}
-                  onClick={() => handleToggleDrink(drink)}
                 >
-                  {drink.is_available ? '✓ Đang phục vụ' : '✕ Đã hết món'}
-                </button>
+                  <div>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <span className={`drink-item-badge ${meta.className}`}>
+                        {meta.icon}
+                      </span>
+                      <span>{drink.name}</span>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>{drink.description}</div>
+                  </div>
+
+                <label
+                  className="drink-switch-label"
+                  title={drink.is_available ? 'Đang phục vụ (Gạt để tắt món)' : 'Đã hết món (Gạt để bật món)'}
+                >
+                  <span className={`drink-switch-text ${drink.is_available ? 'active' : 'inactive'}`}>
+                    {drink.is_available ? 'Đang phục vụ' : 'Đã hết món'}
+                  </span>
+                  <div className="drink-switch">
+                    <input
+                      type="checkbox"
+                      checked={!!drink.is_available}
+                      onChange={() => handleToggleDrink(drink)}
+                      aria-label={`Trạng thái phục vụ của ${drink.name}`}
+                    />
+                    <span className="drink-switch-slider"></span>
+                  </div>
+                </label>
               </div>
-            ))}
+            );
+          })}
           </div>
         </div>
       )}

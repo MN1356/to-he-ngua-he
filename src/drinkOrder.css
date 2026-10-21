@@ -626,26 +626,129 @@
 .kitchen-chip {
   background: var(--box-secondary-bg);
   border: 1.5px solid var(--card-border);
-  border-radius: var(--radius-md);
-  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-lg, 16px);
+  padding: 0.75rem 1.1rem;
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.85rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.kitchen-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Hộp chứa icon to nổi bật */
+.kitchen-chip-icon-box {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  border-radius: var(--radius-md, 12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+}
+[data-theme="dark"] .kitchen-chip-icon-box {
+  background: rgba(0, 0, 0, 0.25);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.kitchen-chip-icon {
+  font-size: 1.85rem;
+  line-height: 1;
+  display: inline-block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.12));
+}
+
+/* Phần tên món & phụ đề */
+.kitchen-chip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 120px;
 }
 
 .kitchen-chip-name {
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: 0.95rem;
+  font-weight: 700;
   color: var(--text-main);
+  line-height: 1.25;
+}
+
+.kitchen-chip-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+/* Hộp số lượng ly cần pha */
+.kitchen-chip-badge-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  padding-left: 0.5rem;
 }
 
 .kitchen-chip-badge {
   background: var(--primary);
   color: #ffffff;
-  font-size: 0.85rem;
-  font-weight: 700;
-  padding: 0.15rem 0.5rem;
-  border-radius: var(--radius-sm);
+  font-size: 1.2rem;
+  font-weight: 800;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radius-sm, 8px);
+  min-width: 38px;
+  text-align: center;
+  line-height: 1.2;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+.kitchen-chip-unit {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-top: 0.15rem;
+}
+
+/* Màu sắc riêng biệt từng món */
+.kitchen-chip.drink-type-cafe {
+  background: rgba(180, 83, 9, 0.09);
+  border-color: rgba(180, 83, 9, 0.38);
+}
+.kitchen-chip.drink-type-cafe .kitchen-chip-icon-box {
+  background: rgba(180, 83, 9, 0.15);
+}
+.kitchen-chip.drink-type-cafe .kitchen-chip-badge {
+  background: #9a3412;
+}
+
+.kitchen-chip.drink-type-olong {
+  background: rgba(234, 179, 8, 0.13);
+  border-color: rgba(202, 138, 4, 0.45);
+}
+.kitchen-chip.drink-type-olong .kitchen-chip-icon-box {
+  background: rgba(234, 179, 8, 0.22);
+}
+.kitchen-chip.drink-type-olong .kitchen-chip-badge {
+  background: #b45309;
+}
+
+.kitchen-chip.drink-type-cacao {
+  background: rgba(112, 26, 117, 0.09);
+  border-color: rgba(112, 26, 117, 0.38);
+}
+.kitchen-chip.drink-type-cacao .kitchen-chip-icon-box {
+  background: rgba(112, 26, 117, 0.15);
+}
+.kitchen-chip.drink-type-cacao .kitchen-chip-badge {
+  background: #701a75;
 }
 
 /* Yêu cầu Premium Call */
@@ -775,7 +878,75 @@
 .admin-order-items-detail {
   font-size: 0.88rem;
   color: var(--text-main);
-  line-height: 1.4;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+.admin-order-item-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Badge nhận diện loại đồ uống */
+.drink-item-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+  font-size: 0.84rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-xs, 6px);
+  border: 1px solid transparent;
+  line-height: 1.3;
+  transition: all 0.15s ease;
+}
+
+/* Loại 1: Cafe kem muối hồng */
+.drink-type-cafe {
+  background: rgba(180, 83, 9, 0.12);
+  border-color: rgba(180, 83, 9, 0.32);
+  color: #9a3412;
+}
+[data-theme="dark"] .drink-type-cafe {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(249, 115, 22, 0.4);
+  color: #fdba74;
+}
+
+/* Loại 2: Ô long chanh vàng */
+.drink-type-olong {
+  background: rgba(234, 179, 8, 0.18);
+  border-color: rgba(202, 138, 4, 0.38);
+  color: #854d0e;
+}
+[data-theme="dark"] .drink-type-olong {
+  background: rgba(234, 179, 8, 0.18);
+  border-color: rgba(234, 179, 8, 0.45);
+  color: #fde047;
+}
+
+/* Loại 3: Sữa chua cacao */
+.drink-type-cacao {
+  background: rgba(112, 26, 117, 0.12);
+  border-color: rgba(112, 26, 117, 0.32);
+  color: #701a75;
+}
+[data-theme="dark"] .drink-type-cacao {
+  background: rgba(192, 38, 211, 0.18);
+  border-color: rgba(192, 38, 211, 0.4);
+  color: #f0abfc;
+}
+
+/* Fallback loại khác */
+.drink-type-default {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: var(--card-border);
+  color: var(--text-main);
 }
 
 .admin-order-customization {
@@ -900,6 +1071,203 @@
   font-size: 0.72rem;
   color: var(--text-muted);
   word-break: break-all;
+}
+
+/* ==============================================================================
+   CÔNG TẮC BẬT/TẮT TRẠNG THÁI MÓN (TOGGLE SWITCH)
+   ============================================================================== */
+.drink-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.drink-switch-text {
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.drink-switch-text.active {
+  color: var(--success);
+}
+
+.drink-switch-text.inactive {
+  color: var(--text-muted);
+}
+
+.drink-switch {
+  position: relative;
+  display: inline-block;
+  width: 46px;
+  height: 25px;
+}
+
+.drink-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+  margin: 0;
+}
+
+.drink-switch-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(120, 110, 100, 0.3);
+  border: 1px solid var(--card-border);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.drink-switch-slider::before {
+  position: absolute;
+  content: "";
+  height: 19px;
+  width: 19px;
+  left: 2px;
+  bottom: 2px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.drink-switch input:checked + .drink-switch-slider {
+  background-color: var(--success);
+  border-color: var(--success);
+}
+
+.drink-switch input:checked + .drink-switch-slider::before {
+  transform: translateX(21px);
+}
+
+.drink-switch input:focus-visible + .drink-switch-slider {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+/* ==============================================================================
+   KIỂM TRA CHÉO VÉ NHIỀU NGƯỜI (MULTI-TICKET CHECK)
+   ============================================================================== */
+.drink-group-check-panel {
+  background: var(--box-secondary-bg);
+  border: 1.5px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 0.5rem;
+}
+
+.drink-group-check-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px dashed var(--card-border);
+  padding-bottom: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.drink-group-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  background: rgba(184, 130, 25, 0.12);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+}
+
+.drink-group-members-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.drink-group-member-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  font-size: 0.84rem;
+  gap: 0.5rem;
+}
+
+.drink-group-member-item.ordered {
+  border-left: 3.5px solid var(--success);
+}
+
+.drink-group-member-item.pending {
+  border-left: 3.5px solid var(--accent-gold);
+}
+
+.drink-leader-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(168, 37, 24, 0.12);
+  color: var(--primary);
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-xs);
+  text-transform: uppercase;
+}
+
+.drink-subcode {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-family: monospace;
+}
+
+.drink-status-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.drink-status-pill.success {
+  background: rgba(54, 124, 37, 0.12);
+  color: var(--success);
+  border: 1px solid rgba(54, 124, 37, 0.25);
+}
+
+.drink-status-pill.pending {
+  background: rgba(184, 130, 25, 0.12);
+  color: var(--accent-gold);
+  border: 1px solid rgba(184, 130, 25, 0.25);
+}
+
+.drink-group-alert-box {
+  font-size: 0.82rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  line-height: 1.4;
+}
+
+.drink-group-alert-box.info {
+  background: rgba(184, 130, 25, 0.1);
+  color: var(--text-main);
+  border: 1px solid rgba(184, 130, 25, 0.25);
+}
+
+.drink-group-alert-box.success {
+  background: rgba(54, 124, 37, 0.1);
+  color: var(--success);
+  border: 1px solid rgba(54, 124, 37, 0.25);
+  font-weight: 600;
 }
 
 /* Responsive */

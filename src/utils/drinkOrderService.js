@@ -1,10 +1,8 @@
 import { supabase } from '../supabaseClient';
 
-export const TABLE_SECRET_KEY = 'tohenguahe_table_secret_2026';
-
 /**
- * Tính chữ ký số HMAC-SHA256 cho mã bàn (cắt lấy 8 ký tự hex đầu)
- * Hoạt động trực tiếp trên trình duyệt bằng Web Crypto API
+ * Lấy chữ ký số HMAC của mã bàn thông qua Supabase RPC (Chỉ dành cho Admin đã đăng nhập để xuất QR)
+ * Tuyệt đối không hardcode Secret Key trên frontend bundle của khách.
  * @param {string} tableCode - Mã bàn (ví dụ: '01', '02', 'B01')
  * @returns {Promise<string>} - Chữ ký 8 ký tự hex (ví dụ: 'a8f3b2c1')
  */
@@ -12,38 +10,46 @@ export async function computeTableSignature(tableCode) {
   const code = (tableCode || '').trim();
   if (!code) return '';
 
-  const message = `TABLE_${code}`;
-
   try {
-    if (window?.crypto?.subtle) {
-      const enc = new TextEncoder();
-      const keyData = enc.encode(TABLE_SECRET_KEY);
-      const msgData = enc.encode(message);
-
-      const cryptoKey = await window.crypto.subtle.importKey(
-        'raw',
-        keyData,
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['sign']
-      );
-
-      const signature = await window.crypto.subtle.sign('HMAC', cryptoKey, msgData);
-      const hashArray = Array.from(new Uint8Array(signature));
-      const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-      return hashHex.slice(0, 8);
+    const { data, error } = await supabase.rpc('get_table_signature', { p_table_code: code });
+    if (error) {
+      console.warn('Lỗi RPC get_table_signature (yêu cầu quyền Admin):', error);
+      return '';
     }
-  } catch (err) {
-    console.warn('Lỗi Web Crypto API khi tính HMAC, fallback gọi Supabase RPC:', err);
-  }
-
-  // Fallback gọi hàm SQL RPC trên Supabase
-  try {
-    const { data } = await supabase.rpc('get_table_signature', { p_table_code: code });
     return data || '';
   } catch (rpcErr) {
     console.error('Lỗi khi lấy chữ ký số bàn:', rpcErr);
     return '';
+  }
+}
+
+/**
+ * Xác thực mã bàn kèm chữ ký số QR an toàn (Guest & Admin)
+ * Thay vì cho phép đọc trực tiếp bảng event_table, hàm này yêu cầu phải có chữ ký sig hợp lệ
+ * từ mã QR thực tế tại bàn thì mới trả về thông tin bàn.
+ * @param {string} tableCode - Mã bàn (ví dụ: '01', '14')
+ * @param {string} sig - Chữ ký số từ URL mã QR (?table=14&sig=...)
+ * @returns {Promise<object|null>} - Thông tin bàn nếu hợp lệ, ngược lại trả về null
+ */
+export async function verifyAndGetTable(tableCode, sig) {
+  const code = (tableCode || '').trim();
+  const signature = (sig || '').trim();
+  if (!code || !signature) return null;
+
+  try {
+    const { data, error } = await supabase.rpc('verify_and_get_table', {
+      p_table_code: code,
+      p_sig: signature
+    });
+
+    if (error) {
+      console.warn('Xác thực bàn thất bại:', error.message);
+      return null;
+    }
+    return data;
+  } catch (err) {
+    console.error('Lỗi khi xác thực bàn:', err);
+    return null;
   }
 }
 
@@ -65,7 +71,7 @@ export async function fetchAvailableDrinks() {
 }
 
 /**
- * Lấy thông tin bàn theo mã code (ví dụ: '01')
+ * Lấy thông tin bàn (Fallback cho Admin)
  */
 export async function fetchTableByCode(tableCode) {
   if (!tableCode) return null;
@@ -267,6 +273,31 @@ export async function getActiveOrderByGroup(groupId, phone) {
 }
 
 /**
+ * Kiểm tra chéo tình trạng đặt nước của các thành viên/vé con trong vé nhiều người
+ * @param {string} groupId - Mã vé (có thể là mã nhóm THNH-XXXX-YYYY hoặc mã vé con -XX)
+ * @param {string} phone - Số điện thoại người mua
+ */
+export async function checkGroupDrinkStatus(groupId, phone) {
+  if (!groupId || !phone) return null;
+
+  try {
+    const { data, error } = await supabase.rpc('check_group_drink_status', {
+      p_group_id: groupId.trim(),
+      p_phone: phone.trim()
+    });
+
+    if (error) {
+      console.warn('Lỗi RPC check_group_drink_status:', error);
+      return null;
+    }
+    return data;
+  } catch (err) {
+    console.error('Lỗi khi kiểm tra tình trạng vé nhóm:', err);
+    return null;
+  }
+}
+
+/**
  * Cho phép người đặt tự hủy đơn khi đơn còn đang ở trạng thái pending hoặc premium_call
  */
 export async function cancelDrinkOrderByGuest({ orderId, groupId, phone }) {
@@ -336,6 +367,43 @@ export async function deleteCancelledDrinkOrder(orderId) {
   }
 
   return { success: true, message: 'Đã xóa đơn đã hủy thành công.' };
+}
+
+/**
+ * Lấy icon và thông tin nhận diện màu sắc cho từng loại đồ uống
+ */
+export function getDrinkVisualMeta(drinkName = '') {
+  const lower = (drinkName || '').toLowerCase().trim();
+  if (lower.includes('cafe') || lower.includes('cà phê') || lower.includes('muối')) {
+    return {
+      icon: '☕',
+      key: 'cafe',
+      className: 'drink-type-cafe',
+      label: 'Cafe kem muối hồng'
+    };
+  }
+  if (lower.includes('ô long') || lower.includes('o long') || lower.includes('chanh')) {
+    return {
+      icon: '🍋',
+      key: 'olong',
+      className: 'drink-type-olong',
+      label: 'Ô long chanh vàng'
+    };
+  }
+  if (lower.includes('cacao') || lower.includes('sữa chua') || lower.includes('sua chua')) {
+    return {
+      icon: '🍫',
+      key: 'cacao',
+      className: 'drink-type-cacao',
+      label: 'Sữa chua cacao'
+    };
+  }
+  return {
+    icon: '🥤',
+    key: 'default',
+    className: 'drink-type-default',
+    label: drinkName || 'Món khác'
+  };
 }
 
 
