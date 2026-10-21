@@ -5,6 +5,13 @@ create table public.checkin (
   constraint checkin_user_id_fkey foreign KEY (user_id) references registration (id) on update CASCADE on delete CASCADE
 ) TABLESPACE pg_default;
 
+ALTER TABLE public.checkin ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.checkin FROM anon;
+GRANT ALL ON TABLE public.checkin TO authenticated;
+DROP POLICY IF EXISTS "Allow authenticated full access to checkin" ON public.checkin;
+CREATE POLICY "Allow authenticated full access to checkin"
+ON public.checkin FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
 --------------------------------------------------
 
 create table public.coupon (
@@ -96,6 +103,13 @@ $$;
 create trigger gen_random_group_id BEFORE INSERT on payment for EACH row
 execute FUNCTION generate_payment_group_id ();
 
+ALTER TABLE public.payment ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.payment FROM anon;
+GRANT ALL ON TABLE public.payment TO authenticated;
+DROP POLICY IF EXISTS "Allow authenticated full access to payment" ON public.payment;
+CREATE POLICY "Allow authenticated full access to payment"
+ON public.payment FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
 --------------------------------------------------
 
 create table public.plan (
@@ -114,6 +128,14 @@ create table public.plan (
   constraint plan_remaining_check check ((remaining >= 0))
 ) TABLESPACE pg_default;
 
+ALTER TABLE public.plan ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON TABLE public.plan TO anon;
+GRANT ALL ON TABLE public.plan TO authenticated;
+DROP POLICY IF EXISTS "Allow public read plan" ON public.plan;
+CREATE POLICY "Allow public read plan" ON public.plan FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS "Allow authenticated full access to plan" ON public.plan;
+CREATE POLICY "Allow authenticated full access to plan" ON public.plan FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
 --------------------------------------------------
 
 create table public.registration (
@@ -129,6 +151,13 @@ create table public.registration (
   constraint registration_plan_id_fkey foreign KEY (plan_id) references plan (id) on update CASCADE on delete set null,
   constraint registration_phone_check check ((phone !~~ '%[^0-9]%'::text))
 ) TABLESPACE pg_default;
+
+ALTER TABLE public.registration ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.registration FROM anon;
+GRANT ALL ON TABLE public.registration TO authenticated;
+DROP POLICY IF EXISTS "Allow authenticated full access to registration" ON public.registration;
+CREATE POLICY "Allow authenticated full access to registration"
+ON public.registration FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 --------------------------------------------------
 
