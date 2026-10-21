@@ -59,12 +59,32 @@ CREATE TABLE IF NOT EXISTS public.drink (
   created_at timestamptz NOT NULL DEFAULT (now() AT TIME ZONE 'utc')
 );
 
+-- Dọn dẹp các món trùng lặp nếu script bị chạy nhiều lần trong DB
+DELETE FROM public.drink
+WHERE id NOT IN (
+  SELECT DISTINCT ON (trim(lower(name))) id
+  FROM public.drink
+  ORDER BY trim(lower(name)), sort_order ASC, created_at ASC
+);
+
+-- Ràng buộc UNIQUE cho tên món để ngăn chặn chèn trùng lặp vĩnh viễn
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'drink_name_unique'
+  ) THEN
+    ALTER TABLE public.drink ADD CONSTRAINT drink_name_unique UNIQUE (name);
+  END IF;
+END $$;
+
 -- Seed 3 món mặc định
 INSERT INTO public.drink (name, description, sort_order) VALUES
   ('Cafe kem muối hồng', 'Cà phê kem muối hồng', 1),
   ('Ô long chanh vàng', 'Trà ô long thanh mát', 2),
   ('Sữa chua cacao', 'Sữa chua cacao', 3)
-ON CONFLICT DO NOTHING;
+ON CONFLICT (name) DO UPDATE SET
+  description = EXCLUDED.description,
+  sort_order = EXCLUDED.sort_order;
 
 -- Phân quyền: Mọi người đọc được danh mục, chỉ Admin được sửa
 ALTER TABLE public.drink ENABLE ROW LEVEL SECURITY;
@@ -338,6 +358,8 @@ DECLARE
   v_is_sub_ticket boolean := false;
   v_payment record;
   v_member_count int := 0;
+  v_plan_people int := 1;
+  v_plan_drink int := 1;
   v_cups_per_ticket int := 1;
   v_total_quota int := 0;
   v_ordered_count int := 0;
@@ -417,13 +439,19 @@ BEGIN
     );
   END IF;
 
-  -- 5. Tính hạn mức tổng số ly của vé (dựa trên số người đăng ký)
+  -- 5. Tính hạn mức tổng số ly của vé (dựa trên số người đăng ký và quy chuẩn gói vé)
   SELECT count(*) INTO v_member_count 
   FROM public.registration 
   WHERE upper(btrim(group_id)) = v_base_group_id;
 
-  v_cups_per_ticket := GREATEST(1, coalesce(v_payment.drink, 1));
-  v_total_quota := GREATEST(1, GREATEST(v_member_count, 1) * v_cups_per_ticket);
+  v_member_count := GREATEST(1, v_member_count);
+  v_plan_people := GREATEST(1, coalesce(v_payment.people, 1));
+  v_plan_drink := GREATEST(1, coalesce(v_payment.drink, v_plan_people));
+
+  -- Số ly mỗi vé con được nhận (1 ly / người)
+  v_cups_per_ticket := GREATEST(1, ROUND(v_plan_drink::numeric / v_plan_people));
+  -- Tổng hạn mức ly của cả đơn (gói 3 người = đúng 3 ly nước, không bị nhân x3 lên 9)
+  v_total_quota := GREATEST(1, v_plan_drink * CEIL(v_member_count::numeric / v_plan_people));
 
   -- Tổng số ly cả nhóm đã đặt thành công (trạng thái khác cancelled)
   SELECT coalesce(SUM(total_quantity), 0) INTO v_ordered_count
@@ -572,6 +600,8 @@ DECLARE
   v_payment record;
   v_plan record;
   v_total_people int := 0;
+  v_plan_people int := 1;
+  v_plan_drink int := 1;
   v_cups_per_ticket int := 1;
   v_total_quota int := 0;
   v_ordered_count int := 0;
@@ -621,14 +651,16 @@ BEGIN
   WHERE upper(r.group_id) = v_base_group_id
   LIMIT 1;
 
-  -- 3. Tính số lượng thành viên và hạn mức nước
+  -- 3. Tính số lượng thành viên và hạn mức nước (chuẩn hóa theo gói vé)
   SELECT count(*) INTO v_total_people
   FROM public.registration
   WHERE upper(btrim(group_id)) = v_base_group_id;
 
   v_total_people := GREATEST(1, v_total_people);
-  v_cups_per_ticket := GREATEST(1, coalesce(v_plan.drink, 1));
-  v_total_quota := v_total_people * v_cups_per_ticket;
+  v_plan_people := GREATEST(1, coalesce(v_plan.people, 1));
+  v_plan_drink := GREATEST(1, coalesce(v_plan.drink, v_plan_people));
+  v_cups_per_ticket := GREATEST(1, ROUND(v_plan_drink::numeric / v_plan_people));
+  v_total_quota := GREATEST(1, v_plan_drink * CEIL(v_total_people::numeric / v_plan_people));
 
   -- 4. Tổng số ly đã đặt của cả nhóm
   SELECT coalesce(SUM(total_quantity), 0) INTO v_ordered_count
@@ -696,9 +728,11 @@ BEGIN
     IF v_matched_order.id IS NOT NULL THEN
       v_tickets := v_tickets || jsonb_build_object(
         'ticket_code', v_mem.sub_code,
+        'code', v_mem.sub_code,
         'name', v_mem.name,
         'is_leader', v_mem.is_leader,
         'has_ordered', true,
+        'ordered', true,
         'order', jsonb_build_object(
           'id', v_matched_order.id,
           'status', v_matched_order.status,
@@ -710,9 +744,11 @@ BEGIN
     ELSE
       v_tickets := v_tickets || jsonb_build_object(
         'ticket_code', v_mem.sub_code,
+        'code', v_mem.sub_code,
         'name', v_mem.name,
         'is_leader', v_mem.is_leader,
         'has_ordered', false,
+        'ordered', false,
         'order', null
       );
     END IF;
@@ -724,6 +760,8 @@ BEGIN
     'buyer_name', v_payment.buyer_name,
     'is_multi_ticket', (v_total_people > 1),
     'total_people', v_total_people,
+    'total_members', v_total_people,
+    'cups_per_ticket', v_cups_per_ticket,
     'total_quota', v_total_quota,
     'ordered_cups', v_ordered_count,
     'remaining_quota', v_remaining_quota,

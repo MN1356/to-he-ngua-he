@@ -425,7 +425,8 @@ export default function DrinkOrderPage({ onGoHome }) {
   const renderGroupTicketsPanel = () => {
     if (!groupDrinkStatus || !groupDrinkStatus.is_multi_ticket) return null;
 
-    const { total_members, tickets, remaining_quota, can_order_more } = groupDrinkStatus;
+    const { total_members, total_people, tickets, remaining_quota, can_order_more } = groupDrinkStatus;
+    const memberCount = total_members || total_people || tickets?.length || 0;
 
     return (
       <div className="drink-group-check-panel">
@@ -433,7 +434,7 @@ export default function DrinkOrderPage({ onGoHome }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
             <Users size={16} style={{ color: 'var(--accent-gold)' }} />
             <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>
-              Kiểm tra chéo thành viên nhóm ({total_members} người)
+              Kiểm tra chéo thành viên nhóm ({memberCount} người)
             </span>
           </div>
           <span className="drink-group-badge">
@@ -443,33 +444,35 @@ export default function DrinkOrderPage({ onGoHome }) {
 
         <div className="drink-group-members-list">
           {tickets?.map((t, idx) => {
-            const hasOrdered = t.ordered;
+            const hasOrdered = Boolean(t.has_ordered ?? t.ordered);
+            const ticketCode = t.ticket_code || t.code || t.sub_code || '';
+            const orderInfo = t.order || (t.items ? t : null);
             return (
               <div
-                key={t.code || idx}
+                key={ticketCode || idx}
                 className={`drink-group-member-item ${hasOrdered ? 'ordered' : 'pending'}`}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
-                      {t.name || `Thành viên ${t.sub_code}`}
+                      {t.name || `Thành viên ${ticketCode || idx + 1}`}
                     </span>
                     {t.is_leader && (
                       <span className="drink-leader-tag">Chủ vé</span>
                     )}
                   </div>
-                  <span className="drink-subcode">{t.code}</span>
+                  {ticketCode && <span className="drink-subcode">{ticketCode}</span>}
                 </div>
 
                 <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.2rem' }}>
                   {hasOrdered ? (
                     <>
                       <span className="drink-status-pill success">
-                        Đã đặt {t.items?.length ? `(${t.items.map((i) => i.drink_name).join(', ')})` : ''}
+                        Đã đặt {orderInfo?.items?.length ? `(${orderInfo.items.map((i) => i.drink_name).join(', ')})` : ''}
                       </span>
-                      {t.table_name && (
+                      {orderInfo?.table_name && (
                         <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                          {t.table_name}
+                          {orderInfo.table_name}
                         </span>
                       )}
                     </>
@@ -484,11 +487,11 @@ export default function DrinkOrderPage({ onGoHome }) {
 
         {can_order_more ? (
           <div className="drink-group-alert-box info">
-            💡 Có <strong>{remaining_quota}</strong> thành viên chưa đặt nước. Chủ vé có thể chọn đặt thêm ngay bên dưới!
+            💡 Có <strong>{remaining_quota}</strong> suất nước chưa đặt. Chủ vé có thể chọn đặt thêm ngay bên dưới!
           </div>
         ) : (
           <div className="drink-group-alert-box success">
-            ✅ Tất cả {total_members} thành viên trong nhóm đều đã nhận/đặt phần nước!
+            ✅ Tất cả {memberCount} thành viên trong nhóm đều đã nhận/đặt phần nước!
           </div>
         )}
       </div>

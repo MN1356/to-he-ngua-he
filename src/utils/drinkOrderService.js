@@ -67,7 +67,18 @@ export async function fetchAvailableDrinks() {
     console.error('Lỗi khi tải danh mục đồ uống:', error);
     return [];
   }
-  return data || [];
+
+  // Tự động loại bỏ món trùng lặp (deduplicate theo tên) phòng khi DB có nhiều bản ghi trùng
+  const seen = new Set();
+  const uniqueDrinks = [];
+  for (const item of (data || [])) {
+    const key = (item.name || '').trim().toLowerCase();
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      uniqueDrinks.push(item);
+    }
+  }
+  return uniqueDrinks;
 }
 
 /**
@@ -218,7 +229,17 @@ export async function fetchAllDrinksAdmin() {
     console.error('Lỗi khi tải danh sách món:', error);
     return [];
   }
-  return data || [];
+
+  const seen = new Set();
+  const uniqueDrinks = [];
+  for (const item of (data || [])) {
+    const key = (item.name || '').trim().toLowerCase();
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      uniqueDrinks.push(item);
+    }
+  }
+  return uniqueDrinks;
 }
 
 /**
