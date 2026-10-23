@@ -1472,3 +1472,488 @@
   }
 }
 
+
+/* ==============================================================================
+   NÂNG CẤP LUỒNG ORDER THẺ BÀN VẬT LÝ (PHYSICAL TABLE CARDS)
+   ============================================================================== */
+
+/* Section title wrap */
+.drink-section-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.drink-section-icon {
+  color: var(--primary);
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+}
+
+.drink-section-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.drink-section-sub {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin: 0.2rem 0 0;
+}
+
+.drink-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+@media (max-width: 480px) {
+  .drink-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.drink-ticket-toggle-box {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--tag-bg);
+  border: 1px dashed var(--tag-border);
+  border-radius: var(--radius-md);
+}
+
+.drink-btn-link {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.drink-selected-count-badge {
+  font-size: 0.82rem;
+  color: var(--primary);
+  background: rgba(184, 130, 25, 0.12);
+  border: 1px solid rgba(184, 130, 25, 0.3);
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-full);
+}
+
+/* Card Nhập Số Thẻ Bàn Vật Lý */
+.drink-table-picker-highlight {
+  background: linear-gradient(135deg, rgba(184, 130, 25, 0.05) 0%, rgba(199, 81, 41, 0.05) 100%), var(--card-bg);
+  border: 1.5px solid rgba(184, 130, 25, 0.35);
+  box-shadow: 0 4px 16px rgba(184, 130, 25, 0.08);
+}
+
+.drink-table-input-container {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0.75rem 0;
+  flex-wrap: wrap;
+}
+
+.drink-table-input-big-wrap {
+  display: inline-flex;
+  align-items: center;
+  background: var(--input-bg, #ffffff);
+  border: 2px solid var(--accent-gold);
+  border-radius: var(--radius-md);
+  padding: 0.2rem 0.6rem;
+  box-shadow: 0 2px 8px rgba(184, 130, 25, 0.15);
+}
+
+.drink-table-tag-prefix {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+  margin-right: 0.45rem;
+  letter-spacing: 0.04em;
+}
+
+.drink-table-input-large {
+  width: 90px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--text-main);
+  background: transparent;
+  border: none;
+  outline: none;
+  text-align: center;
+  letter-spacing: 0.05em;
+  font-family: inherit;
+}
+
+.drink-table-badge-confirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #16a34a;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius-full);
+}
+
+/* Gợi ý chọn nhanh thẻ số */
+.drink-quick-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.6rem;
+}
+
+.drink-quick-select-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.drink-quick-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.drink-quick-table-btn {
+  background: var(--tag-bg);
+  border: 1px solid var(--tag-border);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.drink-quick-table-btn:hover {
+  background: rgba(184, 130, 25, 0.15);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.drink-quick-table-btn.active {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(184, 130, 25, 0.35);
+}
+
+/* Tóm tắt Checkout */
+.drink-summary-checkout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  background: var(--tag-bg);
+  border-radius: var(--radius-md);
+  margin-bottom: 0.85rem;
+}
+
+.drink-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.drink-summary-table-badge {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+  background: rgba(184, 130, 25, 0.15);
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-gold);
+}
+
+.drink-btn-large-submit {
+  width: 100%;
+  padding: 0.95rem 1.25rem;
+  font-size: 1.02rem;
+  font-weight: 700;
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 14px rgba(184, 130, 25, 0.25);
+}
+
+.drink-submit-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--error);
+  font-size: 0.85rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 0.85rem;
+}
+
+/* Hero Thẻ bàn trên màn hình theo dõi Live */
+.drink-physical-card-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem 1rem;
+  background: linear-gradient(135deg, rgba(184, 130, 25, 0.12) 0%, rgba(199, 81, 41, 0.12) 100%);
+  border: 2px dashed var(--accent-gold);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.hero-tag-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--accent-gold);
+  text-transform: uppercase;
+}
+
+.hero-tag-number {
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: var(--primary);
+  line-height: 1.1;
+  margin: 0.2rem 0;
+  letter-spacing: 0.02em;
+}
+
+.hero-tag-sub {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Alerts trong Live Tracking */
+.drink-tracker-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.95rem 1.1rem;
+  border-radius: var(--radius-md);
+  margin: 1rem 0;
+  font-size: 0.88rem;
+}
+
+.drink-tracker-alert.pending {
+  background: rgba(184, 130, 25, 0.12);
+  border: 1px solid var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.drink-tracker-alert.preparing {
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid #3b82f6;
+  color: #2563eb;
+}
+
+.drink-tracker-alert.success {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid #22c55e;
+  color: #16a34a;
+}
+
+/* ==============================================================================
+   ADMIN: BẢNG GIÁM SÁT THẺ BÀN & THAO TÁC ĐÃ GIAO & THU THẺ
+   ============================================================================== */
+
+/* Khay thẻ bàn vật lý tại quầy */
+.admin-physical-card-tray {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.admin-card-tray-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-card-chips-scroll {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+}
+
+.admin-card-chips-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.admin-card-chips-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+
+.admin-card-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 62px;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.15s ease;
+  background: var(--tag-bg);
+}
+
+.admin-card-chip.available {
+  border-color: rgba(34, 197, 94, 0.3);
+  background: rgba(34, 197, 94, 0.06);
+}
+
+.admin-card-chip.available .card-chip-num {
+  color: #16a34a;
+}
+
+.admin-card-chip.available .card-chip-state {
+  color: #16a34a;
+}
+
+.admin-card-chip.in-use {
+  border-color: var(--accent-gold);
+  background: rgba(184, 130, 25, 0.15);
+  box-shadow: 0 2px 6px rgba(184, 130, 25, 0.2);
+}
+
+.admin-card-chip.in-use .card-chip-num {
+  color: var(--accent-gold);
+  font-weight: 800;
+}
+
+.admin-card-chip.in-use .card-chip-state {
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.admin-card-chip.selected {
+  outline: 2.5px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.card-chip-num {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.card-chip-state {
+  font-size: 0.68rem;
+  margin-top: 0.2rem;
+  white-space: nowrap;
+}
+
+/* Card đơn: Huy hiệu Thẻ bàn vật lý siêu to */
+.admin-order-card-top-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.admin-physical-card-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  padding: 0.35rem 0.65rem;
+  background: linear-gradient(135deg, #c2410c 0%, #b45309 100%);
+  color: #ffffff;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 8px rgba(194, 65, 12, 0.35);
+  flex-shrink: 0;
+}
+
+.card-pill-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  opacity: 0.9;
+}
+
+.card-pill-num {
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.admin-order-customer-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.admin-order-group-code {
+  font-size: 0.72rem;
+  font-family: monospace;
+  background: var(--tag-bg);
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+/* Nút hành động: ĐÃ GIAO & THU THẺ */
+.admin-btn-action.deliver-and-collect-btn {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  border: 1px solid #15803d !important;
+  font-weight: 800 !important;
+  font-size: 0.84rem !important;
+  padding: 0.48rem 0.95rem !important;
+  border-radius: var(--radius-sm) !important;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.3) !important;
+  letter-spacing: 0.02em !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  transition: all 0.15s ease !important;
+}
+
+.admin-btn-action.deliver-and-collect-btn:hover {
+  background: #15803d !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.4) !important;
+}
+
+.admin-status-delivered-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #16a34a;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-sm);
+}
+
+.admin-status-preparing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  background: rgba(184, 130, 25, 0.15);
+  border: 1px solid var(--accent-gold);
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-sm);
+}

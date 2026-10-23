@@ -82,7 +82,8 @@ export default function AdminDrinkOrders() {
 
   // Tab & Filters: 'live' | 'menu' | 'qr'
   const [activeTab, setActiveTab] = useState('live');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'preparing' | 'delivered'
+  const [statusFilter, setStatusFilter] = useState('active'); // 'active' (pending+preparing) | 'delivered' | 'all' | 'cancelled'
+  const [selectedCardFilter, setSelectedCardFilter] = useState(null);
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try {
       return localStorage.getItem('tohe_admin_sound') !== 'false';
@@ -278,16 +279,44 @@ export default function AdminDrinkOrders() {
     return orders.filter((ord) => !ord.is_premium);
   }, [orders]);
 
-  // Lọc theo trạng thái
+  // Bảng theo dõi 20 Thẻ bàn vật lý tại quầy (Biết được thẻ nào đang ở ngoài bàn, thẻ nào rảnh)
+  const cardTracker = useMemo(() => {
+    const list = [];
+    for (let i = 1; i <= 20; i++) {
+      const code = String(i).padStart(2, '0');
+      const activeOrder = orders.find((o) => {
+        if (o.status === 'cancelled' || o.status === 'delivered') return false;
+        const oCode = String(o.table?.code || o.table?.name?.replace(/\D/g, '') || o.table_number || '').padStart(2, '0');
+        return oCode === code;
+      });
+      list.push({
+        code,
+        inUse: Boolean(activeOrder),
+        order: activeOrder
+      });
+    }
+    return list;
+  }, [orders]);
+
+  // Lọc theo trạng thái và số thẻ bàn
   const filteredRegularOrders = useMemo(() => {
-    if (statusFilter === 'cancelled') {
-      return cancelledOrders;
+    let list = regularOrders;
+    if (statusFilter === 'active') {
+      list = regularOrders.filter((ord) => ord.status === 'pending' || ord.status === 'preparing');
+    } else if (statusFilter === 'cancelled') {
+      list = cancelledOrders;
+    } else if (statusFilter !== 'all') {
+      list = regularOrders.filter((ord) => ord.status === statusFilter);
     }
-    if (statusFilter === 'all') {
-      return regularOrders;
+
+    if (selectedCardFilter) {
+      list = list.filter((ord) => {
+        const oCode = String(ord.table?.code || ord.table?.name?.replace(/\D/g, '') || ord.table_number || '').padStart(2, '0');
+        return oCode === selectedCardFilter;
+      });
     }
-    return regularOrders.filter((ord) => ord.status === statusFilter);
-  }, [regularOrders, cancelledOrders, statusFilter]);
+    return list;
+  }, [regularOrders, cancelledOrders, statusFilter, selectedCardFilter]);
 
   // Gom đơn tổng (Kitchen Quick Summary): Đếm tổng số ly cần pha chế của các đơn pending + preparing
   const kitchenSummary = useMemo(() => {
@@ -474,40 +503,93 @@ export default function AdminDrinkOrders() {
 
           {/* 3. BẢNG DANH SÁCH ĐƠN MÓN THƯỜNG */}
           <div className="admin-orders-table-card">
+            {/* BẢNG GIÁM SÁT VÒNG QUAY THẺ BÀN VẬT LÝ TẠI QUẦY */}
+            <div className="admin-physical-card-tray">
+              <div className="admin-card-tray-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <MapPin size={16} style={{ color: 'var(--accent-gold)' }} />
+                  <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    Trạng thái 20 Thẻ bàn vật lý ({cardTracker.filter((c) => c.inUse).length} thẻ đang có khách cầm • {cardTracker.filter((c) => !c.inUse).length} thẻ rảnh tại quầy)
+                  </span>
+                </div>
+                {selectedCardFilter && (
+                  <button
+                    type="button"
+                    className="drink-btn-link"
+                    style={{ fontSize: '0.78rem' }}
+                    onClick={() => setSelectedCardFilter(null)}
+                  >
+                    Xem tất cả bàn (Bỏ lọc thẻ #{selectedCardFilter})
+                  </button>
+                )}
+              </div>
+
+              <div className="admin-card-chips-scroll">
+                {cardTracker.map((card) => {
+                  const isSelected = selectedCardFilter === card.code;
+                  return (
+                    <button
+                      key={card.code}
+                      type="button"
+                      className={`admin-card-chip ${card.inUse ? 'in-use' : 'available'} ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        setSelectedCardFilter(isSelected ? null : card.code);
+                      }}
+                      title={
+                        card.inUse
+                          ? `Thẻ #${card.code}: Đang chờ phục vụ nước (${card.order?.customer_name || card.order?.payment?.buyer_name || 'Khách'})`
+                          : `Thẻ #${card.code}: Đang rảnh tại quầy - sẵn sàng phát cho khách mới`
+                      }
+                    >
+                      <span className="card-chip-num">#{card.code}</span>
+                      <span className="card-chip-state">
+                        {card.inUse ? 'Chờ nước' : 'Rảnh quầy'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Bộ lọc trạng thái & Thao tác hàng loạt */}
             <div className="admin-table-filters" style={{ alignItems: 'center' }}>
               <button
                 type="button"
+                className={`admin-filter-btn ${statusFilter === 'active' ? 'active' : ''}`}
+                onClick={() => {
+                  setStatusFilter('active');
+                  setSelectedCardFilter(null);
+                }}
+              >
+                🔥 Cần phục vụ ({regularOrders.filter((o) => o.status === 'pending' || o.status === 'preparing').length})
+              </button>
+              <button
+                type="button"
+                className={`admin-filter-btn ${statusFilter === 'delivered' ? 'active' : ''}`}
+                onClick={() => {
+                  setStatusFilter('delivered');
+                  setSelectedCardFilter(null);
+                }}
+              >
+                ✓ Đã giao & Thu thẻ ({regularOrders.filter((o) => o.status === 'delivered').length})
+              </button>
+              <button
+                type="button"
                 className={`admin-filter-btn ${statusFilter === 'all' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('all')}
+                onClick={() => {
+                  setStatusFilter('all');
+                  setSelectedCardFilter(null);
+                }}
               >
                 Tất cả ({regularOrders.length})
               </button>
               <button
                 type="button"
-                className={`admin-filter-btn ${statusFilter === 'pending' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('pending')}
-              >
-                Chờ báo ({regularOrders.filter((o) => o.status === 'pending').length})
-              </button>
-              <button
-                type="button"
-                className={`admin-filter-btn ${statusFilter === 'preparing' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('preparing')}
-              >
-                Đang báo quán ({regularOrders.filter((o) => o.status === 'preparing').length})
-              </button>
-              <button
-                type="button"
-                className={`admin-filter-btn ${statusFilter === 'delivered' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('delivered')}
-              >
-                Đã giao ({regularOrders.filter((o) => o.status === 'delivered').length})
-              </button>
-              <button
-                type="button"
                 className={`admin-filter-btn ${statusFilter === 'cancelled' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('cancelled')}
+                onClick={() => {
+                  setStatusFilter('cancelled');
+                  setSelectedCardFilter(null);
+                }}
               >
                 Đã hủy ({cancelledOrders.length})
               </button>
@@ -533,7 +615,7 @@ export default function AdminDrinkOrders() {
                     type="button"
                     className="admin-btn-action deliver"
                     style={{ fontSize: '0.78rem', padding: '0.35rem 0.65rem' }}
-                    title="Chuyển toàn bộ đơn đang báo quán sang Đã giao"
+                    title="Chuyển toàn bộ đơn đang báo quán sang Đã giao & Thu thẻ"
                     disabled={batchLoading}
                     onClick={handleBatchSetDelivered}
                   >
@@ -547,7 +629,9 @@ export default function AdminDrinkOrders() {
             {/* Danh sách đơn hàng */}
             {filteredRegularOrders.length === 0 ? (
               <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                Không có đơn hàng nào trong mục này.
+                {selectedCardFilter
+                  ? `Không có đơn nào cho Thẻ bàn #${selectedCardFilter}.`
+                  : 'Không có đơn hàng nào trong mục này.'}
               </div>
             ) : (
               <div className="admin-orders-list">
@@ -555,26 +639,42 @@ export default function AdminDrinkOrders() {
                   const createdAt = ord.created_at
                     ? new Date(ord.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
                     : '';
+                  const cardCode = String(ord.table?.code || ord.table?.name?.replace(/\D/g, '') || ord.table_number || '01').padStart(2, '0');
 
                   return (
                     <div key={ord.id} className="admin-order-row">
                       <div className="admin-order-main">
-                        <div className="admin-order-table-title">
-                          <span>{ord.table?.name || `Bàn ${ord.table_id}`}</span>
-                          {ord.is_premium && (
-                            <span className="admin-vip-badge" style={{ marginLeft: '0.4rem', fontSize: '0.72rem', padding: '0.15rem 0.45rem' }}>
-                              Premium
-                            </span>
-                          )}
-                          <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                            • {ord.payment?.buyer_name || 'Khách'} ({ord.group_id})
-                          </span>
-                          <span className="admin-order-time">{createdAt}</span>
+                        <div className="admin-order-card-top-row">
+                          {/* HUY HIỆU SỐ THẺ BÀN VẬT LÝ SIÊU TO */}
+                          <div className="admin-physical-card-pill">
+                            <span className="card-pill-label">THẺ BÀN</span>
+                            <span className="card-pill-num">#{cardCode}</span>
+                          </div>
+
+                          <div className="admin-order-customer-details">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <strong style={{ fontSize: '1rem', color: 'var(--text-main)' }}>
+                                {ord.customer_name || ord.payment?.buyer_name || 'Khách tại quầy'}
+                              </strong>
+                              {(ord.customer_phone || ord.payment?.buyer_phone) && (
+                                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                                  • {ord.customer_phone || ord.payment?.buyer_phone}
+                                </span>
+                              )}
+                              {ord.group_id && (
+                                <span className="admin-order-group-code">{ord.group_id}</span>
+                              )}
+                              {ord.is_premium && (
+                                <span className="admin-vip-badge">Premium</span>
+                              )}
+                            </div>
+                            <span className="admin-order-time">{createdAt}</span>
+                          </div>
                         </div>
 
                         {/* Chi tiết từng ly trong đơn */}
                         {Array.isArray(ord.items) && ord.items.length > 0 ? (
-                          <div className="admin-order-items-detail">
+                          <div className="admin-order-items-detail" style={{ marginTop: '0.65rem' }}>
                             {ord.items.map((it, idx) => {
                               const meta = getDrinkVisualMeta(it.drink_name);
                               return (
@@ -607,24 +707,11 @@ export default function AdminDrinkOrders() {
                         {/* 1. NÚT CHUYỂN SANG ĐANG BÁO QUÁN */}
                         {ord.status !== 'cancelled' && (
                           ord.status === 'preparing' ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                color: 'var(--accent-gold)',
-                                background: 'rgba(184, 130, 25, 0.15)',
-                                padding: '0.35rem 0.65rem',
-                                borderRadius: 'var(--radius-sm)',
-                                border: '1px solid var(--accent-gold)'
-                              }}
-                            >
-                              <Coffee size={13} />
-                              Đang báo quán
+                            <span className="admin-status-preparing-badge">
+                              <Coffee size={14} />
+                              Đang pha
                             </span>
-                          ) : (
+                          ) : ord.status !== 'delivered' && (
                             <button
                               type="button"
                               className="admin-btn-action prepare"
@@ -637,45 +724,32 @@ export default function AdminDrinkOrders() {
                               ) : (
                                 <Coffee size={13} />
                               )}
-                              <span>Đang báo quán</span>
+                              <span>Đang pha</span>
                             </button>
                           )
                         )}
 
-                        {/* 2. NÚT CHUYỂN SANG ĐÃ GIAO */}
+                        {/* 2. NÚT ĐÃ GIAO & THU THẺ (HOÀN THÀNH) */}
                         {ord.status !== 'cancelled' && (
                           ord.status === 'delivered' ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                color: 'var(--success)',
-                                background: 'rgba(54, 124, 37, 0.15)',
-                                padding: '0.35rem 0.65rem',
-                                borderRadius: 'var(--radius-sm)',
-                                border: '1px solid var(--success)'
-                              }}
-                            >
-                              <CheckCircle2 size={13} />
-                              Đã giao
+                            <span className="admin-status-delivered-badge">
+                              <CheckCircle2 size={14} />
+                              Đã giao & Thu thẻ
                             </span>
                           ) : (
                             <button
                               type="button"
-                              className="admin-btn-action deliver"
-                              title="Chuyển trạng thái đơn sang Đã giao"
+                              className="admin-btn-action deliver-and-collect-btn"
+                              title="Xác nhận đã mang nước ra bàn và thu lại thẻ bàn vật lý"
                               disabled={updatingId === ord.id}
                               onClick={() => handleUpdateStatus(ord.id, 'delivered')}
                             >
                               {updatingId === ord.id ? (
-                                <Loader2 size={13} className="lookup-spin" />
+                                <Loader2 size={14} className="lookup-spin" />
                               ) : (
-                                <Check size={13} />
+                                <Check size={16} strokeWidth={2.6} />
                               )}
-                              <span>Đã giao</span>
+                              <span>ĐÃ GIAO & THU THẺ</span>
                             </button>
                           )
                         )}
@@ -691,7 +765,7 @@ export default function AdminDrinkOrders() {
                             onClick={() => handleUpdateStatus(ord.id, 'pending')}
                           >
                             <RotateCcw size={12} />
-                            <span>Về chờ báo</span>
+                            <span>Về chờ</span>
                           </button>
                         )}
 
