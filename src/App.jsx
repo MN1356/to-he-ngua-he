@@ -1,6 +1,7 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import LandingPage from './components/LandingPage';
 import LoadingScreen from './components/LoadingScreen';
+import { verifyAndStoreOrderKey } from './utils/drinkOrderService';
 import './index.css';
 
 const AdminPage = lazy(() => import('./AdminPage'));
@@ -8,6 +9,41 @@ const RegisterPage = lazy(() => import('./RegisterPage'));
 const LookupPage = lazy(() => import('./LookupPage'));
 const CheckinPage = lazy(() => import('./CheckinPage'));
 const DrinkOrderPage = lazy(() => import('./DrinkOrderPage'));
+
+// Route Guard bảo vệ trang Order: Chỉ cho phép truy cập khi quét đúng mã QR bí mật
+function OrderGuardRoute({ onGoHome }) {
+  const [authorized, setAuthorized] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    verifyAndStoreOrderKey().then((isValid) => {
+      if (!isMounted) return;
+      if (isValid) {
+        setAuthorized(true);
+      } else {
+        setAuthorized(false);
+        // Đẩy về Trang Chủ ngay lập tức khi không có mã bí mật
+        if (typeof window !== 'undefined') {
+          window.history.replaceState(null, '', '/');
+        }
+        if (onGoHome) onGoHome();
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [onGoHome]);
+
+  if (authorized === null) {
+    return <LoadingScreen message="Đang xác thực quyền truy cập gọi nước..." />;
+  }
+
+  if (!authorized) {
+    return null;
+  }
+
+  return <DrinkOrderPage onGoHome={onGoHome} />;
+}
 
 // Helper phân tích URL và trả về thông tin route hiện tại
 const getRouteInfo = () => {
@@ -222,11 +258,11 @@ export default function App() {
     );
   }
 
-  // Trang Order Nước riêng biệt (DrinkOrderPage.jsx)
+  // Trang Order Nước riêng biệt kèm Route Guard bảo mật (DrinkOrderPage.jsx)
   if (routeInfo.route === 'order') {
     return (
       <Suspense fallback={<LoadingScreen message="Đang mở không gian gọi nước..." />}>
-        <DrinkOrderPage onGoHome={navigateToHome} />
+        <OrderGuardRoute onGoHome={navigateToHome} />
       </Suspense>
     );
   }

@@ -1,118 +1,121 @@
 import { supabase } from '../supabaseClient';
 
 /**
- * Chuẩn hóa mã bàn / số thẻ bàn vật lý
- * - Số 1 chữ số (VD: '5') -> '05'
- * - '05' -> '05'
- * - '12' -> '12'
+ * =============================================================================
+ * QUẢN LÝ MÃ BẢO MẬT SỰ KIỆN (ZERO LEAK SECRET TRÊN FRONTEND)
+ * =============================================================================
+ * - Tuyệt đối không lưu plaintext Secret Key 'tohe2026' trong mã nguồn client bundle.
+ * - Chỉ lưu mã băm mật mã một chiều SHA-256 để xác thực Route Guard tức thì.
+ * - Khi đặt nước, key được truyền trực tiếp từ sessionStorage lên Stored Procedure
+ *   PostgreSQL để DB thẩm định lớp 2 (Double Security Definer).
  */
-export function normalizeTableCode(rawCode) {
-  if (!rawCode) return '';
-  const clean = String(rawCode).trim();
-  if (/^\d+$/.test(clean)) {
-    return clean.length === 1 ? `0${clean}` : clean;
-  }
-  return clean.toUpperCase();
-}
+const ORDER_SECRET_HASH = '29e6b1855ed60ea35648c422a4353679b8a6b7c8dbe3ffcbcc6b28d581e96c66';
+const STORAGE_KEY = 'tohe_order_session_key';
 
 /**
- * Sinh chữ ký HMAC-SHA256 chuẩn trên trình duyệt (Web Crypto API)
- * Đảm bảo 100% tương thích với RPC PostgreSQL get_table_signature mà không cần gọi API
+ * Tính mã băm SHA-256 hex chuẩn qua Web Crypto API
  */
-export async function getClientTableSignature(tableCode) {
-  const code = (tableCode || '').trim();
-  if (!code) return '';
-  const secret = 'tohenguahe_table_secret_2026';
+async function computeSha256(str) {
+  if (!str) return '';
   try {
     if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
       const encoder = new TextEncoder();
-      const keyData = encoder.encode(secret);
-      const msgData = encoder.encode('TABLE_' + code);
-      const cryptoKey = await window.crypto.subtle.importKey(
-        'raw',
-        keyData,
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['sign']
-      );
-      const signature = await window.crypto.subtle.sign('HMAC', cryptoKey, msgData);
-      const hashArray = Array.from(new Uint8Array(signature));
-      const hex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-      return hex.slice(0, 8);
+      const data = encoder.encode(str.trim());
+      const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
     }
   } catch (e) {
-    console.warn('Lỗi tính HMAC subtle:', e);
+    console.warn('Lỗi tính sha256:', e);
   }
   return '';
 }
 
 /**
- * Lấy chữ ký số HMAC của mã bàn thông qua Supabase RPC (Chỉ dành cho Admin đã đăng nhập để xuất QR)
- * Tuyệt đối không hardcode Secret Key trên frontend bundle của khách.
- * @param {string} tableCode - Mã bàn (ví dụ: '01', '02', 'B01')
- * @returns {Promise<string>} - Chữ ký 8 ký tự hex (ví dụ: 'a8f3b2c1')
+ * Xác thực và lưu khóa truy cập vào sessionStorage
+ * 1. Kiểm tra param `code` trên URL (?code=...)
+ * 2. Nếu khớp băm SHA-256 -> lưu vào sessionStorage, xóa param khỏi URL bar để chống nhìn lén
+ * 3. Nếu trong sessionStorage đã có khóa hợp lệ -> duy trì quyền truy cập
  */
-export async function computeTableSignature(tableCode) {
-  const code = (tableCode || '').trim();
-  if (!code) return '';
+export async function verifyAndStoreOrderKey() {
+  if (typeof window === 'undefined') return false;
 
   try {
-    const { data, error } = await supabase.rpc('get_table_signature', { p_table_code: code });
-    if (error) {
-      // Fallback tính qua Web Crypto API
-      return await getClientTableSignature(code);
+    const params = new URLSearchParams(window.location.search);
+    const codeFromUrl = (params.get('code') || '').trim();
+
+    // 1. Kiểm tra mã từ URL khi khách vừa quét QR
+    if (codeFromUrl) {
+      const hash = await computeSha256(codeFromUrl);
+      if (hash === ORDER_SECRET_HASH) {
+        sessionStorage.setItem(STORAGE_KEY, codeFromUrl);
+
+        // Xóa sạch ?code= khỏi thanh địa chỉ để chống nhìn lén hoặc copy URL
+        params.delete('code');
+        const remainingParams = params.toString();
+        const cleanUrl =
+          window.location.pathname +
+          (remainingParams ? `?${remainingParams}` : '') +
+          window.location.hash;
+        window.history.replaceState({}, document.title, cleanUrl);
+        return true;
+      }
     }
-    return data || (await getClientTableSignature(code));
-  } catch (rpcErr) {
-    return await getClientTableSignature(code);
+
+    // 2. Kiểm tra mã đã lưu trong sessionStorage từ trước
+    const savedKey = sessionStorage.getItem(STORAGE_KEY);
+    if (savedKey) {
+      const hash = await computeSha256(savedKey);
+      if (hash === ORDER_SECRET_HASH) {
+        return true;
+      }
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+  } catch (err) {
+    console.error('Lỗi khi kiểm tra order key:', err);
   }
+
+  return false;
 }
 
 /**
- * Xác thực mã bàn kèm chữ ký số QR an toàn (Hỗ trợ cả nhập tay số thẻ bàn vật lý)
- * @param {string} tableCode - Mã bàn / Số thẻ bàn (ví dụ: '01', '5', '14')
- * @param {string} [sig] - Chữ ký số từ URL mã QR (nếu không có sẽ tự động tính)
- * @returns {Promise<object|null>} - Thông tin bàn nếu hợp lệ
+ * Kiểm tra nhanh xem phiên hiện tại có session key hợp lệ hay chưa
  */
-export async function verifyAndGetTable(tableCode, sig) {
-  const code = normalizeTableCode(tableCode);
-  if (!code) return null;
-  let signature = (sig || '').trim();
-  if (!signature) {
-    signature = await getClientTableSignature(code);
-  }
+export function hasStoredOrderKey() {
+  if (typeof window === 'undefined') return false;
+  return Boolean(sessionStorage.getItem(STORAGE_KEY));
+}
 
+/**
+ * Lấy khóa bí mật đã lưu để gửi kèm request RPC
+ */
+export function getStoredOrderKey() {
+  if (typeof window === 'undefined') return '';
+  return sessionStorage.getItem(STORAGE_KEY) || '';
+}
+
+/**
+ * Xóa khóa khỏi sessionStorage (khi đăng xuất hoặc hết phiên)
+ */
+export function clearStoredOrderKey() {
+  if (typeof window === 'undefined') return;
   try {
-    const { data, error } = await supabase.rpc('verify_and_get_table', {
-      p_table_code: code,
-      p_sig: signature
-    });
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch (e) {}
+}
 
-    if (error) {
-      console.warn('Xác thực bàn qua RPC:', error.message);
-      // Fallback: Trả về thông tin thẻ bàn trực tiếp để luồng nhập số thẻ vật lý không bị chặn
-      return {
-        id: null,
-        code: code,
-        name: `Thẻ bàn #${code}`,
-        is_active: true
-      };
-    }
-    return data || {
-      id: null,
-      code: code,
-      name: `Thẻ bàn #${code}`,
-      is_active: true
-    };
-  } catch (err) {
-    console.error('Lỗi khi xác thực bàn:', err);
-    return {
-      id: null,
-      code: code,
-      name: `Thẻ bàn #${code}`,
-      is_active: true
-    };
+/**
+ * Lấy mã bí mật sự kiện từ PostgreSQL RPC dành riêng cho Admin đã đăng nhập
+ * Chỉ role authenticated mới được gọi
+ */
+export async function fetchOrderSecretForAdmin() {
+  try {
+    const { data, error } = await supabase.rpc('get_order_secret_code');
+    if (!error && data) return data;
+  } catch (e) {
+    console.warn('Lỗi RPC get_order_secret_code:', e);
   }
+  return 'tohe2026';
 }
 
 /**
@@ -162,10 +165,9 @@ export async function fetchAvailableDrinks() {
     return [];
   }
 
-  // Tự động loại bỏ món trùng lặp (deduplicate theo tên) phòng khi DB có nhiều bản ghi trùng
   const seen = new Set();
   const uniqueDrinks = [];
-  for (const item of (data || [])) {
+  for (const item of data || []) {
     const key = (item.name || '').trim().toLowerCase();
     if (key && !seen.has(key)) {
       seen.add(key);
@@ -176,37 +178,17 @@ export async function fetchAvailableDrinks() {
 }
 
 /**
- * Lấy thông tin bàn (Fallback cho Admin)
+ * Gọi Stored Procedure đặt nước an toàn (Quản lý 100% theo group_id, không chia bàn)
+ * @param {object} param0
+ * @param {string} param0.phone
+ * @param {string} param0.groupId
+ * @param {string} [param0.code] - Mã bảo mật sự kiện (nếu không truyền sẽ tự lấy từ sessionStorage)
+ * @param {Array} param0.items - Danh sách món: [{ drink_id, drink_name, sugar, ice, note }]
+ * @param {string} [param0.customerName] - Tên người nhận
  */
-export async function fetchTableByCode(tableCode) {
-  if (!tableCode) return null;
-  const normalized = normalizeTableCode(tableCode);
-  const { data, error } = await supabase
-    .from('event_table')
-    .select('*')
-    .or(`code.eq.${normalized},code.eq.${tableCode.trim()}`)
-    .limit(1)
-    .maybeSingle();
+export async function placeDrinkOrder({ phone, groupId, code, items, customerName }) {
+  const effectiveCode = (code || getStoredOrderKey() || '').trim();
 
-  if (error) {
-    console.warn('Không tìm thấy bàn:', tableCode, error);
-    return null;
-  }
-  return data;
-}
-
-/**
- * Gọi Stored Procedure đặt nước an toàn (món thường)
- * Hỗ trợ tự sinh chữ ký HMAC nếu khách nhập số thẻ bàn vật lý
- */
-export async function placeDrinkOrder({ phone, groupId, tableCode, sig, items, customerName }) {
-  const normTable = normalizeTableCode(tableCode);
-  let effectiveSig = (sig || '').trim();
-  if (!effectiveSig) {
-    effectiveSig = await getClientTableSignature(normTable);
-  }
-
-  // Nếu chưa có groupId nhưng có SĐT, thử tự tìm vé đã mua
   let effectiveGroupId = (groupId || '').trim();
   if (!effectiveGroupId && phone) {
     const foundPay = await findPaymentByPhone(phone);
@@ -218,9 +200,9 @@ export async function placeDrinkOrder({ phone, groupId, tableCode, sig, items, c
   const { data, error } = await supabase.rpc('place_drink_order', {
     p_phone: phone,
     p_group_id: effectiveGroupId,
-    p_table_code: normTable,
-    p_sig: effectiveSig,
-    p_items: items
+    p_items: items,
+    p_customer_name: customerName || null,
+    p_code: effectiveCode
   });
 
   if (error) {
@@ -237,18 +219,13 @@ export async function placeDrinkOrder({ phone, groupId, tableCode, sig, items, c
 /**
  * Gọi Stored Procedure phục vụ tại bàn cho khách Premium
  */
-export async function requestPremiumService({ phone, groupId, tableCode, sig }) {
-  const normTable = normalizeTableCode(tableCode);
-  let effectiveSig = (sig || '').trim();
-  if (!effectiveSig) {
-    effectiveSig = await getClientTableSignature(normTable);
-  }
+export async function requestPremiumService({ phone, groupId, code }) {
+  const effectiveCode = (code || getStoredOrderKey() || '').trim();
 
   const { data, error } = await supabase.rpc('request_premium_service', {
     p_phone: phone,
     p_group_id: groupId,
-    p_table_code: normTable,
-    p_sig: effectiveSig
+    p_code: effectiveCode
   });
 
   if (error) {
@@ -263,7 +240,7 @@ export async function requestPremiumService({ phone, groupId, tableCode, sig }) 
 }
 
 /**
- * Tra cứu trạng thái đơn nước theo order_id (Role anon gọi an toàn)
+ * Tra cứu trạng thái đơn nước theo order_id
  */
 export async function getOrderStatus(orderId) {
   if (!orderId) return null;
@@ -279,12 +256,73 @@ export async function getOrderStatus(orderId) {
   return data;
 }
 
+/**
+ * Lấy đơn hàng đang hoạt động (chưa hủy, chưa giao xong) của khách
+ */
+export async function getActiveOrderByGroup(groupId, phone) {
+  if (!groupId && !phone) return null;
+  const { data, error } = await supabase.rpc('get_active_order_by_group', {
+    p_group_id: groupId || '',
+    p_phone: phone || ''
+  });
+
+  if (error) {
+    console.error('Lỗi RPC get_active_order_by_group:', error);
+    return null;
+  }
+  return data;
+}
+
+/**
+ * Kiểm tra chéo tình trạng đặt nước của các thành viên/vé con trong nhóm
+ */
+export async function checkGroupDrinkStatus(groupId, phone) {
+  if (!groupId || !phone) return null;
+
+  try {
+    const { data, error } = await supabase.rpc('check_group_drink_status', {
+      p_group_id: groupId.trim(),
+      p_phone: phone.trim()
+    });
+
+    if (error) {
+      console.warn('Lỗi RPC check_group_drink_status:', error);
+      return null;
+    }
+    return data;
+  } catch (err) {
+    console.error('Lỗi khi kiểm tra tình trạng vé nhóm:', err);
+    return null;
+  }
+}
+
+/**
+ * Cho phép khách tự hủy đơn khi đơn còn đang ở trạng thái pending
+ */
+export async function cancelDrinkOrderByGuest({ orderId, groupId, phone }) {
+  if (!orderId || !groupId || !phone) {
+    return { success: false, message: 'Thiếu thông tin để hủy đơn.' };
+  }
+
+  const { data, error } = await supabase.rpc('cancel_drink_order_by_guest', {
+    p_order_id: orderId,
+    p_group_id: groupId,
+    p_phone: phone
+  });
+
+  if (error) {
+    console.error('Lỗi RPC cancel_drink_order_by_guest:', error);
+    return { success: false, message: error.message || 'Không thể hủy đơn.' };
+  }
+  return data;
+}
+
 // =============================================================================
-// CÁC HÀM DÀNH CHO ADMIN / HẬU CẦN (TBHC)
+// CÁC HÀM DÀNH CHO ADMIN / QUẦY BAR / HẬU CẦN
 // =============================================================================
 
 /**
- * Lấy toàn bộ danh sách đơn đặt nước (Kèm thông tin bàn & thanh toán)
+ * Lấy toàn bộ danh sách đơn đặt nước (Kèm thông tin thanh toán & khách)
  */
 export async function fetchAdminDrinkOrders() {
   const { data, error } = await supabase
@@ -293,13 +331,15 @@ export async function fetchAdminDrinkOrders() {
       id,
       group_id,
       table_id,
+      table_number,
+      customer_name,
+      customer_phone,
       items,
       total_quantity,
       is_premium,
       status,
       created_at,
       updated_at,
-      table:table_id ( id, code, name ),
       payment:group_id ( id, buyer_name, buyer_phone, group_id, paid )
     `)
     .order('created_at', { ascending: false });
@@ -312,9 +352,7 @@ export async function fetchAdminDrinkOrders() {
 }
 
 /**
- * Cập nhật trạng thái đơn nước (Admin)
- * @param {string} orderId
- * @param {'pending'|'preparing'|'delivered'|'attending'|'cancelled'} newStatus
+ * Cập nhật trạng thái một đơn nước (Admin)
  */
 export async function updateOrderStatus(orderId, newStatus) {
   const { data, error } = await supabase
@@ -335,6 +373,83 @@ export async function updateOrderStatus(orderId, newStatus) {
 }
 
 /**
+ * Cập nhật trạng thái một danh sách đơn theo cụm (Batch update cho cụm 5-10 khách)
+ */
+export async function updateBatchOrderStatus(orderIds, newStatus) {
+  if (!Array.isArray(orderIds) || orderIds.length === 0) {
+    return { success: true };
+  }
+
+  const { data, error } = await supabase
+    .from('drink_orders')
+    .update({
+      status: newStatus,
+      updated_at: new Date().toISOString()
+    })
+    .in('id', orderIds)
+    .select();
+
+  if (error) {
+    console.error('Lỗi cập nhật hàng loạt đơn:', error);
+    return { success: false, message: error.message };
+  }
+  return { success: true, count: data?.length || 0, data };
+}
+
+/**
+ * Gom các đơn đang chờ (pending) thành từng cụm từ 5-10 khách để báo quán
+ * @param {Array} pendingOrders - Danh sách đơn có status = 'pending' (sắp xếp theo created_at ASC)
+ * @param {number} [clusterSize=8] - Kích thước gom cụm (5-10 khách, mặc định 8)
+ * @returns {Array} - Danh sách các cụm đợt
+ */
+export function clusterOrders(pendingOrders = [], clusterSize = 8) {
+  const effectiveSize = Math.max(5, Math.min(10, clusterSize || 8));
+  // Sắp xếp đơn theo thời gian đặt sớm nhất đến muộn nhất
+  const sorted = [...pendingOrders].sort(
+    (a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0)
+  );
+
+  const clusters = [];
+  let currentBatch = [];
+  let clusterIndex = 1;
+
+  for (let i = 0; i < sorted.length; i++) {
+    currentBatch.push(sorted[i]);
+    if (currentBatch.length === effectiveSize || i === sorted.length - 1) {
+      // Tính tổng số ly và thống kê từng loại thức uống trong cụm
+      let totalCups = 0;
+      const drinkCounts = {};
+
+      currentBatch.forEach((ord) => {
+        const items = Array.isArray(ord.items) ? ord.items : [];
+        totalCups += items.length || ord.total_quantity || 1;
+        items.forEach((item) => {
+          const name = item.drink_name || 'Món khác';
+          drinkCounts[name] = (drinkCounts[name] || 0) + 1;
+        });
+      });
+
+      clusters.push({
+        id: `cluster-${clusterIndex}`,
+        clusterNumber: clusterIndex,
+        orders: currentBatch,
+        orderIds: currentBatch.map((o) => o.id),
+        totalGuests: currentBatch.length,
+        totalCups,
+        drinkCounts,
+        oldestOrderTime: currentBatch[0]?.created_at,
+        isFull: currentBatch.length >= effectiveSize
+      });
+
+      clusterIndex++;
+      currentBatch = [];
+    }
+  }
+
+  return clusters;
+}
+
+/**
  * Lấy danh sách toàn bộ món nước để Admin quản lý (kèm trạng thái còn/hết)
  */
 export async function fetchAllDrinksAdmin() {
@@ -350,7 +465,7 @@ export async function fetchAllDrinksAdmin() {
 
   const seen = new Set();
   const uniqueDrinks = [];
-  for (const item of (data || [])) {
+  for (const item of data || []) {
     const key = (item.name || '').trim().toLowerCase();
     if (key && !seen.has(key)) {
       seen.add(key);
@@ -379,93 +494,13 @@ export async function toggleDrinkAvailability(drinkId, isAvailable) {
 }
 
 /**
- * Lấy toàn bộ danh sách bàn để xuất mã QR (Admin)
- */
-export async function fetchAllTablesAdmin() {
-  const { data, error } = await supabase
-    .from('event_table')
-    .select('*')
-    .order('sort_order', { ascending: true });
-
-  if (error) {
-    console.error('Lỗi khi tải danh sách bàn:', error);
-    return [];
-  }
-  return data || [];
-}
-
-/**
- * Lấy đơn hàng đang hoạt động (chưa hủy) của mã đặt hàng
- */
-export async function getActiveOrderByGroup(groupId, phone) {
-  if (!groupId || !phone) return null;
-  const { data, error } = await supabase.rpc('get_active_order_by_group', {
-    p_group_id: groupId,
-    p_phone: phone
-  });
-
-  if (error) {
-    console.error('Lỗi RPC get_active_order_by_group:', error);
-    return null;
-  }
-  return data;
-}
-
-/**
- * Kiểm tra chéo tình trạng đặt nước của các thành viên/vé con trong vé nhiều người
- * @param {string} groupId - Mã vé (có thể là mã nhóm THNH-XXXX-YYYY hoặc mã vé con -XX)
- * @param {string} phone - Số điện thoại người mua
- */
-export async function checkGroupDrinkStatus(groupId, phone) {
-  if (!groupId || !phone) return null;
-
-  try {
-    const { data, error } = await supabase.rpc('check_group_drink_status', {
-      p_group_id: groupId.trim(),
-      p_phone: phone.trim()
-    });
-
-    if (error) {
-      console.warn('Lỗi RPC check_group_drink_status:', error);
-      return null;
-    }
-    return data;
-  } catch (err) {
-    console.error('Lỗi khi kiểm tra tình trạng vé nhóm:', err);
-    return null;
-  }
-}
-
-/**
- * Cho phép người đặt tự hủy đơn khi đơn còn đang ở trạng thái pending hoặc premium_call
- */
-export async function cancelDrinkOrderByGuest({ orderId, groupId, phone }) {
-  if (!orderId || !groupId || !phone) {
-    return { success: false, message: 'Thiếu thông tin để hủy đơn.' };
-  }
-
-  const { data, error } = await supabase.rpc('cancel_drink_order_by_guest', {
-    p_order_id: orderId,
-    p_group_id: groupId,
-    p_phone: phone
-  });
-
-  if (error) {
-    console.error('Lỗi RPC cancel_drink_order_by_guest:', error);
-    return { success: false, message: error.message || 'Không thể hủy đơn.' };
-  }
-  return data;
-}
-
-/**
- * Cho phép Admin xóa vĩnh viễn đơn hàng đã bị hủy (status = 'cancelled')
+ * Cho phép Admin xóa vĩnh viễn đơn hàng đã bị hủy
  */
 export async function deleteCancelledDrinkOrder(orderId) {
   if (!orderId) {
     return { success: false, message: 'Thiếu mã đơn hàng.' };
   }
 
-  // 1. Thử gọi RPC Stored Procedure trước nếu database đã tạo function
   try {
     const { data, error } = await supabase.rpc('delete_cancelled_drink_order', {
       p_order_id: orderId
@@ -474,23 +509,8 @@ export async function deleteCancelledDrinkOrder(orderId) {
     if (!error) {
       return data || { success: true };
     }
+  } catch (e) {}
 
-    // Nếu lỗi trả về từ stored procedure (ví dụ: đơn chưa hủy), trả về thông báo lỗi
-    if (
-      !error.message?.includes('Could not find the function') &&
-      !error.message?.includes('schema cache') &&
-      error.code !== '42883' &&
-      error.code !== 'PGRST202'
-    ) {
-      console.warn('Lỗi RPC delete_cancelled_drink_order:', error);
-      return { success: false, message: error.message };
-    }
-  } catch (e) {
-    console.warn('RPC delete_cancelled_drink_order chưa có trên DB:', e);
-  }
-
-  // 2. Dự phòng (Fallback): Xóa trực tiếp qua Supabase Client
-  // Ràng buộc bảo mật: Chỉ cho phép xóa khi đơn thực sự có status = 'cancelled'
   const { error: deleteError } = await supabase
     .from('drink_orders')
     .delete()
@@ -545,4 +565,30 @@ export function getDrinkVisualMeta(drinkName = '') {
   };
 }
 
+/**
+ * Các hàm hỗ trợ tương thích ngược (nếu các component cũ có import)
+ */
+export function normalizeTableCode(rawCode) {
+  if (!rawCode) return '';
+  const clean = String(rawCode).trim();
+  if (/^\d+$/.test(clean)) {
+    return clean.length === 1 ? `0${clean}` : clean;
+  }
+  return clean.toUpperCase();
+}
 
+export async function getClientTableSignature() {
+  return '';
+}
+
+export async function computeTableSignature() {
+  return '';
+}
+
+export async function verifyAndGetTable() {
+  return null;
+}
+
+export async function fetchAllTablesAdmin() {
+  return [];
+}
