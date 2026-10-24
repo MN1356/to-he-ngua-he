@@ -25,7 +25,7 @@
 - [Tính năng nổi bật](#-tính-năng-nổi-bật)
   - [1. Landing Page & Trải nghiệm tương tác](#1-landing-page--trải-nghiệm-tương-tác)
   - [2. Hệ thống Đặt vé & Mua vé thông minh](#2-hệ-thống-đặt-vé--mua-vé-thông-minh)
-  - [3. Tích hợp Thanh toán Realtime (payOS & VietQR)](#3-tích-hợp-thanh-toán-realtime-payos--vietqr)
+  - [3. Tích hợp Thanh toán Realtime (payOS & VietQR trên PayOS)](#3-tích-hợp-thanh-toán-realtime-payos--vietqr)
   - [4. Hệ thống Email Vé Điện Tử Tự Động](#4-hệ-thống-email-vé-điện-tử-tự-động)
   - [5. Tra cứu Vé (Ticket Lookup)](#5-tra-cứu-vé-ticket-lookup)
   - [6. Cổng Check-in Quét QR Sự Kiện](#6-cổng-check-in-quét-qr-sự-kiện)
