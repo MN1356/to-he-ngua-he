@@ -474,18 +474,17 @@
 
 .drink-status-stepper {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   position: relative;
-  margin: 1rem 0;
+  margin: 1.25rem 0;
 }
 
 .drink-status-stepper::before {
   content: '';
   position: absolute;
-  top: 50%;
-  left: 10%;
-  right: 10%;
+  top: 16px;
+  left: calc(100% / 6);
+  right: calc(100% / 6);
   height: 2px;
   background: var(--card-border);
   transform: translateY(-50%);
@@ -498,6 +497,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  text-align: center;
+  flex: 1;
   gap: 0.35rem;
 }
 
@@ -505,7 +506,7 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-circle);
-  background: var(--box-secondary-bg);
+  background: var(--card-bg, #ffffff);
   border: 2px solid var(--card-border);
   color: var(--text-muted);
   display: flex;
@@ -514,18 +515,21 @@
   font-size: 0.85rem;
   font-weight: 700;
   transition: all 0.2s ease;
+  box-shadow: 0 0 0 3px var(--card-bg, #ffffff);
 }
 
 .drink-step-item.active .drink-step-circle {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;
+  box-shadow: 0 0 0 3px var(--card-bg, #ffffff);
 }
 
 .drink-step-item.completed .drink-step-circle {
   background: var(--success);
   border-color: var(--success);
   color: #ffffff;
+  box-shadow: 0 0 0 3px var(--card-bg, #ffffff);
 }
 
 .drink-step-label {
@@ -804,12 +808,116 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--card-shadow);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Thanh công cụ tìm kiếm và chuyển chế độ xem của bảng */
+.admin-table-toolbar {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--card-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  background: var(--card-bg);
+}
+
+.admin-table-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  max-width: 440px;
+}
+
+.admin-table-actions-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.admin-table-mode-toggle {
+  display: inline-flex;
+  background: var(--box-secondary-bg);
+  padding: 0.2rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--card-border);
+}
+
+.admin-table-cluster-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  background: var(--box-secondary-bg);
+  border: 1px solid var(--card-border);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-sm);
+}
+
+/* Thân bảng chế độ Cụm Báo Quán */
+.admin-clusters-container {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.admin-clusters-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.admin-clusters-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 0;
+}
+
+.admin-clusters-subtitle {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--tag-bg);
+  border: 1px solid var(--tag-border);
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.admin-clusters-empty-box {
+  padding: 3rem 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  background: var(--box-secondary-bg);
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--card-border);
+}
+
+.admin-orders-empty-state {
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.88rem;
 }
 
 .admin-table-filters {
   display: flex;
   gap: 0.5rem;
-  padding: 1rem;
+  padding: 0.85rem 1.25rem;
+  background: var(--box-secondary-bg);
   border-bottom: 1px solid var(--card-border);
   flex-wrap: wrap;
 }
@@ -1274,6 +1382,31 @@
 @media (max-width: 640px) {
   .drink-order-page {
     padding: 1rem 0.75rem 3rem;
+  }
+  .admin-table-toolbar {
+    padding: 0.85rem 1rem;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-table-search-wrap {
+    max-width: 100%;
+    min-width: 100%;
+  }
+  .admin-table-actions-wrap {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .admin-clusters-container {
+    padding: 1rem 0.85rem;
+  }
+  .admin-clusters-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .admin-clusters-subtitle {
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: center;
   }
   .admin-order-row {
     flex-direction: column;
@@ -1762,6 +1895,113 @@
   color: #16a34a;
 }
 
+/* Danh sách món trong màn hình theo dõi đơn */
+.drink-tracker-items-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.drink-tracker-section-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-main);
+  display: block;
+  letter-spacing: -0.01em;
+}
+
+.drink-tracker-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.drink-tracker-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.85rem;
+  background: var(--box-secondary-bg, rgba(0, 0, 0, 0.02));
+  border: 1px solid var(--card-border, rgba(0, 0, 0, 0.06));
+  border-radius: var(--radius-sm, 10px);
+}
+
+/* Badge trạng thái riêng cho từng cốc nước */
+.drink-cup-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+
+.drink-cup-status-badge.pending {
+  background: rgba(184, 130, 25, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(184, 130, 25, 0.35);
+}
+
+.drink-cup-status-badge.preparing {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+.drink-cup-status-badge.delivered {
+  background: rgba(34, 197, 94, 0.12);
+  color: #15803d;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.drink-cup-status-badge.cancelled {
+  background: rgba(156, 163, 175, 0.12);
+  color: #6b7280;
+  border: 1px solid rgba(156, 163, 175, 0.3);
+}
+
+/* Tiến độ tổng hợp cho vé nhiều cốc */
+.drink-cups-progress-summary {
+  background: var(--box-secondary-bg, rgba(0, 0, 0, 0.02));
+  border: 1px solid var(--card-border, rgba(0, 0, 0, 0.06));
+  border-radius: var(--radius-md, 12px);
+  padding: 0.85rem 1rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.drink-cups-progress-bar-wrap {
+  height: 6px;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 0.45rem;
+}
+
+.drink-cups-progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-gold) 0%, #22c55e 100%);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.drink-cup-order-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.12rem 0.38rem;
+  border-radius: 4px;
+  background: rgba(184, 130, 25, 0.1);
+  color: var(--accent-gold);
+  border: 1px solid rgba(184, 130, 25, 0.2);
+  margin-left: 0.35rem;
+  display: inline-block;
+  vertical-align: middle;
+}
+
 /* ==============================================================================
    ADMIN: BẢNG GIÁM SÁT THẺ BÀN & THAO TÁC ĐÃ GIAO & THU THẺ
    ============================================================================== */
@@ -1999,5 +2239,159 @@
 
 .drink-item-card.locked:hover {
   opacity: 0.88;
+}
+
+/* ==============================================================================
+   MODAL XÁC NHẬN ĐƠN NƯỚC & ĐẾM NGƯỢC TIMEOUT 3S
+   ============================================================================== */
+.drink-confirm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 10, 5, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 1rem;
+  animation: fadeIn 0.2s ease;
+}
+
+.drink-confirm-modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--card-bg, #ffffff);
+  border: 1px solid var(--card-border, rgba(0, 0, 0, 0.1));
+  border-radius: var(--radius-lg, 16px);
+  padding: 1.5rem;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  color: var(--text-main);
+  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.drink-confirm-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--card-border, rgba(0, 0, 0, 0.08));
+  padding-bottom: 0.75rem;
+}
+
+.drink-confirm-modal-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.drink-confirm-modal-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.35rem;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.drink-confirm-modal-close:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-main);
+}
+
+.drink-confirm-warning-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  background: rgba(217, 119, 6, 0.1);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  border-radius: var(--radius-md, 10px);
+  padding: 0.75rem 0.9rem;
+  color: var(--text-main);
+}
+
+.drink-confirm-customer-box {
+  background: var(--box-secondary-bg, rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--card-border, rgba(0, 0, 0, 0.08));
+  border-radius: var(--radius-md, 10px);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.drink-confirm-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  gap: 0.5rem;
+}
+
+.drink-confirm-info-row .info-label {
+  color: var(--text-muted);
+}
+
+.drink-confirm-items-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.drink-confirm-items-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.drink-confirm-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.drink-confirm-item-row {
+  background: var(--box-secondary-bg, rgba(0, 0, 0, 0.02));
+  border: 1px solid var(--card-border, rgba(0, 0, 0, 0.06));
+  border-radius: var(--radius-sm, 8px);
+  padding: 0.55rem 0.75rem;
+}
+
+.drink-confirm-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--card-border, rgba(0, 0, 0, 0.08));
+}
+
+.drink-btn-locked {
+  opacity: 0.65;
+  cursor: not-allowed !important;
+  filter: grayscale(0.2);
+}
+
+@keyframes scaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 

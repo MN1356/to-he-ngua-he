@@ -178,15 +178,14 @@ export async function fetchAvailableDrinks() {
 }
 
 /**
- * Gọi Stored Procedure đặt nước an toàn (Quản lý 100% theo group_id, không chia bàn)
+ * Gọi Stored Procedure đặt nước an toàn (Quản lý 100% theo group_id)
  * @param {object} param0
  * @param {string} param0.phone
  * @param {string} param0.groupId
  * @param {string} [param0.code] - Mã bảo mật sự kiện (nếu không truyền sẽ tự lấy từ sessionStorage)
  * @param {Array} param0.items - Danh sách món: [{ drink_id, drink_name, sugar, ice, note }]
- * @param {string} [param0.customerName] - Tên người nhận
  */
-export async function placeDrinkOrder({ phone, groupId, code, items, customerName }) {
+export async function placeDrinkOrder({ phone, groupId, code, items }) {
   const effectiveCode = (code || getStoredOrderKey() || '').trim();
 
   let effectiveGroupId = (groupId || '').trim();
@@ -197,11 +196,13 @@ export async function placeDrinkOrder({ phone, groupId, code, items, customerNam
     }
   }
 
+  const cleanGroup = effectiveGroupId.trim();
+  const baseGroup = cleanGroup.length > 14 ? cleanGroup.slice(0, 14) : cleanGroup;
+
   const { data, error } = await supabase.rpc('place_drink_order', {
     p_phone: phone,
-    p_group_id: effectiveGroupId,
+    p_group_id: baseGroup,
     p_items: items,
-    p_customer_name: customerName || null,
     p_code: effectiveCode
   });
 
@@ -261,9 +262,11 @@ export async function getOrderStatus(orderId) {
  */
 export async function getActiveOrderByGroup(groupId, phone) {
   if (!groupId && !phone) return null;
+  const cleanGroup = (groupId || '').trim();
+  const baseGroup = cleanGroup.length > 14 ? cleanGroup.slice(0, 14) : cleanGroup;
   const { data, error } = await supabase.rpc('get_active_order_by_group', {
-    p_group_id: groupId || '',
-    p_phone: phone || ''
+    p_group_id: baseGroup || '',
+    p_phone: (phone || '').trim()
   });
 
   if (error) {
@@ -278,43 +281,37 @@ export async function getActiveOrderByGroup(groupId, phone) {
  */
 export async function checkGroupDrinkStatus(groupId, phone) {
   if (!groupId || !phone) return null;
+  const cleanGroup = (groupId || '').trim();
+  const baseGroup = cleanGroup.length > 14 ? cleanGroup.slice(0, 14) : cleanGroup;
+  const cleanPhone = (phone || '').trim();
 
   try {
     const { data, error } = await supabase.rpc('check_group_drink_status', {
-      p_group_id: groupId.trim(),
-      p_phone: phone.trim()
+      p_group_id: baseGroup,
+      p_phone: cleanPhone
     });
 
     if (error) {
       console.warn('Lỗi RPC check_group_drink_status:', error);
-      return null;
+      // Fallback an toàn khi RPC check_group_drink_status bị lỗi do không còn bảng event_table trong DB
+      const activeRes = await getActiveOrderByGroup(baseGroup, cleanPhone);
+      const activeOrder = activeRes?.has_order ? activeRes.order : null;
+      const totalOrdered = activeRes?.total_ordered_cups || (activeOrder && activeOrder.status !== 'cancelled'
+        ? (activeOrder.total_quantity || (Array.isArray(activeOrder.items) ? activeOrder.items.length : 0))
+        : 0);
+      return {
+        success: true,
+        ordered_cups: totalOrdered,
+        active_order: activeOrder,
+        all_items: activeRes?.all_items || (activeOrder?.items || []),
+        orders: activeRes?.orders || []
+      };
     }
     return data;
   } catch (err) {
     console.error('Lỗi khi kiểm tra tình trạng vé nhóm:', err);
     return null;
   }
-}
-
-/**
- * Cho phép khách tự hủy đơn khi đơn còn đang ở trạng thái pending
- */
-export async function cancelDrinkOrderByGuest({ orderId, groupId, phone }) {
-  if (!orderId || !groupId || !phone) {
-    return { success: false, message: 'Thiếu thông tin để hủy đơn.' };
-  }
-
-  const { data, error } = await supabase.rpc('cancel_drink_order_by_guest', {
-    p_order_id: orderId,
-    p_group_id: groupId,
-    p_phone: phone
-  });
-
-  if (error) {
-    console.error('Lỗi RPC cancel_drink_order_by_guest:', error);
-    return { success: false, message: error.message || 'Không thể hủy đơn.' };
-  }
-  return data;
 }
 
 // =============================================================================
@@ -330,10 +327,6 @@ export async function fetchAdminDrinkOrders() {
     .select(`
       id,
       group_id,
-      table_id,
-      table_number,
-      customer_name,
-      customer_phone,
       items,
       total_quantity,
       is_premium,
@@ -565,30 +558,4 @@ export function getDrinkVisualMeta(drinkName = '') {
   };
 }
 
-/**
- * Các hàm hỗ trợ tương thích ngược (nếu các component cũ có import)
- */
-export function normalizeTableCode(rawCode) {
-  if (!rawCode) return '';
-  const clean = String(rawCode).trim();
-  if (/^\d+$/.test(clean)) {
-    return clean.length === 1 ? `0${clean}` : clean;
-  }
-  return clean.toUpperCase();
-}
 
-export async function getClientTableSignature() {
-  return '';
-}
-
-export async function computeTableSignature() {
-  return '';
-}
-
-export async function verifyAndGetTable() {
-  return null;
-}
-
-export async function fetchAllTablesAdmin() {
-  return [];
-}

@@ -309,8 +309,8 @@ export default function AdminDrinkOrders() {
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       list = list.filter((ord) => {
-        const name = (ord.customer_name || ord.payment?.buyer_name || '').toLowerCase();
-        const phone = (ord.customer_phone || ord.payment?.buyer_phone || '').toLowerCase();
+        const name = (ord.payment?.buyer_name || '').toLowerCase();
+        const phone = (ord.payment?.buyer_phone || '').toLowerCase();
         const grp = (ord.group_id || '').toLowerCase();
         return name.includes(q) || phone.includes(q) || grp.includes(q);
       });
@@ -480,9 +480,9 @@ export default function AdminDrinkOrders() {
           {/* 3. KHU VỰC QUẢN LÝ ĐƠN HÀNG: CỤM BÁO QUÁN 5-10 KHÁCH & TÌM KIẾM */}
           <div className="admin-orders-table-card">
             {/* Thanh công cụ tìm kiếm và chọn chế độ xem */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem', borderBottom: '1px solid var(--card-border)', paddingBottom: '0.85rem' }}>
+            <div className="admin-table-toolbar">
               {/* Ô tìm kiếm nhanh theo Mã vé / Tên / SĐT */}
-              <div style={{ position: 'relative', flex: 1, minWidth: '220px', maxWidth: '420px' }}>
+              <div className="admin-table-search-wrap">
                 <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input
                   type="text"
@@ -504,12 +504,12 @@ export default function AdminDrinkOrders() {
               </div>
 
               {/* Chuyển đổi chế độ xem: Cụm gom món vs Danh sách */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', background: 'var(--box-secondary-bg)', padding: '0.2rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--card-border)' }}>
+              <div className="admin-table-actions-wrap">
+                <div className="admin-table-mode-toggle">
                   <button
                     type="button"
                     className={`admin-filter-btn ${viewMode === 'clusters' ? 'active' : ''}`}
-                    style={{ padding: '0.3rem 0.65rem', fontSize: '0.78rem' }}
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
                     onClick={() => setViewMode('clusters')}
                     title="Gom các đơn chờ thành từng cụm từ 5-10 khách để báo quán"
                   >
@@ -519,7 +519,7 @@ export default function AdminDrinkOrders() {
                   <button
                     type="button"
                     className={`admin-filter-btn ${viewMode === 'list' ? 'active' : ''}`}
-                    style={{ padding: '0.3rem 0.65rem', fontSize: '0.78rem' }}
+                    style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
                     onClick={() => setViewMode('list')}
                     title="Xem chi tiết từng đơn hàng riêng biệt"
                   >
@@ -530,14 +530,14 @@ export default function AdminDrinkOrders() {
 
                 {/* Tùy chỉnh kích thước cụm (5, 8, 10 khách) */}
                 {viewMode === 'clusters' && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    <span>Cụm:</span>
+                  <div className="admin-table-cluster-picker">
+                    <span style={{ fontWeight: 600 }}>Cụm:</span>
                     {[5, 8, 10].map((sz) => (
                       <button
                         key={sz}
                         type="button"
                         className={`admin-filter-btn ${clusterSize === sz ? 'active' : ''}`}
-                        style={{ padding: '0.2rem 0.45rem', fontSize: '0.75rem' }}
+                        style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
                         onClick={() => setClusterSize(sz)}
                       >
                         {sz} khách
@@ -550,23 +550,23 @@ export default function AdminDrinkOrders() {
 
             {/* CHẾ ĐỘ XEM 1: CÁC CỤM BÁO QUÁN (5-10 KHÁCH / CỤM) */}
             {viewMode === 'clusters' && !searchQuery && (
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Layers size={17} style={{ color: 'var(--accent-gold)' }} />
-                    <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              <div className="admin-clusters-container">
+                <div className="admin-clusters-header">
+                  <div className="admin-clusters-title">
+                    <Layers size={18} style={{ color: 'var(--accent-gold)' }} />
+                    <span>
                       Các Cụm Chờ Báo Quán ({pendingOrders.length} khách đang đợi • {pendingClusters.length} cụm)
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <span className="admin-clusters-subtitle">
                     Cứ 5-10 khách gom thành 1 cụm để đọc số lượng cho quầy pha chế
                   </span>
                 </div>
 
                 {pendingClusters.length === 0 ? (
-                  <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem', background: 'var(--box-secondary-bg)', borderRadius: 'var(--radius-md)' }}>
-                    <Coffee size={32} style={{ margin: '0 auto 0.5rem', opacity: 0.5 }} />
-                    <p style={{ margin: 0 }}>Hiện không có đơn nào đang chờ báo quán.</p>
+                  <div className="admin-clusters-empty-box">
+                    <Coffee size={36} style={{ margin: '0 auto 0.65rem', opacity: 0.5, color: 'var(--accent-gold)' }} />
+                    <p style={{ margin: 0, fontWeight: 500 }}>Hiện không có đơn nào đang chờ báo quán.</p>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -651,11 +651,11 @@ export default function AdminDrinkOrders() {
                                     <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>#{idx + 1}</span>
                                     <code className="admin-order-group-code">{ord.group_id || 'THNH-GUEST'}</code>
                                     <strong style={{ color: 'var(--text-main)' }}>
-                                      {ord.customer_name || ord.payment?.buyer_name || 'Khách'}
+                                      {ord.payment?.buyer_name || 'Khách'}
                                     </strong>
-                                    {(ord.customer_phone || ord.payment?.buyer_phone) && (
+                                    {ord.payment?.buyer_phone && (
                                       <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
-                                        • {ord.customer_phone || ord.payment?.buyer_phone}
+                                        • {ord.payment?.buyer_phone}
                                       </span>
                                     )}
                                     <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
@@ -697,7 +697,7 @@ export default function AdminDrinkOrders() {
             {(viewMode === 'list' || searchQuery) && (
               <>
                 {/* Bộ lọc trạng thái */}
-                <div className="admin-table-filters" style={{ marginBottom: '0.85rem' }}>
+                <div className="admin-table-filters">
                   <button
                     type="button"
                     className={`admin-filter-btn ${statusFilter === 'active' ? 'active' : ''}`}
@@ -744,8 +744,11 @@ export default function AdminDrinkOrders() {
 
                 {/* Danh sách các đơn */}
                 {filteredOrders.length === 0 ? (
-                  <div style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                    {searchQuery ? `Không tìm thấy đơn nào khớp với "${searchQuery}".` : 'Không có đơn hàng nào trong mục này.'}
+                  <div className="admin-orders-empty-state">
+                    <Coffee size={36} style={{ margin: '0 auto 0.65rem', opacity: 0.45, color: 'var(--accent-gold)' }} />
+                    <p style={{ margin: 0, fontWeight: 500 }}>
+                      {searchQuery ? `Không tìm thấy đơn nào khớp với "${searchQuery}".` : 'Không có đơn hàng nào trong mục này.'}
+                    </p>
                   </div>
                 ) : (
                   <div className="admin-orders-list">
@@ -773,21 +776,21 @@ export default function AdminDrinkOrders() {
                                 }}
                               >
                                 <span style={{ fontSize: '0.62rem', fontWeight: 800, letterSpacing: '0.06em', opacity: 0.9 }}>
-                                  MÃ VÉ
+                                  
                                 </span>
                                 <span style={{ fontSize: '0.95rem', fontWeight: 800, fontFamily: 'monospace' }}>
-                                  {ord.group_id ? ord.group_id.slice(-9) : 'GUEST'}
+                                  {ord.group_id || 'GUEST'}
                                 </span>
                               </div>
 
                               <div className="admin-order-customer-details">
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                                   <strong style={{ fontSize: '1rem', color: 'var(--text-main)' }}>
-                                    {ord.customer_name || ord.payment?.buyer_name || 'Khách tại quầy'}
+                                    {ord.payment?.buyer_name || 'Khách tại quầy'}
                                   </strong>
-                                  {(ord.customer_phone || ord.payment?.buyer_phone) && (
+                                  {ord.payment?.buyer_phone && (
                                     <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                                      • {ord.customer_phone || ord.payment?.buyer_phone}
+                                      • {ord.payment?.buyer_phone}
                                     </span>
                                   )}
                                   {ord.group_id && (
@@ -1030,10 +1033,10 @@ export default function AdminDrinkOrders() {
           <div className="qr-header-bar qr-no-print" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
             <div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
-                Mã QR Gọi Nước Duy Nhất (Standee Sự Kiện)
+                Mã QR Gọi Nước Duy Nhất
               </h3>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0.2rem 0 0' }}>
-                Không cần in 20 mã riêng cho 20 bàn nữa. Chỉ cần in 1 mẫu standee này đặt tại bàn hoặc quầy bar.
+                Hãy in mã này để phục vụ đặt nước chung cho cả sự kiện.
               </p>
             </div>
 

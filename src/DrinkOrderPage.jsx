@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Coffee,
   CheckCircle2,
@@ -34,7 +34,6 @@ import {
   placeDrinkOrder,
   getOrderStatus,
   getActiveOrderByGroup,
-  cancelDrinkOrderByGuest,
   getDrinkVisualMeta,
   checkGroupDrinkStatus,
   getStoredOrderKey,
@@ -112,6 +111,9 @@ export default function DrinkOrderPage({ onGoHome }) {
   const [isCachedSession, setIsCachedSession] = useState(Boolean(initialSaved?.data));
   const [cachedInfo, setCachedInfo] = useState(initialSaved);
 
+  const hasAutoLoadedRef = useRef(false);
+  const isManualChangeTicketRef = useRef(false);
+
   // 2. Thực đơn & Chọn món
   const [drinks, setDrinks] = useState([]);
   const [drinksLoading, setDrinksLoading] = useState(true);
@@ -121,8 +123,30 @@ export default function DrinkOrderPage({ onGoHome }) {
 
   // 3. Theo dõi đơn Live
   const [activeOrder, setActiveOrder] = useState(null);
+  const [allGroupItems, setAllGroupItems] = useState([]);
   const [groupDrinkStatus, setGroupDrinkStatus] = useState(null);
+  const [groupOrders, setGroupOrders] = useState([]);
   const [isOrderingMore, setIsOrderingMore] = useState(false);
+
+  // 4. Modal xác nhận đơn hàng với Timeout đếm ngược 3s
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [confirmCountdown, setConfirmCountdown] = useState(3);
+
+  // Hiệu ứng đếm ngược 3s khi mở Modal xác nhận
+  useEffect(() => {
+    if (!showConfirmModal) return;
+    setConfirmCountdown(3);
+    const timer = setInterval(() => {
+      setConfirmCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [showConfirmModal]);
 
   // Tải danh mục đồ uống
   useEffect(() => {
@@ -130,6 +154,22 @@ export default function DrinkOrderPage({ onGoHome }) {
       setDrinks(list);
       setDrinksLoading(false);
     });
+  }, []);
+
+  // Helper cập nhật dữ liệu đơn nước của nhóm từ kết quả getActiveOrderByGroup
+  const applyActiveOrderResponse = useCallback((activeRes) => {
+    if (activeRes?.has_order && activeRes.order) {
+      setActiveOrder(activeRes.order);
+      localStorage.setItem('tohe_active_order_id', activeRes.order.id);
+      if (Array.isArray(activeRes.orders) && activeRes.orders.length > 0) {
+        setGroupOrders(activeRes.orders);
+      }
+      if (Array.isArray(activeRes.all_items) && activeRes.all_items.length > 0) {
+        setAllGroupItems(activeRes.all_items);
+      } else if (Array.isArray(activeRes.order.items)) {
+        setAllGroupItems(activeRes.order.items);
+      }
+    }
   }, []);
 
   // Cập nhật tình trạng kiểm tra chéo hạn mức các vé trong nhóm
@@ -141,6 +181,12 @@ export default function DrinkOrderPage({ onGoHome }) {
       const res = await checkGroupDrinkStatus(targetGrp, targetPhone);
       if (res?.success) {
         setGroupDrinkStatus(res);
+        if (Array.isArray(res.orders) && res.orders.length > 0) {
+          setGroupOrders(res.orders);
+        }
+        if (Array.isArray(res.all_items) && res.all_items.length > 0) {
+          setAllGroupItems(res.all_items);
+        }
         return res;
       }
       return null;
@@ -203,6 +249,7 @@ export default function DrinkOrderPage({ onGoHome }) {
   const applyLoadedTicket = useCallback(
     async (info) => {
       if (!info) return;
+      isManualChangeTicketRef.current = false;
       const targetPhone = (info.phone || '').trim();
       const targetGroup = (info.groupId || '').trim();
 
@@ -220,12 +267,7 @@ export default function DrinkOrderPage({ onGoHome }) {
         const effectiveGrp = targetGroup || info.data.group_id;
         if (effectiveGrp && targetPhone) {
           refreshGroupStatus(effectiveGrp, targetPhone);
-          getActiveOrderByGroup(effectiveGrp, targetPhone).then((activeRes) => {
-            if (activeRes?.has_order && activeRes.order) {
-              setActiveOrder(activeRes.order);
-              localStorage.setItem('tohe_active_order_id', activeRes.order.id);
-            }
-          });
+          getActiveOrderByGroup(effectiveGrp, targetPhone).then(applyActiveOrderResponse);
         }
         return;
       }
@@ -251,12 +293,7 @@ export default function DrinkOrderPage({ onGoHome }) {
             setHasWorkshopTicket(true);
             setIsCachedSession(true);
             refreshGroupStatus(effectiveGrp, targetPhone);
-            getActiveOrderByGroup(effectiveGrp, targetPhone).then((activeRes) => {
-              if (activeRes?.has_order && activeRes.order) {
-                setActiveOrder(activeRes.order);
-                localStorage.setItem('tohe_active_order_id', activeRes.order.id);
-              }
-            });
+            getActiveOrderByGroup(effectiveGrp, targetPhone).then(applyActiveOrderResponse);
           }
         } else {
           setLookupLoading(false);
@@ -266,14 +303,17 @@ export default function DrinkOrderPage({ onGoHome }) {
     [refreshGroupStatus]
   );
 
-  // Tự động tìm và nạp từ localStorage khi mount
+  // Tự động tìm và nạp từ localStorage CHỈ MỘT LẦN DUY NHẤT khi mount ban đầu
   useEffect(() => {
+    if (hasAutoLoadedRef.current || isManualChangeTicketRef.current) return;
+    hasAutoLoadedRef.current = true;
     const saved = getTicketFromLocalStorage();
     if (saved) {
       setCachedInfo(saved);
       applyLoadedTicket(saved);
     }
-  }, [getTicketFromLocalStorage, applyLoadedTicket]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Khôi phục đơn hàng đang theo dõi nếu khách F5 trang
   useEffect(() => {
@@ -283,6 +323,9 @@ export default function DrinkOrderPage({ onGoHome }) {
         getOrderStatus(savedOrderId).then((res) => {
           if (res?.success) {
             setActiveOrder(res);
+            if (res.group_id) {
+              getActiveOrderByGroup(res.group_id, res.customer_phone || '').then(applyActiveOrderResponse);
+            }
           }
         });
       }
@@ -291,24 +334,49 @@ export default function DrinkOrderPage({ onGoHome }) {
 
   // Lắng nghe Realtime WebSocket đơn hàng của khách
   useEffect(() => {
-    if (!activeOrder?.id) return;
+    const cleanGroup = (groupId || activeOrder?.group_id || '').trim();
+    const baseGroup = cleanGroup.length > 14 ? cleanGroup.slice(0, 14) : cleanGroup;
+    if (!activeOrder?.id && !baseGroup) return;
+
+    const channelName = baseGroup
+      ? `live-guest-group-${baseGroup}`
+      : `live-guest-order-${activeOrder?.id}`;
+
+    const channelFilter = baseGroup
+      ? `group_id=eq.${baseGroup}`
+      : `id=eq.${activeOrder?.id}`;
 
     const channel = supabase
-      .channel(`live-guest-order-${activeOrder.id}`)
+      .channel(channelName)
       .on(
         'postgres_changes',
         {
           event: 'UPDATE',
           schema: 'public',
           table: 'drink_orders',
-          filter: `id=eq.${activeOrder.id}`
+          filter: channelFilter
         },
         (payload) => {
           if (payload.new) {
-            setActiveOrder((prev) => ({
-              ...prev,
-              ...payload.new
-            }));
+            setActiveOrder((prev) => {
+              if (prev && prev.id === payload.new.id) {
+                return { ...prev, ...payload.new };
+              }
+              return prev;
+            });
+
+            setGroupOrders((prev) => {
+              if (!prev || prev.length === 0) return [payload.new];
+              const exists = prev.some((o) => o.id === payload.new.id);
+              if (exists) {
+                return prev.map((o) => (o.id === payload.new.id ? { ...o, ...payload.new } : o));
+              }
+              return [...prev, payload.new];
+            });
+
+            if (baseGroup && phone) {
+              refreshGroupStatus(baseGroup, phone);
+            }
           }
         }
       )
@@ -317,7 +385,7 @@ export default function DrinkOrderPage({ onGoHome }) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [activeOrder?.id]);
+  }, [activeOrder?.id, activeOrder?.group_id, groupId, phone, refreshGroupStatus]);
 
   // Đăng nhập / Kiểm tra vé theo hàm order_lookup (lookupPayment)
   const handleVerifyTicket = async (e) => {
@@ -326,6 +394,11 @@ export default function DrinkOrderPage({ onGoHome }) {
 
     if (!phone) {
       setLookupError('Vui lòng nhập Số điện thoại đã đăng ký vé.');
+      return;
+    }
+
+    if (!groupId) {
+      setLookupError('Vui lòng nhập Mã tra cứu vé THNH-XXXX-XXXX.');
       return;
     }
 
@@ -353,6 +426,7 @@ export default function DrinkOrderPage({ onGoHome }) {
     setLookupLoading(false);
 
     if (data) {
+      isManualChangeTicketRef.current = false;
       setTicketData(data);
       if (data.buyer_name && !customerName) {
         setCustomerName(data.buyer_name);
@@ -361,44 +435,143 @@ export default function DrinkOrderPage({ onGoHome }) {
       await refreshGroupStatus(effectiveGroup, phone);
 
       // Kiểm tra xem mã vé này có đơn nước nào đang mở không
-      getActiveOrderByGroup(effectiveGroup, phone).then((activeRes) => {
-        if (activeRes?.has_order && activeRes.order) {
-          setActiveOrder(activeRes.order);
-          localStorage.setItem('tohe_active_order_id', activeRes.order.id);
-        }
-      });
+      getActiveOrderByGroup(effectiveGroup, phone).then(applyActiveOrderResponse);
     }
   };
 
-  // Đăng xuất vé hiện tại để đổi sang vé khác
+  // Đổi mã vé: Mở khóa form cho phép nhập / sửa tiếp thông tin vé
   const handleLogoutTicket = () => {
+    isManualChangeTicketRef.current = true;
     setTicketData(null);
     setHasWorkshopTicket(false);
     setIsCachedSession(false);
-    setCustomerName('');
-    setPhone('');
-    setGroupId('');
+    setCachedInfo(null);
     setActiveOrder(null);
     setGroupDrinkStatus(null);
+    setGroupOrders([]);
+    setAllGroupItems([]);
     setOrderItems({});
+    setLookupError('');
+    // Giữ nguyên SĐT và Mã vé hiện tại trong state để khách có thể tiếp tục chỉnh sửa thay vì phải gõ lại từ đầu
+    // Đồng thời xóa các key lưu trữ cũ để không bị auto-lookup đè lại
     try {
       localStorage.removeItem('cached_payment_lookup');
       localStorage.removeItem('tohe_active_order_id');
+      localStorage.removeItem('tohe_pending_order');
+      localStorage.removeItem('tohe_recent_phone');
+      localStorage.removeItem('tohe_recent_group_id');
     } catch (e) {}
   };
 
+  // Danh sách toàn bộ các món thực tế đã đặt trong nhóm (kể cả đặt qua nhiều đợt)
+  const itemsToDisplay = (allGroupItems && allGroupItems.length > 0)
+    ? allGroupItems
+    : (activeOrder?.items || []);
+
+  const totalItemsCount = itemsToDisplay.length;
+
   // Tính toán số ly được phép đặt
+  const activeOrderQuantity =
+    activeOrder && activeOrder.status !== 'cancelled'
+      ? (activeOrder.total_quantity || (Array.isArray(activeOrder.items) ? activeOrder.items.length : 0))
+      : 0;
+
   const totalQuota =
     groupDrinkStatus?.total_quota ||
     ticketData?.plan?.drink ||
     ticketData?.registrations?.length ||
-    99;
-  const orderedCount = groupDrinkStatus?.ordered_count || 0;
-  const remainingQuota =
-    groupDrinkStatus?.remaining_quota !== undefined
-      ? groupDrinkStatus.remaining_quota
-      : Math.max(0, totalQuota - orderedCount);
+    (ticketData ? 1 : 99);
+
+  // Danh sách từng cốc với đầy đủ thông tin trạng thái & đợt đặt
+  const cupsList = useMemo(() => {
+    // 1. Nếu có groupOrders từ DB
+    if (groupOrders && groupOrders.length > 0) {
+      const list = [];
+      groupOrders.forEach((ord, orderIdx) => {
+        const orderStatus = ord.status || 'pending';
+        const items = Array.isArray(ord.items) ? ord.items : [];
+        items.forEach((it) => {
+          list.push({
+            ...it,
+            orderId: ord.id,
+            orderIndex: orderIdx + 1,
+            totalOrders: groupOrders.length,
+            status: it.status || orderStatus,
+            createdAt: ord.created_at
+          });
+        });
+      });
+      if (list.length > 0) return list;
+    }
+
+    // 2. Nếu chỉ có activeOrder hoặc allGroupItems
+    if (activeOrder) {
+      const items = Array.isArray(allGroupItems) && allGroupItems.length > 0
+        ? allGroupItems
+        : (Array.isArray(activeOrder.items) ? activeOrder.items : []);
+      return items.map((it) => ({
+        ...it,
+        orderId: activeOrder.id,
+        orderIndex: 1,
+        totalOrders: 1,
+        status: it.status || activeOrder.status || 'pending',
+        createdAt: activeOrder.created_at
+      }));
+    }
+
+    return [];
+  }, [groupOrders, activeOrder, allGroupItems]);
+
+  // Xác định chế độ 1 cốc: nếu gói vé chỉ có 1 nước VÀ số cốc đã đặt <= 1 -> Giữ nguyên giao diện như hiện tại
+  const isSingleCupMode = totalQuota === 1 || (cupsList.length <= 1 && totalQuota <= 1);
+
+  const orderedCount = Math.max(
+    groupDrinkStatus?.ordered_cups ?? 0,
+    totalItemsCount,
+    cupsList.length,
+    activeOrderQuantity
+  );
+
+  const remainingQuota = ticketData
+    ? (groupDrinkStatus?.remaining_quota !== undefined
+        ? Math.min(groupDrinkStatus.remaining_quota, Math.max(0, totalQuota - orderedCount))
+        : Math.max(0, totalQuota - orderedCount))
+    : 99;
+
   const allowedDrinks = ticketData ? (isOrderingMore ? remainingQuota : remainingQuota || 1) : 99;
+
+  // Helper render badge trạng thái cho từng cốc nước
+  const renderCupStatusBadge = (status) => {
+    if (status === 'delivered') {
+      return (
+        <span className="drink-cup-status-badge delivered">
+          <CheckCircle2 size={13} />
+          <span>Đã giao nước</span>
+        </span>
+      );
+    }
+    if (status === 'preparing') {
+      return (
+        <span className="drink-cup-status-badge preparing">
+          <Coffee size={13} />
+          <span>Đang pha chế</span>
+        </span>
+      );
+    }
+    if (status === 'cancelled') {
+      return (
+        <span className="drink-cup-status-badge cancelled">
+          <span>Đã hủy</span>
+        </span>
+      );
+    }
+    return (
+      <span className="drink-cup-status-badge pending">
+        <Clock size={13} />
+        <span>Tiếp nhận</span>
+      </span>
+    );
+  };
 
   // Tính tổng số ly khách đang chọn trong giỏ
   const selectedTotalCount = Object.values(orderItems).reduce(
@@ -455,8 +628,8 @@ export default function DrinkOrderPage({ onGoHome }) {
     });
   };
 
-  // Gửi đơn đặt nước
-  const handleSubmitOrder = async () => {
+  // Mở modal xác nhận trước khi gửi đơn (đếm ngược 3s chống bấm nhầm)
+  const handleOpenConfirmModal = () => {
     if (!ticketData) {
       setSubmitError('Vui lòng đăng nhập vé của bạn ở Bước 1 trước khi gửi đơn.');
       const loginElem = document.getElementById('drink-login-section');
@@ -467,8 +640,20 @@ export default function DrinkOrderPage({ onGoHome }) {
       setSubmitError('Vui lòng chọn ít nhất 1 món nước.');
       return;
     }
-    if (!phone && !customerName) {
-      setSubmitError('Vui lòng nhập Họ tên hoặc Số điện thoại để nhận nước tại bàn.');
+    setSubmitError('');
+    setShowConfirmModal(true);
+  };
+
+  // Gửi đơn đặt nước
+  const handleSubmitOrder = async () => {
+    if (!ticketData) {
+      setSubmitError('Vui lòng đăng nhập vé của bạn ở Bước 1 trước khi gửi đơn.');
+      const loginElem = document.getElementById('drink-login-section');
+      if (loginElem) loginElem.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (selectedTotalCount === 0) {
+      setSubmitError('Vui lòng chọn ít nhất 1 món nước.');
       return;
     }
 
@@ -489,11 +674,10 @@ export default function DrinkOrderPage({ onGoHome }) {
     });
 
     const res = await placeDrinkOrder({
-      phone: phone || '0900000000',
-      groupId: groupId || null,
+      phone: phone || ticketData?.buyer_phone || '0900000000',
+      groupId: groupId || ticketData?.group_id || null,
       code: getStoredOrderKey(),
-      items: itemsPayload,
-      customerName: customerName || 'Khách tham gia'
+      items: itemsPayload
     });
 
     setSubmitLoading(false);
@@ -505,37 +689,26 @@ export default function DrinkOrderPage({ onGoHome }) {
         group_id: res.group_id || groupId,
         items: itemsPayload,
         total_quantity: itemsPayload.length,
-        customer_name: customerName,
-        customer_phone: phone,
         created_at: new Date().toISOString()
       };
       setActiveOrder(newOrder);
+      setGroupOrders((prev) => {
+        const filtered = (prev || []).filter((o) => o.id !== newOrder.id);
+        return [...filtered, newOrder];
+      });
+      setAllGroupItems((prev) => [...prev, ...itemsPayload]);
       localStorage.setItem('tohe_active_order_id', res.order_id);
       setIsOrderingMore(false);
       setOrderItems({});
-      if (groupId) {
-        await refreshGroupStatus(groupId, phone);
+      setShowConfirmModal(false);
+
+      const effectiveGrp = res.group_id || groupId;
+      if (effectiveGrp) {
+        refreshGroupStatus(effectiveGrp, phone);
+        getActiveOrderByGroup(effectiveGrp, phone).then(applyActiveOrderResponse);
       }
     } else {
       setSubmitError(res?.message || 'Đã có lỗi xảy ra khi gửi đơn.');
-    }
-  };
-
-  // Khách bấm hủy đơn khi còn chờ
-  const handleCancelOrder = async () => {
-    if (!activeOrder?.id) return;
-    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn nước này không?')) return;
-    const res = await cancelDrinkOrderByGuest({
-      orderId: activeOrder.id,
-      groupId: groupId || activeOrder.group_id || 'DEFAULT',
-      phone: phone || activeOrder.customer_phone || activeOrder.phone || '0900000000'
-    });
-    if (res?.success) {
-      setActiveOrder(null);
-      localStorage.removeItem('tohe_active_order_id');
-      alert('Đã hủy đơn thành công. Bạn có thể chọn lại món.');
-    } else {
-      alert(res?.message || 'Không thể hủy đơn.');
     }
   };
 
@@ -547,24 +720,46 @@ export default function DrinkOrderPage({ onGoHome }) {
     const isCompleted = currentStatus === 'delivered';
     const isPreparing = currentStatus === 'preparing';
 
+    // Thống kê tiến độ cho trường hợp nhiều cốc
+    const totalCups = cupsList.length;
+    const deliveredCups = cupsList.filter((c) => c.status === 'delivered').length;
+    const preparingCups = cupsList.filter((c) => c.status === 'preparing').length;
+    const pendingCups = cupsList.filter((c) => c.status === 'pending' || !c.status).length;
+    const allDelivered = totalCups > 0 && deliveredCups === totalCups;
+    const hasPreparing = preparingCups > 0;
+    const progressPercent = totalCups > 0 ? Math.round((deliveredCups / totalCups) * 100) : 0;
+
+    const handleRefreshStatus = async () => {
+      const targetGrp = groupId || activeOrder?.group_id;
+      const targetPhone = phone;
+      if (activeOrder?.id) {
+        const res = await getOrderStatus(activeOrder.id);
+        if (res?.success) setActiveOrder((prev) => ({ ...prev, ...res }));
+      }
+      if (targetGrp && targetPhone) {
+        refreshGroupStatus(targetGrp, targetPhone);
+        getActiveOrderByGroup(targetGrp, targetPhone).then(applyActiveOrderResponse);
+      }
+    };
+
     return (
       <div className="drink-order-page">
         <div className="drink-order-container">
           <header className="drink-order-header">
             <img src="/to-he-mascot-run.webp" alt="Tò He" className="drink-order-brand-logo" />
             <h1 className="drink-order-title">Workshop Tò He Ngựa Hé</h1>
-            <p className="drink-order-subtitle">Tiến độ pha chế & Nhận nước tại bàn</p>
+            <p className="drink-order-subtitle">Tra cứu tình trạng đơn nước uống</p>
           </header>
 
           <div className="drink-tracker-card">
             {/* Hero nhận diện theo Mã vé group_id */}
             <div className="drink-physical-card-hero" style={{ background: 'linear-gradient(135deg, rgba(184, 130, 25, 0.15) 0%, rgba(199, 81, 41, 0.15) 100%)' }}>
-              <span className="hero-tag-label">MÃ VÉ ĐẶT NƯỚC</span>
+              <span className="hero-tag-label">MÃ VÉ</span>
               <span className="hero-tag-number" style={{ fontSize: '1.75rem', fontFamily: 'monospace', letterSpacing: '0.04em' }}>
                 {activeOrder.group_id || groupId || 'THNH-GUEST'}
               </span>
               <span className="hero-tag-sub">
-                Người nhận: <strong>{customerName || activeOrder.customer_name || 'Khách tham gia'}</strong> {phone && `• ${phone}`}
+                Người đặt vé: <strong>{ticketData?.buyer_name || 'Khách tham gia'}</strong> {phone && `• ${phone}`}
               </span>
             </div>
 
@@ -579,138 +774,243 @@ export default function DrinkOrderPage({ onGoHome }) {
                 type="button"
                 className="drink-btn-secondary"
                 style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem' }}
-                onClick={() => {
-                  if (activeOrder?.id) {
-                    getOrderStatus(activeOrder.id).then((res) => {
-                      if (res?.success) setActiveOrder((prev) => ({ ...prev, ...res }));
-                    });
-                  }
-                }}
+                onClick={handleRefreshStatus}
               >
                 <RefreshCw size={13} />
                 <span>Cập nhật</span>
               </button>
             </div>
 
-            {/* Stepper trạng thái đơn: Tiếp nhận -> Đang pha chế (Đã báo quán) -> Đã giao nước */}
-            <div className="drink-status-stepper">
-              <div
-                className={`drink-step-item ${currentStatus !== 'cancelled' ? 'active' : ''} ${
-                  ['preparing', 'delivered'].includes(currentStatus) ? 'completed' : ''
-                }`}
-              >
-                <div className="drink-step-circle">
-                  {['preparing', 'delivered'].includes(currentStatus) ? <Check size={16} /> : 1}
-                </div>
-                <span className="drink-step-label">Tiếp nhận</span>
-              </div>
+            {/* PHÂN NHÁNH 1: NẾU VÉ CHỈ CÓ 1 NƯỚC -> GIỮ NGUYÊN GIAO DIỆN HIỆN TẠI */}
+            {isSingleCupMode ? (
+              <>
+                {/* Stepper trạng thái đơn 1 ly: Tiếp nhận -> Đang pha chế (Đã báo quán) -> Đã giao nước */}
+                <div className="drink-status-stepper">
+                  <div
+                    className={`drink-step-item ${currentStatus !== 'cancelled' ? 'active' : ''} ${
+                      ['preparing', 'delivered'].includes(currentStatus) ? 'completed' : ''
+                    }`}
+                  >
+                    <div className="drink-step-circle">
+                      {['preparing', 'delivered'].includes(currentStatus) ? <Check size={16} /> : 1}
+                    </div>
+                    <span className="drink-step-label">Tiếp nhận</span>
+                  </div>
 
-              <div
-                className={`drink-step-item ${isPreparing ? 'active' : ''} ${
-                  isCompleted ? 'completed' : ''
-                }`}
-              >
-                <div className="drink-step-circle">
-                  {isCompleted ? <Check size={16} /> : 2}
-                </div>
-                <span className="drink-step-label">Đang pha chế</span>
-              </div>
+                  <div
+                    className={`drink-step-item ${isPreparing ? 'active' : ''} ${
+                      isCompleted ? 'completed' : ''
+                    }`}
+                  >
+                    <div className="drink-step-circle">
+                      {isCompleted ? <Check size={16} /> : 2}
+                    </div>
+                    <span className="drink-step-label">Đang pha chế</span>
+                  </div>
 
-              <div className={`drink-step-item ${isCompleted ? 'active completed' : ''}`}>
-                <div className="drink-step-circle">
-                  {isCompleted ? <Check size={16} /> : 3}
-                </div>
-                <span className="drink-step-label">Đã giao nước</span>
-              </div>
-            </div>
-
-            {/* Banner trạng thái chi tiết */}
-            {isCompleted ? (
-              <div className="drink-tracker-alert success">
-                <CheckCircle2 size={22} style={{ flexShrink: 0 }} />
-                <div>
-                  <strong>Đã hoàn thành! Mời bạn thưởng thức nước</strong>
-                  <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
-                    Đơn nước của bạn đã được pha chế và giao xong. Chúc bạn có những phút giây thật vui và sáng tạo tại workshop Tò He!
+                  <div className={`drink-step-item ${isCompleted ? 'active completed' : ''}`}>
+                    <div className="drink-step-circle">
+                      {isCompleted ? <Check size={16} /> : 3}
+                    </div>
+                    <span className="drink-step-label">Đã giao nước</span>
                   </div>
                 </div>
-              </div>
-            ) : isPreparing ? (
-              <div className="drink-tracker-alert preparing">
-                <Coffee size={22} style={{ flexShrink: 0 }} />
-                <div>
-                  <strong>Đơn đã được gom báo quán & Đang pha chế...</strong>
-                  <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
-                    Quầy đang chuẩn bị đồ uống theo cụm đợt. Khi nước pha xong, nhân viên sẽ mang nước tới tận bàn cho bạn!
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="drink-tracker-alert pending">
-                <Clock size={22} style={{ flexShrink: 0 }} />
-                <div>
-                  <strong>Đã nhận đơn đặt nước!</strong>
-                  <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
-                    Đơn của bạn đang trong hàng chờ gom cụm để báo quầy pha chế. Xin vui lòng đợi trong giây lát!
-                  </div>
-                </div>
-              </div>
-            )}
 
-            {/* Chi tiết danh sách món trong đơn */}
-            <div className="drink-tracker-items-section">
-              <span className="drink-tracker-section-title">Chi tiết món đã đặt</span>
-              <div className="drink-tracker-items-list">
-                {activeOrder.items?.map((it, idx) => {
-                  const meta = getDrinkVisualMeta(it.drink_name);
-                  return (
-                    <div key={idx} className="drink-tracker-item-row">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span className={`drink-item-badge ${meta.className}`}>
-                          {meta.icon}
-                        </span>
-                        <div>
-                          <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.9rem' }}>
-                            {it.drink_name}
-                          </span>
-                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                            {it.sugar || '100%'} đường • {it.ice || 'Bình thường'}
-                            {it.note && ` • [${it.note}]`}
-                          </div>
-                        </div>
+                {/* Banner trạng thái chi tiết 1 ly */}
+                {isCompleted ? (
+                  <div className="drink-tracker-alert success">
+                    <CheckCircle2 size={22} style={{ flexShrink: 0 }} />
+                    <div>
+                      <strong>Đã hoàn thành! Mời bạn thưởng thức nước</strong>
+                      <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                        Đơn nước của bạn đã được pha chế và giao xong. Chúc bạn có những phút giây thật vui và sáng tạo tại workshop Tò He!
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
+                ) : isPreparing ? (
+                  <div className="drink-tracker-alert preparing">
+                    <Coffee size={22} style={{ flexShrink: 0 }} />
+                    <div>
+                      <strong>Đơn đã được gom báo quán & Đang pha chế...</strong>
+                      <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                        Quầy đang chuẩn bị đồ uống theo cụm đợt. Khi nước pha xong, nhân viên sẽ mang nước tới tận bàn cho bạn!
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="drink-tracker-alert pending">
+                    <Clock size={22} style={{ flexShrink: 0 }} />
+                    <div>
+                      <strong>Đã nhận đơn đặt nước!</strong>
+                      <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                        Đơn của bạn đang trong hàng chờ gom cụm để báo quầy pha chế. Xin vui lòng đợi trong giây lát!
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Chi tiết món trong đơn (1 ly giữ nguyên không gắn badge trạng thái lặp lại) */}
+                <div className="drink-tracker-items-section">
+                  <span className="drink-tracker-section-title">
+                    Chi tiết món đã đặt ({itemsToDisplay.length} ly)
+                  </span>
+                  <div className="drink-tracker-items-list">
+                    {itemsToDisplay.map((it, idx) => {
+                      const meta = getDrinkVisualMeta(it.drink_name);
+                      return (
+                        <div key={idx} className="drink-tracker-item-row">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                            <span className={`drink-item-badge ${meta.className}`}>
+                              {meta.icon}
+                            </span>
+                            <div>
+                              <span style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.9rem' }}>
+                                {it.drink_name}
+                              </span>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                                {it.sugar || '100%'} đường • {it.ice || 'Bình thường'}
+                                {it.note && ` • [${it.note}]`}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* PHÂN NHÁNH 2: VÉ CÓ TỪ 2 NƯỚC TRỞ LÊN -> GẮN TRẠNG THÁI VÀO TỪNG CỐC */
+              <>
+                {/* Tóm tắt tiến độ các ly nước */}
+                <div className="drink-cups-progress-summary">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.84rem' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>
+                      Tiến độ: {deliveredCups}/{totalCups} ly đã giao
+                    </span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                      {preparingCups > 0 ? `${preparingCups} ly đang pha` : `${pendingCups} ly chờ pha`}
+                    </span>
+                  </div>
+                  <div className="drink-cups-progress-bar-wrap">
+                    <div
+                      className="drink-cups-progress-bar-fill"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Banner trạng thái tổng thể cho nhiều cốc */}
+                {allDelivered ? (
+                  <div className="drink-tracker-alert success">
+                    <CheckCircle2 size={22} style={{ flexShrink: 0 }} />
+                    <div>
+                      <strong>Tất cả {totalCups} ly nước đã hoàn thành!</strong>
+                      <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                        Toàn bộ đồ uống của bạn đã được pha chế và mang tới tận bàn. Chúc bạn có những phút giây thật vui và sáng tạo tại workshop Tò He!
+                      </div>
+                    </div>
+                  </div>
+                ) : hasPreparing || deliveredCups > 0 ? (
+                  <div className="drink-tracker-alert preparing">
+                    <Coffee size={22} style={{ flexShrink: 0 }} />
+                    <div>
+                      <strong>Đang pha chế & phục vụ ({deliveredCups}/{totalCups} ly đã giao)...</strong>
+                      <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                        Quầy đang chuẩn bị các ly nước. Nhân viên sẽ mang nước tới tận bàn cho bạn ngay khi từng ly hoàn tất!
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="drink-tracker-alert pending">
+                    <Clock size={22} style={{ flexShrink: 0 }} />
+                    <div>
+                      <strong>Đã nhận {totalCups} ly nước!</strong>
+                      <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                        Các ly nước đang trong hàng chờ gom cụm để báo quầy pha chế. Xin vui lòng đợi trong giây lát!
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Chi tiết từng ly với badge trạng thái riêng của từng cốc */}
+                <div className="drink-tracker-items-section">
+                  <span className="drink-tracker-section-title">
+                    Chi tiết trạng thái từng ly ({cupsList.length} ly)
+                  </span>
+                  <div className="drink-tracker-items-list">
+                    {cupsList.map((it, idx) => {
+                      const meta = getDrinkVisualMeta(it.drink_name);
+                      return (
+                        <div key={idx} className="drink-tracker-item-row">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                            <span className={`drink-item-badge ${meta.className}`}>
+                              {meta.icon}
+                            </span>
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.9rem' }}>
+                                  Ly #{idx + 1}: {it.drink_name}
+                                </span>
+                                {it.totalOrders > 1 && (
+                                  <span className="drink-cup-order-tag">
+                                    Đợt {it.orderIndex}
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                                {it.sugar || '100%'} đường • {it.ice || 'Bình thường'}
+                                {it.note && ` • [${it.note}]`}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Badge trạng thái riêng cho từng cốc nước */}
+                          {renderCupStatusBadge(it.status)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
 
             {/* Thao tác */}
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
-              {currentStatus === 'pending' && (
-                <button
-                  type="button"
-                  className="drink-btn-secondary"
-                  style={{ color: 'var(--error)', borderColor: 'rgba(239, 68, 68, 0.3)', flex: 1 }}
-                  onClick={handleCancelOrder}
-                >
-                  <X size={15} />
-                  <span>Hủy đơn</span>
-                </button>
-              )}
-              {isCompleted && (
+            <div style={{ display: 'flex', gap: '0.65rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
+              {remainingQuota > 0 && (
                 <button
                   type="button"
                   className="drink-btn-primary"
-                  style={{ flex: 1 }}
+                  style={{ flex: 2, minWidth: '170px' }}
+                  onClick={() => {
+                    setIsOrderingMore(true);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <Plus size={16} />
+                  <span>Đặt tiếp ({remainingQuota} ly còn lại)</span>
+                </button>
+              )}
+
+              {(isCompleted || allDelivered) && (
+                <button
+                  type="button"
+                  className="drink-btn-primary"
+                  style={{ flex: 1, minWidth: '140px' }}
                   onClick={() => {
                     setActiveOrder(null);
                     localStorage.removeItem('tohe_active_order_id');
                   }}
                 >
-                  <Plus size={16} />
+                  <RotateCcw size={15} />
                   <span>Đặt đơn nước mới</span>
                 </button>
+              )}
+
+              {!(isCompleted || allDelivered) && remainingQuota === 0 && (
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center', width: '100%', padding: '0.4rem 0' }}>
+                  🔒 Bạn không thể sửa đơn sau khi đã đặt. Xin cảm ơn!
+                </div>
               )}
             </div>
           </div>
@@ -729,7 +1029,7 @@ export default function DrinkOrderPage({ onGoHome }) {
         <header className="drink-order-header">
           <img src="/to-he-mascot-run.webp" alt="Tò He" className="drink-order-brand-logo" />
           <h1 className="drink-order-title">Workshop Tò He Ngựa Hé</h1>
-          <p className="drink-order-subtitle">Cổng gọi nước sự kiện • Quản lý theo mã vé</p>
+          <p className="drink-order-subtitle">Đặt nước uống tại sự kiện</p>
         </header>
 
         {/* 1. ĐĂNG NHẬP & NHẬN DIỆN VÉ (HÀM ORDER_LOOKUP) */}
@@ -768,12 +1068,8 @@ export default function DrinkOrderPage({ onGoHome }) {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span className="admin-status-delivered-badge" style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}>
-                      <Check size={12} />
-                      Đã xác thực vé
-                    </span>
                     <strong style={{ fontSize: '1rem', color: 'var(--text-main)' }}>
-                      {customerName || ticketData.buyer_name}
+                      {ticketData.buyer_name || 'Khách tham gia'}
                     </strong>
                     {phone && (
                       <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
@@ -786,16 +1082,13 @@ export default function DrinkOrderPage({ onGoHome }) {
                   </div>
                 </div>
 
-                {/* Badge Hạn mức ly */}
-                <div style={{ background: 'rgba(184, 130, 25, 0.12)', border: '1px solid var(--accent-gold)', borderRadius: 'var(--radius-sm)', padding: '0.35rem 0.75rem', textAlign: 'center' }}>
+                {/* Badge Số ly chọn / Số ly còn lại */}
+                <div style={{ background: 'rgba(184, 130, 25, 0.12)', border: '1px solid var(--accent-gold)', borderRadius: 'var(--radius-sm)', padding: '0.35rem 0.75rem', textAlign: 'center', minWidth: '95px' }}>
                   <div style={{ fontSize: '0.7rem', color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Hạn mức vé
+                    Số ly chọn
                   </div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--primary)' }}>
-                    {orderedCount} / {totalQuota} ly
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                    Còn lại: <strong>{remainingQuota}</strong> ly
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--primary)', marginTop: '0.1rem' }}>
+                    {selectedTotalCount} / {remainingQuota} ly
                   </div>
                 </div>
               </div>
@@ -857,7 +1150,7 @@ export default function DrinkOrderPage({ onGoHome }) {
 
                 <div className="drink-form-group">
                   <label className="drink-form-label">
-                    Mã tra cứu vé (Nếu có)
+                    Mã tra cứu vé *
                   </label>
                   <input
                     type="text"
@@ -865,6 +1158,7 @@ export default function DrinkOrderPage({ onGoHome }) {
                     placeholder="THNH-XXXX-XXXX"
                     value={groupId}
                     onChange={(e) => setGroupId(formatOrderCodeInput(e.target.value))}
+                    required
                   />
                 </div>
               </div>
@@ -881,7 +1175,7 @@ export default function DrinkOrderPage({ onGoHome }) {
                   type="submit"
                   className="drink-btn-primary"
                   style={{ width: 'auto', padding: '0.55rem 1.25rem', fontSize: '0.88rem' }}
-                  disabled={lookupLoading || !phone}
+                  disabled={lookupLoading || !phone || !groupId}
                 >
                   {lookupLoading ? (
                     <>
@@ -899,6 +1193,19 @@ export default function DrinkOrderPage({ onGoHome }) {
             </form>
           )}
         </div>
+
+        {/* Khi chưa đăng nhập vé: Hiển thị card hướng dẫn nhẹ nhàng thay vì để khoảng trống hẫng */}
+        {!ticketData && (
+          <div style={{ textAlign: 'center', padding: '1.75rem 1.25rem', background: 'var(--box-secondary-bg)', borderRadius: 'var(--radius-lg)', border: '1px dashed var(--card-border)', color: 'var(--text-muted)' }}>
+            <Coffee size={32} style={{ margin: '0 auto 0.6rem', opacity: 0.7, color: 'var(--accent-gold)' }} />
+            <h3 style={{ margin: '0 0 0.35rem', fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              Menu gọi nước đang chờ mở khóa
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.83rem', maxWidth: '400px', marginInline: 'auto', lineHeight: 1.55 }}>
+              Vui lòng nhập Số điện thoại hoặc Mã vé ở Bước 1 để hệ thống nhận diện gói vé và mở khóa menu đồ uống tại sự kiện.
+            </p>
+          </div>
+        )}
 
         {/* CHỈ KHI ĐĂNG NHẬP VÉ XONG MỚI HIỆN BƯỚC CHỌN MÓN VÀ GỬI ĐƠN */}
         {ticketData && (
@@ -1048,18 +1355,6 @@ export default function DrinkOrderPage({ onGoHome }) {
 
               <div className="drink-summary-checkout">
                 <div className="drink-summary-row">
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Người nhận nước:</span>
-                  <strong style={{ color: 'var(--text-main)' }}>
-                    {customerName || ticketData.buyer_name} ({phone || 'Chưa có SĐT'})
-                  </strong>
-                </div>
-                <div className="drink-summary-row">
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Mã nhận diện đơn:</span>
-                  <span className="admin-order-group-code" style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                    {groupId || ticketData.group_id}
-                  </span>
-                </div>
-                <div className="drink-summary-row">
                   <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Tổng số ly chọn:</span>
                   <strong style={{ fontSize: '1.05rem', color: 'var(--primary)' }}>
                     {selectedTotalCount} ly
@@ -1070,19 +1365,14 @@ export default function DrinkOrderPage({ onGoHome }) {
               <button
                 type="button"
                 className="drink-btn-primary drink-btn-large-submit"
-                onClick={handleSubmitOrder}
+                onClick={handleOpenConfirmModal}
                 disabled={submitLoading || selectedTotalCount === 0 || remainingQuota === 0}
               >
                 {remainingQuota === 0 ? (
                   <span>Vé đã hết hạn mức gọi nước ({orderedCount}/{totalQuota} ly)</span>
-                ) : submitLoading ? (
-                  <>
-                    <Loader2 size={18} className="lookup-spin" />
-                    <span>Đang gửi đơn tới quầy...</span>
-                  </>
                 ) : (
                   <>
-                    <span>Xác nhận gửi đơn ({selectedTotalCount} ly nước)</span>
+                    <span>Kiểm tra & Gửi đơn ({selectedTotalCount} ly nước)</span>
                     <ArrowRight size={18} />
                   </>
                 )}
@@ -1093,6 +1383,122 @@ export default function DrinkOrderPage({ onGoHome }) {
               </p>
             </div>
           </>
+        )}
+
+        {/* MODAL XÁC NHẬN ĐƠN NƯỚC (TIMEOUT ĐẾM NGƯỢC 3S) */}
+        {showConfirmModal && (
+          <div className="drink-confirm-modal-backdrop" onClick={() => !submitLoading && setShowConfirmModal(false)}>
+            <div className="drink-confirm-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="drink-confirm-modal-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Coffee size={20} style={{ color: 'var(--primary)' }} />
+                  <h3 className="drink-confirm-modal-title">Xác Nhận Đơn Gọi Nước</h3>
+                </div>
+                <button
+                  type="button"
+                  className="drink-confirm-modal-close"
+                  onClick={() => !submitLoading && setShowConfirmModal(false)}
+                  aria-label="Đóng"
+                  disabled={submitLoading}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="drink-confirm-warning-banner">
+                <AlertCircle size={18} style={{ color: '#d97706', flexShrink: 0 }} />
+                <div>
+                  <strong style={{ color: '#b45309' }}>Lưu ý: Không thể hủy đơn sau khi gửi</strong>
+                  <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', lineHeight: 1.45, color: 'var(--text-main)' }}>
+                    Đơn nước sẽ được chuyển ngay tới quầy Bar để tiến hành pha chế. Quý khách vui lòng kiểm tra kỹ danh sách món.
+                  </p>
+                </div>
+              </div>
+
+              {/* Thông tin xác nhận */}
+              <div className="drink-confirm-customer-box">
+                <div className="drink-confirm-info-row">
+                  <span className="info-label">Tổng số ly:</span>
+                  <strong className="info-val" style={{ color: 'var(--primary)', fontSize: '1rem' }}>
+                    {selectedTotalCount} ly nước
+                  </strong>
+                </div>
+              </div>
+
+              {/* Chi tiết từng món */}
+              <div className="drink-confirm-items-wrap">
+                <div className="drink-confirm-items-title">Chi tiết món đã chọn:</div>
+                <div className="drink-confirm-items-list">
+                  {Object.values(orderItems).map((item) => {
+                    const meta = getDrinkVisualMeta(item.drink_name);
+                    return (
+                      <div key={item.drink_id} className="drink-confirm-item-row">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <span className={`drink-item-badge ${meta.className}`} style={{ padding: '0.15rem 0.45rem', fontSize: '0.8rem' }}>
+                            {meta.icon}
+                          </span>
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-main)' }}>
+                              {item.quantity}x {item.drink_name}
+                            </div>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                              {item.sugar || '100%'} đường • {item.ice || 'Bình thường'}
+                              {item.note && ` • [${item.note}]`}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {submitError && (
+                <div className="drink-submit-error-banner" style={{ marginTop: '0.5rem' }}>
+                  <AlertCircle size={15} />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
+              {/* Thao tác: Hủy xem lại & Xác nhận (countdown 3s) */}
+              <div className="drink-confirm-modal-actions">
+                <button
+                  type="button"
+                  className="drink-btn-secondary"
+                  style={{ flex: 1, minWidth: '100px' }}
+                  onClick={() => setShowConfirmModal(false)}
+                  disabled={submitLoading}
+                >
+                  ← Xem lại
+                </button>
+
+                <button
+                  type="button"
+                  className={`drink-btn-primary ${confirmCountdown > 0 ? 'drink-btn-locked' : ''}`}
+                  style={{ flex: 2, minWidth: '180px' }}
+                  onClick={handleSubmitOrder}
+                  disabled={submitLoading || confirmCountdown > 0}
+                >
+                  {submitLoading ? (
+                    <>
+                      <Loader2 size={16} className="lookup-spin" />
+                      <span>Đang gửi đơn...</span>
+                    </>
+                  ) : confirmCountdown > 0 ? (
+                    <>
+                      <Clock size={16} />
+                      <span>Xác nhận gửi ({confirmCountdown}s)...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={16} />
+                      <span>Xác nhận gửi {selectedTotalCount} ly ngay</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
