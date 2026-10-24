@@ -46,17 +46,71 @@ import './drinkOrder.css';
 const SUGAR_OPTIONS = ['100%', '50%', '0%'];
 const ICE_OPTIONS = ['Bình thường', 'Ít đá', 'Không đá'];
 
+// Helper đọc đồng bộ thông tin vé từ localStorage ngay khi khởi tạo component
+function getInitialLocalStorageTicket() {
+  if (typeof window === 'undefined') return null;
+  try {
+    // 1. Kiểm tra cached_payment_lookup
+    const rawLookup = localStorage.getItem('cached_payment_lookup');
+    if (rawLookup) {
+      const parsed = JSON.parse(rawLookup);
+      if (parsed && (parsed.phone || parsed.group_id)) {
+        return {
+          phone: parsed.phone || '',
+          groupId: parsed.group_id || parsed.data?.group_id || '',
+          customerName: parsed.data?.buyer_name || '',
+          data: parsed.data || null,
+          source: 'cached_payment_lookup'
+        };
+      }
+    }
+
+    // 2. Kiểm tra tohe_pending_order
+    const rawPending = localStorage.getItem('tohe_pending_order');
+    if (rawPending) {
+      const parsed = JSON.parse(rawPending);
+      if (parsed && (parsed.phone || parsed.group_id)) {
+        return {
+          phone: parsed.phone || '',
+          groupId: parsed.group_id || '',
+          customerName: parsed.buyer_name || parsed.name || '',
+          data: null,
+          source: 'tohe_pending_order'
+        };
+      }
+    }
+
+    // 3. Kiểm tra tohe_recent_phone & tohe_recent_group_id
+    const recentPhone = localStorage.getItem('tohe_recent_phone');
+    const recentGroup = localStorage.getItem('tohe_recent_group_id');
+    if (recentPhone || recentGroup) {
+      return {
+        phone: recentPhone || '',
+        groupId: recentGroup || '',
+        customerName: '',
+        data: null,
+        source: 'recent_storage'
+      };
+    }
+  } catch (e) {
+    console.warn('Lỗi đọc initial ticket từ localStorage:', e);
+  }
+  return null;
+}
+
 export default function DrinkOrderPage({ onGoHome }) {
-  // 1. Thông tin cá nhân & Vé khách hàng
-  const [customerName, setCustomerName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [groupId, setGroupId] = useState('');
-  const [hasWorkshopTicket, setHasWorkshopTicket] = useState(false);
+  const initialSaved = getInitialLocalStorageTicket();
+
+  // 1. Thông tin cá nhân & Vé khách hàng (tự điền luôn từ localStorage ngay khi mở trang)
+  const [customerName, setCustomerName] = useState(initialSaved?.customerName || '');
+  const [phone, setPhone] = useState(initialSaved?.phone || '');
+  const [groupId, setGroupId] = useState(initialSaved?.groupId || '');
+  const [hasWorkshopTicket, setHasWorkshopTicket] = useState(Boolean(initialSaved?.data || initialSaved?.groupId));
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupError, setLookupError] = useState('');
-  const [ticketData, setTicketData] = useState(null);
-  const [isCachedSession, setIsCachedSession] = useState(false);
-  const [cachedInfo, setCachedInfo] = useState(null);
+  const [ticketData, setTicketData] = useState(initialSaved?.data || null);
+  const [isCachedSession, setIsCachedSession] = useState(Boolean(initialSaved?.data));
+  const [cachedInfo, setCachedInfo] = useState(initialSaved);
 
   // 2. Thực đơn & Chọn món
   const [drinks, setDrinks] = useState([]);
