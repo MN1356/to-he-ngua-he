@@ -56,6 +56,7 @@ export default function DrinkOrderPage({ onGoHome }) {
   const [lookupError, setLookupError] = useState('');
   const [ticketData, setTicketData] = useState(null);
   const [isCachedSession, setIsCachedSession] = useState(false);
+  const [cachedInfo, setCachedInfo] = useState(null);
 
   // 2. Thực đơn & Chọn món
   const [drinks, setDrinks] = useState([]);
@@ -93,34 +94,132 @@ export default function DrinkOrderPage({ onGoHome }) {
     [groupId, phone]
   );
 
-  // Khôi phục session từ localStorage (đăng nhập bằng hàm order_lookup giống hiện tại)
-  useEffect(() => {
+  // Helper tìm và đọc thông tin vé từ localStorage (hỗ trợ nhiều khóa lưu trữ khác nhau)
+  const getTicketFromLocalStorage = useCallback(() => {
     try {
-      const rawStored = localStorage.getItem('cached_payment_lookup');
-      if (rawStored) {
-        const parsed = JSON.parse(rawStored);
-        if (parsed?.phone && parsed?.data) {
-          setPhone(parsed.phone);
-          setGroupId(parsed.group_id || parsed.data?.group_id || '');
-          setCustomerName(parsed.data?.buyer_name || '');
-          setTicketData(parsed.data);
-          setHasWorkshopTicket(true);
-          setIsCachedSession(true);
+      // 1. Kiểm tra cached_payment_lookup (nguồn chính từ hàm lookup)
+      const rawLookup = localStorage.getItem('cached_payment_lookup');
+      if (rawLookup) {
+        const parsed = JSON.parse(rawLookup);
+        if (parsed && (parsed.phone || parsed.group_id)) {
+          return {
+            phone: parsed.phone || '',
+            groupId: parsed.group_id || parsed.data?.group_id || '',
+            customerName: parsed.data?.buyer_name || '',
+            data: parsed.data || null,
+            source: 'cached_payment_lookup'
+          };
+        }
+      }
 
-          refreshGroupStatus(parsed.group_id, parsed.phone);
+      // 2. Kiểm tra tohe_pending_order (nguồn khi vừa thanh toán ở form đăng ký)
+      const rawPending = localStorage.getItem('tohe_pending_order');
+      if (rawPending) {
+        const parsed = JSON.parse(rawPending);
+        if (parsed && (parsed.phone || parsed.group_id)) {
+          return {
+            phone: parsed.phone || '',
+            groupId: parsed.group_id || '',
+            customerName: parsed.buyer_name || parsed.name || '',
+            data: null,
+            source: 'tohe_pending_order'
+          };
+        }
+      }
 
-          getActiveOrderByGroup(parsed.group_id, parsed.phone).then((activeRes) => {
+      // 3. Kiểm tra tohe_recent_phone & tohe_recent_group_id
+      const recentPhone = localStorage.getItem('tohe_recent_phone');
+      const recentGroup = localStorage.getItem('tohe_recent_group_id');
+      if (recentPhone || recentGroup) {
+        return {
+          phone: recentPhone || '',
+          groupId: recentGroup || '',
+          customerName: '',
+          data: null,
+          source: 'recent_storage'
+        };
+      }
+    } catch (e) {
+      console.warn('Lỗi đọc localStorage:', e);
+    }
+    return null;
+  }, []);
+
+  // Áp dụng thông tin vé nạp từ localStorage
+  const applyLoadedTicket = useCallback(
+    async (info) => {
+      if (!info) return;
+      const targetPhone = (info.phone || '').trim();
+      const targetGroup = (info.groupId || '').trim();
+
+      if (targetPhone) setPhone(targetPhone);
+      if (targetGroup) setGroupId(targetGroup);
+      if (info.customerName) setCustomerName(info.customerName);
+
+      // Nếu đã có dữ liệu vé đầy đủ trong cache -> áp dụng ngay lập tức
+      if (info.data) {
+        setTicketData(info.data);
+        if (info.data.buyer_name) setCustomerName(info.data.buyer_name);
+        setHasWorkshopTicket(true);
+        setIsCachedSession(true);
+
+        const effectiveGrp = targetGroup || info.data.group_id;
+        if (effectiveGrp && targetPhone) {
+          refreshGroupStatus(effectiveGrp, targetPhone);
+          getActiveOrderByGroup(effectiveGrp, targetPhone).then((activeRes) => {
             if (activeRes?.has_order && activeRes.order) {
               setActiveOrder(activeRes.order);
               localStorage.setItem('tohe_active_order_id', activeRes.order.id);
             }
           });
         }
+        return;
       }
-    } catch (e) {
-      console.warn('Không thể đọc cached lookup:', e);
+
+      // Nếu chỉ có SĐT / Mã vé nhưng chưa có data object -> tự động tra cứu để nạp đầy đủ
+      if (targetPhone) {
+        setLookupLoading(true);
+        let effectiveGrp = targetGroup;
+        if (!effectiveGrp) {
+          const foundPay = await findPaymentByPhone(targetPhone);
+          if (foundPay?.group_id) {
+            effectiveGrp = foundPay.group_id;
+            setGroupId(effectiveGrp);
+          }
+        }
+
+        if (effectiveGrp) {
+          const data = await lookupPayment(targetPhone, effectiveGrp);
+          setLookupLoading(false);
+          if (data) {
+            setTicketData(data);
+            if (data.buyer_name) setCustomerName(data.buyer_name);
+            setHasWorkshopTicket(true);
+            setIsCachedSession(true);
+            refreshGroupStatus(effectiveGrp, targetPhone);
+            getActiveOrderByGroup(effectiveGrp, targetPhone).then((activeRes) => {
+              if (activeRes?.has_order && activeRes.order) {
+                setActiveOrder(activeRes.order);
+                localStorage.setItem('tohe_active_order_id', activeRes.order.id);
+              }
+            });
+          }
+        } else {
+          setLookupLoading(false);
+        }
+      }
+    },
+    [refreshGroupStatus]
+  );
+
+  // Tự động tìm và nạp từ localStorage khi mount
+  useEffect(() => {
+    const saved = getTicketFromLocalStorage();
+    if (saved) {
+      setCachedInfo(saved);
+      applyLoadedTicket(saved);
     }
-  }, [refreshGroupStatus]);
+  }, [getTicketFromLocalStorage, applyLoadedTicket]);
 
   // Khôi phục đơn hàng đang theo dõi nếu khách F5 trang
   useEffect(() => {
@@ -650,6 +749,42 @@ export default function DrinkOrderPage({ onGoHome }) {
           ) : (
             /* Form Đăng nhập qua lookupPayment (order_lookup) */
             <form onSubmit={handleVerifyTicket} className="drink-login-box">
+              {/* Nút nạp nhanh từ Local Storage */}
+              {cachedInfo && (
+                <div style={{ marginBottom: '1rem' }}>
+                  <button
+                    type="button"
+                    className="drink-btn-secondary"
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0.65rem 0.95rem',
+                      background: 'rgba(184, 130, 25, 0.08)',
+                      borderColor: 'var(--accent-gold)',
+                      color: 'var(--text-main)',
+                      borderRadius: 'var(--radius-md)',
+                      fontSize: '0.85rem'
+                    }}
+                    onClick={() => applyLoadedTicket(cachedInfo)}
+                    disabled={lookupLoading}
+                    title="Bấm để nạp thông tin vé đã lưu trên thiết bị này"
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Sparkles size={16} color="var(--accent-gold)" />
+                      <span>
+                        Nạp từ bộ nhớ máy: <strong>{cachedInfo.customerName || cachedInfo.phone}</strong>{' '}
+                        {cachedInfo.groupId && `(${cachedInfo.groupId})`}
+                      </span>
+                    </span>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-gold)' }}>
+                      {lookupLoading ? 'Đang nạp...' : 'Nạp ngay ⚡'}
+                    </span>
+                  </button>
+                </div>
+              )}
+
               <div className="drink-form-grid">
                 <div className="drink-form-group">
                   <label className="drink-form-label">
