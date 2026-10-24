@@ -183,6 +183,17 @@ export default function DrinkOrderPage({ onGoHome }) {
         setGroupDrinkStatus(res);
         if (Array.isArray(res.orders) && res.orders.length > 0) {
           setGroupOrders(res.orders);
+
+          // Cập nhật luôn cho activeOrder từ đơn mới nhất (đảm bảo đơn 1 ly cũng nhảy trạng thái, tránh re-render thừa)
+          const latestOrder = res.orders[res.orders.length - 1];
+          if (latestOrder) {
+            setActiveOrder((prev) => {
+              if (prev && prev.id === latestOrder.id && prev.status === latestOrder.status) {
+                return prev;
+              }
+              return prev ? { ...prev, ...latestOrder } : latestOrder;
+            });
+          }
         }
         if (Array.isArray(res.all_items) && res.all_items.length > 0) {
           setAllGroupItems(res.all_items);
@@ -386,6 +397,42 @@ export default function DrinkOrderPage({ onGoHome }) {
       supabase.removeChannel(channel);
     };
   }, [activeOrder?.id, activeOrder?.group_id, groupId, phone, refreshGroupStatus]);
+
+  // Smart Polling 5s qua RPC check_group_drink_status
+  // - Đảm bảo Zero-Trust: dữ liệu đơn cô lập theo group_id, không làm lộ thông tin cá nhân qua RLS
+  // - Hoạt động độc lập và làm lưới an toàn dự phòng kể cả khi WebSocket bị rớt kết nối
+  // - Tự động dừng khi đơn đã hoàn thành/hủy hoặc khi khách tắt/thu nhỏ màn hình
+  useEffect(() => {
+    const isDone = activeOrder?.status === 'delivered' || activeOrder?.status === 'cancelled';
+    const effectiveGroup = (groupId || activeOrder?.group_id || '').trim();
+    const effectivePhone = (phone || activeOrder?.customer_phone || '').trim();
+
+    if (!activeOrder || isDone || (!effectiveGroup && !effectivePhone)) return;
+
+    const intervalId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshGroupStatus(effectiveGroup, effectivePhone);
+      }
+    }, 5000);
+
+    // Kích hoạt cập nhật ngay khi khách bật lại màn hình điện thoại
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshGroupStatus(effectiveGroup, effectivePhone);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(intervalId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
+  }, [activeOrder?.id, activeOrder?.status, activeOrder?.group_id, activeOrder?.customer_phone, groupId, phone, refreshGroupStatus]);
 
   // Đăng nhập / Kiểm tra vé theo hàm order_lookup (lookupPayment)
   const handleVerifyTicket = async (e) => {
