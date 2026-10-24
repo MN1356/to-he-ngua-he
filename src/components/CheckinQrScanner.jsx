@@ -186,7 +186,7 @@ export default function CheckinQrScanner({
           }
         }
       } catch (e) {}
-    }, 120); // Kiểm tra mỗi 120ms (~8 lần/giây song song)
+    }, 200); // Kiểm tra mỗi 200ms (~5 lần/giây, tiết kiệm pin & CPU)
   }, [isScanningActive, disabled, triggerScanFeedback]);
 
   const stopAuxiliaryEngine = () => {
@@ -290,7 +290,7 @@ export default function CheckinQrScanner({
 
       // Cấu hình camera quét toàn khung hình để nhận diện nhanh mọi góc độ
       const config = {
-        fps: 20,
+        fps: 10,
         aspectRatio: 1.0,
         videoConstraints: {
           ...videoConstraints,
