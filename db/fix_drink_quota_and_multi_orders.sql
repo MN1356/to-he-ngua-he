@@ -86,11 +86,18 @@ BEGIN
       v_base_group_id := v_raw_code;
     END IF;
   ELSIF v_clean_phone != '' THEN
-    SELECT group_id INTO v_base_group_id
-    FROM public.payment
-    WHERE regexp_replace(buyer_phone, '\D', '', 'g') = v_clean_phone
-      AND paid = true
-    ORDER BY created_at DESC
+    SELECT p.group_id INTO v_base_group_id
+    FROM public.payment p
+    WHERE p.paid = true
+      AND (
+        regexp_replace(p.buyer_phone, '\D', '', 'g') = v_clean_phone
+        OR EXISTS (
+          SELECT 1 FROM public.registration r
+          WHERE upper(r.group_id) = upper(p.group_id)
+            AND regexp_replace(coalesce(r.phone, ''), '\D', '', 'g') = v_clean_phone
+        )
+      )
+    ORDER BY p.created_at DESC
     LIMIT 1;
   END IF;
 
@@ -204,7 +211,14 @@ BEGIN
     WHERE (
       (v_clean_group_id != '' AND upper(o.group_id) = v_clean_group_id)
       OR
-      (v_clean_phone != '' AND p.buyer_phone IS NOT NULL AND regexp_replace(p.buyer_phone, '\D', '', 'g') = v_clean_phone)
+      (v_clean_phone != '' AND (
+        (p.buyer_phone IS NOT NULL AND regexp_replace(p.buyer_phone, '\D', '', 'g') = v_clean_phone)
+        OR EXISTS (
+          SELECT 1 FROM public.registration r
+          WHERE upper(r.group_id) = upper(o.group_id)
+            AND regexp_replace(coalesce(r.phone, ''), '\D', '', 'g') = v_clean_phone
+        )
+      ))
     )
       AND o.status != 'cancelled'
     ORDER BY o.created_at ASC
@@ -297,11 +311,31 @@ BEGIN
     v_base_group_id := v_raw_code;
   END IF;
 
-  -- 1. Tìm thông tin thanh toán
+  -- 1. Tìm thông tin thanh toán (hỗ trợ theo mã vé hoặc SĐT người mua & thành viên)
   SELECT p.id, p.paid, p.buyer_name, p.buyer_phone, p.group_id INTO v_payment
   FROM public.payment p
   WHERE upper(p.group_id) = v_base_group_id
   LIMIT 1;
+
+  IF NOT FOUND AND v_clean_phone != '' THEN
+    SELECT p.id, p.paid, p.buyer_name, p.buyer_phone, p.group_id INTO v_payment
+    FROM public.payment p
+    WHERE p.paid = true
+      AND (
+        regexp_replace(p.buyer_phone, '\D', '', 'g') = v_clean_phone
+        OR EXISTS (
+          SELECT 1 FROM public.registration r
+          WHERE upper(r.group_id) = upper(p.group_id)
+            AND regexp_replace(coalesce(r.phone, ''), '\D', '', 'g') = v_clean_phone
+        )
+      )
+    ORDER BY p.created_at DESC
+    LIMIT 1;
+
+    IF FOUND THEN
+      v_base_group_id := upper(v_payment.group_id);
+    END IF;
+  END IF;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success', false, 'message', 'Không tìm thấy thông tin vé.');

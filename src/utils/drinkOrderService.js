@@ -144,6 +144,28 @@ export async function findPaymentByPhone(phone) {
     if (!error && data && data.length > 0) {
       return data[0];
     }
+
+    // 2. Nếu không tìm thấy người mua, thử tìm theo số điện thoại thành viên trong registration
+    const { data: regData } = await supabase
+      .from('registration')
+      .select('group_id, name, phone')
+      .in('phone', phoneVariants)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (regData && regData.length > 0 && regData[0]?.group_id) {
+      const regGroupId = regData[0].group_id;
+      const { data: payData } = await supabase
+        .from('payment')
+        .select('id, group_id, buyer_name, buyer_phone, paid')
+        .eq('paid', true)
+        .eq('group_id', regGroupId)
+        .limit(1);
+
+      if (payData && payData.length > 0) {
+        return payData[0];
+      }
+    }
   } catch (e) {
     console.warn('Không thể tìm payment theo phone:', e);
   }

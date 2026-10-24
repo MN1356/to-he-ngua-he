@@ -125,8 +125,16 @@ BEGIN
         )
     ) INTO result_data
     FROM public.payment p
-    WHERE regexp_replace(btrim(p.buyer_phone), '\s+', '', 'g') = clean_phone 
-      AND upper(btrim(p.group_id)) = clean_group_id
+    WHERE upper(btrim(p.group_id)) = clean_group_id
+      AND (
+        regexp_replace(btrim(p.buyer_phone), '\s+', '', 'g') = clean_phone 
+        OR EXISTS (
+            SELECT 1 
+            FROM public.registration r 
+            WHERE r.group_id = p.group_id 
+              AND regexp_replace(btrim(coalesce(r.phone, '')), '\s+', '', 'g') = clean_phone
+        )
+      )
     ORDER BY p.created_at DESC
     LIMIT 1;
 
