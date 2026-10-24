@@ -315,7 +315,7 @@ export default function DrinkOrderPage({ onGoHome }) {
       return;
     }
     if (!phone && !customerName) {
-      setSubmitError('Vui lòng nhập Họ tên hoặc Số điện thoại để nhận nước tại quầy.');
+      setSubmitError('Vui lòng nhập Họ tên hoặc Số điện thoại để nhận nước tại bàn.');
       return;
     }
 
@@ -400,7 +400,7 @@ export default function DrinkOrderPage({ onGoHome }) {
           <header className="drink-order-header">
             <img src="/to-he-mascot-run.webp" alt="Tò He" className="drink-order-brand-logo" />
             <h1 className="drink-order-title">Workshop Tò He Ngựa Hé</h1>
-            <p className="drink-order-subtitle">Tiến độ pha chế & Nhận nước tại quầy bar</p>
+            <p className="drink-order-subtitle">Tiến độ pha chế & Nhận nước tại bàn</p>
           </header>
 
           <div className="drink-tracker-card">
@@ -488,7 +488,7 @@ export default function DrinkOrderPage({ onGoHome }) {
                 <div>
                   <strong>Đơn đã được gom báo quán & Đang pha chế...</strong>
                   <div style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
-                    Quầy đang chuẩn bị đồ uống theo cụm đợt. Khi nước pha xong, nhân viên sẽ gọi tên hoặc mời bạn ghé quầy bar nhận nước!
+                    Quầy đang chuẩn bị đồ uống theo cụm đợt. Khi nước pha xong, nhân viên sẽ mang nước tới tận bàn cho bạn!
                   </div>
                 </div>
               </div>
@@ -912,7 +912,7 @@ export default function DrinkOrderPage({ onGoHome }) {
           </button>
 
           <p style={{ textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.45rem 0 0' }}>
-            Sau khi gửi, đơn của bạn sẽ được quầy gom thành cụm 5-10 khách để báo quán pha chế.
+            Sau khi gửi, đơn của bạn sẽ được quầy gom thành cụm 5-10 khách để báo quán pha chế và mang tới tận bàn cho bạn.
           </p>
         </div>
       </div>

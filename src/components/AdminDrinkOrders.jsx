@@ -1141,7 +1141,7 @@ export default function AdminDrinkOrders() {
                 </div>
                 <div>1. Mở camera điện thoại quét mã QR ở trên</div>
                 <div>2. Nhập Số điện thoại hoặc Mã vé để nhận diện vé</div>
-                <div>3. Chọn món nước và nhận tại quầy bar khi có chuông báo!</div>
+                <div>3. Chọn món nước và nhận nước tại bàn</div>
               </div>
 
               <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '1rem' }}>
