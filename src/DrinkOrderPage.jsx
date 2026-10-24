@@ -18,7 +18,9 @@ import {
   User,
   Phone,
   LogOut,
-  Search
+  Search,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import {
@@ -251,8 +253,15 @@ export default function DrinkOrderPage({ onGoHome }) {
     0
   );
 
-  // Tăng giảm số lượng
+  // Tăng giảm số lượng (Bắt buộc phải đăng nhập vé xong mới được chọn)
   const handleQuantityChange = (drink, delta) => {
+    if (!ticketData) {
+      setLookupError('Vui lòng đăng nhập vé ở Bước 1 để mở khóa chọn nước.');
+      const loginElem = document.getElementById('drink-login-section');
+      if (loginElem) loginElem.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+
     setOrderItems((prev) => {
       const current = prev[drink.id] || {
         drink_id: drink.id,
@@ -263,7 +272,7 @@ export default function DrinkOrderPage({ onGoHome }) {
         note: ''
       };
       const newQty = Math.max(0, current.quantity + delta);
-      if (delta > 0 && ticketData && selectedTotalCount >= allowedDrinks) {
+      if (delta > 0 && selectedTotalCount >= allowedDrinks) {
         return prev;
       }
       if (newQty === 0) {
@@ -280,6 +289,7 @@ export default function DrinkOrderPage({ onGoHome }) {
 
   // Đổi tùy chọn đá/đường
   const handleOptionChange = (drinkId, field, value) => {
+    if (!ticketData) return;
     setOrderItems((prev) => {
       if (!prev[drinkId]) return prev;
       return {
@@ -294,6 +304,12 @@ export default function DrinkOrderPage({ onGoHome }) {
 
   // Gửi đơn đặt nước
   const handleSubmitOrder = async () => {
+    if (!ticketData) {
+      setSubmitError('Vui lòng đăng nhập vé của bạn ở Bước 1 trước khi gửi đơn.');
+      const loginElem = document.getElementById('drink-login-section');
+      if (loginElem) loginElem.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
     if (selectedTotalCount === 0) {
       setSubmitError('Vui lòng chọn ít nhất 1 món nước.');
       return;
@@ -564,7 +580,7 @@ export default function DrinkOrderPage({ onGoHome }) {
         </header>
 
         {/* 1. ĐĂNG NHẬP & NHẬN DIỆN VÉ (HÀM ORDER_LOOKUP) */}
-        <div className="drink-card-panel">
+        <div className="drink-card-panel" id="drink-login-section">
           <div className="drink-section-title-wrap">
             <Ticket size={18} className="drink-section-icon" />
             <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
@@ -696,13 +712,36 @@ export default function DrinkOrderPage({ onGoHome }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
               <div>
                 <h2 className="drink-section-title">2. Chọn món & Tùy chỉnh</h2>
-                <p className="drink-section-sub">Chọn đồ uống và tùy chỉnh đường, đá theo sở thích của bạn</p>
+                <p className="drink-section-sub">
+                  {ticketData
+                    ? 'Chọn đồ uống và tùy chỉnh đường, đá theo sở thích của bạn'
+                    : 'Vui lòng đăng nhập vé ở Bước 1 để mở khóa chọn nước'}
+                </p>
               </div>
               <span className="drink-selected-count-badge">
                 Đã chọn: <strong>{selectedTotalCount}</strong> ly
               </span>
             </div>
           </div>
+
+          {/* Banner thông báo khóa nút chọn nước khi chưa đăng nhập */}
+          {!ticketData && (
+            <div className="drink-locked-notice-banner">
+              <Lock size={20} className="drink-locked-icon" />
+              <div>
+                <strong style={{ display: 'block', fontSize: '0.92rem' }}>Menu đang khóa</strong>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Bạn cần nhập Số điện thoại hoặc Mã vé ở <strong>Bước 1</strong> và bấm <strong>"Đăng nhập / Tra cứu vé"</strong> để sáng nút chọn nước!
+                </span>
+              </div>
+            </div>
+          )}
+
+          {ticketData && remainingQuota === 0 && (
+            <div style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: 'var(--radius-md)', padding: '0.75rem 1rem', marginBottom: '1rem', color: 'var(--error)', fontSize: '0.85rem' }}>
+              ⚠️ Vé của bạn đã sử dụng đủ hạn mức ({orderedCount}/{totalQuota} ly). Nếu cần gọi thêm, vui lòng liên hệ nhân viên tại quầy.
+            </div>
+          )}
 
           {drinksLoading ? (
             <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)' }}>
@@ -720,11 +759,12 @@ export default function DrinkOrderPage({ onGoHome }) {
                 const qty = itemState?.quantity || 0;
                 const isSelected = qty > 0;
                 const visual = getDrinkVisualMeta(drink.name);
+                const isLocked = !ticketData;
 
                 return (
                   <div
                     key={drink.id}
-                    className={`drink-item-card ${isSelected ? 'selected' : ''}`}
+                    className={`drink-item-card ${isSelected ? 'selected' : ''} ${isLocked ? 'locked' : ''}`}
                   >
                     <div className="drink-item-top">
                       <div className="drink-item-info">
@@ -739,13 +779,13 @@ export default function DrinkOrderPage({ onGoHome }) {
                         )}
                       </div>
 
-                      {/* Stepper chọn số lượng */}
+                      {/* Stepper chọn số lượng: SÁNG NÚT KHI ĐÃ ĐĂNG NHẬP */}
                       <div className="drink-stepper">
                         <button
                           type="button"
                           className="drink-stepper-btn"
                           onClick={() => handleQuantityChange(drink, -1)}
-                          disabled={qty === 0}
+                          disabled={isLocked || qty === 0}
                           aria-label="Giảm"
                         >
                           <Minus size={14} />
@@ -753,10 +793,11 @@ export default function DrinkOrderPage({ onGoHome }) {
                         <span className="drink-stepper-val">{qty}</span>
                         <button
                           type="button"
-                          className="drink-stepper-btn"
+                          className={`drink-stepper-btn ${!isLocked && selectedTotalCount < allowedDrinks ? 'active-glow' : ''}`}
                           onClick={() => handleQuantityChange(drink, 1)}
-                          disabled={ticketData && selectedTotalCount >= allowedDrinks}
+                          disabled={isLocked || (ticketData && selectedTotalCount >= allowedDrinks)}
                           aria-label="Tăng"
+                          title={isLocked ? 'Vui lòng đăng nhập vé ở Bước 1' : selectedTotalCount >= allowedDrinks ? 'Đã đạt tối đa hạn mức' : 'Thêm 1 ly'}
                         >
                           <Plus size={14} />
                         </button>
@@ -827,13 +868,13 @@ export default function DrinkOrderPage({ onGoHome }) {
             <div className="drink-summary-row">
               <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Người nhận nước:</span>
               <strong style={{ color: 'var(--text-main)' }}>
-                {customerName || ticketData?.buyer_name || 'Khách tham gia'} ({phone || 'Chưa nhập SĐT'})
+                {customerName || ticketData?.buyer_name || 'Chưa đăng nhập'} ({phone || 'Chưa có SĐT'})
               </strong>
             </div>
             <div className="drink-summary-row">
               <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Mã nhận diện đơn:</span>
               <span className="admin-order-group-code" style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                {groupId || ticketData?.group_id || 'Vé tự do'}
+                {groupId || ticketData?.group_id || 'Chưa có vé'}
               </span>
             </div>
             <div className="drink-summary-row">
@@ -848,9 +889,16 @@ export default function DrinkOrderPage({ onGoHome }) {
             type="button"
             className="drink-btn-primary drink-btn-large-submit"
             onClick={handleSubmitOrder}
-            disabled={submitLoading || selectedTotalCount === 0}
+            disabled={!ticketData || submitLoading || selectedTotalCount === 0 || remainingQuota === 0}
           >
-            {submitLoading ? (
+            {!ticketData ? (
+              <>
+                <Lock size={18} />
+                <span>Vui lòng đăng nhập vé ở Bước 1 để đặt nước</span>
+              </>
+            ) : remainingQuota === 0 ? (
+              <span>Vé đã hết hạn mức gọi nước ({orderedCount}/{totalQuota} ly)</span>
+            ) : submitLoading ? (
               <>
                 <Loader2 size={18} className="lookup-spin" />
                 <span>Đang gửi đơn tới quầy...</span>

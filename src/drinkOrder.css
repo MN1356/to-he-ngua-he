@@ -1957,3 +1957,47 @@
   padding: 0.4rem 0.75rem;
   border-radius: var(--radius-sm);
 }
+
+/* Banner thông báo khóa menu khi chưa đăng nhập */
+.drink-locked-notice-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: linear-gradient(135deg, rgba(184, 130, 25, 0.12) 0%, rgba(199, 81, 41, 0.12) 100%);
+  border: 1.5px dashed var(--accent-gold);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 1rem;
+  color: var(--text-main);
+  animation: fadeIn 0.3s ease;
+}
+
+.drink-locked-icon {
+  color: var(--accent-gold);
+  flex-shrink: 0;
+}
+
+/* Nút thêm nước sáng rực rỡ khi đã đăng nhập */
+.drink-stepper-btn.active-glow {
+  background: var(--primary) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(194, 65, 12, 0.35) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.drink-stepper-btn.active-glow:hover:not(:disabled) {
+  background: #ea580c !important;
+  transform: scale(1.12) !important;
+  box-shadow: 0 4px 14px rgba(194, 65, 12, 0.5) !important;
+}
+
+/* Thẻ món khi chưa đăng nhập: mờ và có con trỏ khóa */
+.drink-item-card.locked {
+  opacity: 0.72;
+  transition: opacity 0.25s ease;
+}
+
+.drink-item-card.locked:hover {
+  opacity: 0.88;
+}
+
