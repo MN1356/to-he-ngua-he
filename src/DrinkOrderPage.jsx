@@ -1534,12 +1534,12 @@ export default function DrinkOrderPage({ onGoHome }) {
                   ) : confirmCountdown > 0 ? (
                     <>
                       <Clock size={16} />
-                      <span>Xác nhận gửi ({confirmCountdown}s)...</span>
+                      <span>Hãy chờ ({confirmCountdown}s)...</span>
                     </>
                   ) : (
                     <>
                       <Check size={16} />
-                      <span>Xác nhận gửi {selectedTotalCount} ly ngay</span>
+                      <span>Xác nhận đặt đơn</span>
                     </>
                   )}
                 </button>

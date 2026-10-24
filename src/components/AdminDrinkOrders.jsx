@@ -793,10 +793,7 @@ export default function AdminDrinkOrders() {
                                       • {ord.payment?.buyer_phone}
                                     </span>
                                   )}
-                                  {ord.group_id && (
-                                    <code className="admin-order-group-code">{ord.group_id}</code>
-                                  )}
-                                  <span className="admin-order-time">{createdAt}</span>
+                                  <span className="admin-order-time">({createdAt})</span>
                                 </div>
                               </div>
                             </div>
@@ -871,7 +868,7 @@ export default function AdminDrinkOrders() {
                                   {updatingId === ord.id ? (
                                     <Loader2 size={14} className="lookup-spin" />
                                   ) : (
-                                    <Check size={16} strokeWidth={2.6} />
+                                    <Check size={15} strokeWidth={2.4} />
                                   )}
                                   <span>ĐÃ GIAO NƯỚC</span>
                                 </button>
@@ -882,12 +879,11 @@ export default function AdminDrinkOrders() {
                               <button
                                 type="button"
                                 className="admin-btn-action cancel"
-                                style={{ fontSize: '0.76rem', padding: '0.35rem 0.55rem' }}
                                 title="Hoàn tác về Chờ báo quán"
                                 disabled={updatingId === ord.id}
                                 onClick={() => handleUpdateStatus(ord.id, 'pending')}
                               >
-                                <RotateCcw size={12} />
+                                <RotateCcw size={13} />
                                 <span>Về chờ</span>
                               </button>
                             )}
@@ -912,22 +908,17 @@ export default function AdminDrinkOrders() {
                                 <button
                                   type="button"
                                   className="admin-btn-action prepare"
-                                  style={{ fontSize: '0.76rem', padding: '0.35rem 0.55rem' }}
                                   title="Khôi phục lại đơn"
                                   disabled={updatingId === ord.id}
                                   onClick={() => handleUpdateStatus(ord.id, 'pending')}
                                 >
-                                  <RotateCcw size={12} />
+                                  <RotateCcw size={13} />
                                   <span>Khôi phục</span>
                                 </button>
                                 <button
                                   type="button"
                                   className="admin-btn-action cancel"
                                   style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.3rem',
-                                    padding: '0.35rem 0.65rem',
                                     background: 'rgba(229, 62, 62, 0.12)',
                                     borderColor: 'var(--error, #e53e3e)',
                                     color: 'var(--error, #e53e3e)',
