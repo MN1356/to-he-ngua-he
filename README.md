@@ -3,7 +3,7 @@
   <br />
   <img src="public/to-he-title-horizontal.png" alt="Tò He Ngựa Hé Title" width="380" />
 
-  <p><b>Nền tảng Đặt vé & Quản lý Workshop Nghệ Thuật Dân Gian.(bản đè tem mới)</b></p>
+  <p><b>Nền tảng Đặt vé & Quản lý Workshop Nghệ Thuật Dân Gian.</b></p>
   <p><i>"Di sản không ở đâu xa, di sản nằm trong tay ta"</i></p>
 
   <p>
